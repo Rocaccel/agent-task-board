@@ -1,16 +1,16 @@
 # Task Board Design Concept
 
 ## Overview
-A real-time kanban task board that reads from a `todo.md` file in a specified project folder. Updates are pushed via Server-Sent Events (SSE) for live reflection in the browser. Designed to integrate with OpenCode for autonomous task tracking.
+A real-time kanban task board that reads from a `TODO.md` file in a specified project folder. Updates are pushed via Server-Sent Events (SSE) for live reflection in the browser. Designed to integrate with OpenCode for autonomous task tracking.
 
 ## Core Design Principles
-- **File-based**: No database. All state lives in `todo.md`.
+- **File-based**: No database. All state lives in `TODO.md`.
 - **Real-time**: SSE pushes updates instantly when the file changes.
 - **OpenCode-aware**: OpenCode can read, update, and optionally auto-suggest task completion based on project activity.
 - **Minimal UI**: Focus on status (`[ ]` / `[x]`) without timers or complex metadata.
 - **Drag & Drop**: Reorder tasks and move between columns via drag & drop.
 
-## todo.md Format
+## TODO.md Format
 
 Four fixed columns:
 
@@ -65,7 +65,7 @@ Script: `python scripts/board.py stats|done|undone [text] [--folder <path>]`
 - Edits preserve line endings (CRLF-safe); idempotent (`already done` is a no-op)
 
 ### Level 1: Startup Stats
-When OpenCode enters a project folder, it reads `todo.md` and displays:
+When OpenCode enters a project folder, it reads `TODO.md` and displays:
 ```
 Project: my-awesome-app
 
@@ -82,12 +82,12 @@ Recent activity:
 Once per session, OpenCode analyzes recent project activity and may suggest:
 > "I just created `src/components/Header.jsx` — does this mean 'Create Header component' is done? (y/n)"
 
-- If user confirms → updates `todo.md` → SSE pushes → browser updates
+- If user confirms → updates `TODO.md` → SSE pushes → browser updates
 - If user ignores or says no → nothing changes
 - Only triggers when confidence >80% (matching file creation / test results / commit messages to a task description)
 
 ### User Commands
-- `"/done task description"` → finds matching task in `todo.md`, sets `[x]`, saves, triggers update
+- `"/done task description"` → finds matching task in `TODO.md`, sets `[x]`, saves, triggers update
 - `"/undone task description"` → resets to `[ ]`
 - No other automation without explicit user confirmation
 
@@ -106,7 +106,7 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
 ## Real-time Update Flow
 
 ```
-OpenCode edits todo.md
+OpenCode edits TODO.md
         │
         ▼
 fs.watch detects change
@@ -125,7 +125,7 @@ Task board re-renders instantly
 - Hover reveals drag handle (⋮⋮)
 - Click task → toggle `[ ]` / `[x]`
 - Drag task between columns → reorders MD
-- "+ Add task" input at the bottom of each column (Enter to add; creates `todo.md` if missing)
+- "+ Add task" input at the bottom of each column (Enter to add; creates `TODO.md` if missing)
 
 ### Project tabs (browser-style)
 - Tab strip in the header: one tab per open project, folder name as the label, full path in the tooltip
@@ -150,10 +150,10 @@ Task board re-renders instantly
 
 1. User starts server: `node server.js`
 2. Opens `http://localhost:3000`
-3. Picks a project with `+` (folder picker) → its tab opens, `todo.md` loads
-4. As user (or OpenCode) edits `todo.md`, browser updates via SSE
+3. Picks a project with `+` (folder picker) → its tab opens, `TODO.md` loads
+4. As user (or OpenCode) edits `TODO.md`, browser updates via SSE
 5. User drags tasks between columns or toggles status; switches between project tabs
-6. Changes write back to `todo.md`, propagating to anyone viewing the same folder
+6. Changes write back to `TODO.md`, propagating to anyone viewing the same folder
 
 ## Future Considerations (Out of MVP)
 - `@agent:name` for assignee tracking

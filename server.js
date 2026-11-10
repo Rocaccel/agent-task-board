@@ -1,6 +1,6 @@
 'use strict';
 
-// Task Board server: reads todo.md from a folder, serves the kanban UI,
+// Task Board server: reads TODO.md from a folder, serves the kanban UI,
 // pushes updates over SSE. No dependencies, Node 18+.
 
 const http = require('http');
@@ -9,10 +9,21 @@ const os = require('os');
 const path = require('path');
 
 const PORT = Number(process.env.PORT) || 3000;
-const FILE_NAME = 'todo.md';
+const FILE_NAMES = ['TODO.md', 'todo.md']; // canonical first, todo.md = legacy fallback
 const CANONICAL_SECTIONS = ['Backlog', 'In Progress', 'Done', 'Blocked'];
 const TASK_RE = /^(\s*-\s+\[)([ xX])(\]\s+)(.*)$/;
 const MAX_BODY = 1e6;
+
+// Existing file wins (TODO.md preferred); the default name is used when
+// creating a missing file, so new projects get TODO.md.
+function resolveFile(folder) {
+  for (const name of FILE_NAMES) {
+    try {
+      if (fs.statSync(path.join(folder, name)).isFile()) return name;
+    } catch {}
+  }
+  return FILE_NAMES[0];
+}
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -21,7 +32,7 @@ class HttpError extends Error {
   }
 }
 
-// ---------- todo.md parsing ----------
+// ---------- TODO.md parsing ----------
 
 function parseTodo(content) {
   const eol = content.includes('\r\n') ? '\r\n' : '\n';
@@ -118,7 +129,7 @@ function buildBoard(folder, content) {
 function readBoard(folder) {
   let content = null;
   try {
-    content = fs.readFileSync(path.join(folder, FILE_NAME), 'utf8');
+    content = fs.readFileSync(path.join(folder, resolveFile(folder)), 'utf8');
   } catch (err) {
     if (err.code !== 'ENOENT') throw err;
   }
@@ -201,7 +212,7 @@ function startWatch(folder, st) {
   if (!fs.existsSync(folder)) return;
   try {
     st.watcher = fs.watch(folder, (_event, filename) => {
-      if (filename && filename.toString() !== FILE_NAME) return;
+      if (filename && !FILE_NAMES.includes(filename.toString())) return;
       clearTimeout(st.timer);
       st.timer = setTimeout(() => notifyIfChanged(folder, st), 80);
     });
@@ -214,7 +225,7 @@ function startWatch(folder, st) {
 function notifyIfChanged(folder, st) {
   let content = null;
   try {
-    content = fs.readFileSync(path.join(folder, FILE_NAME), 'utf8');
+    content = fs.readFileSync(path.join(folder, resolveFile(folder)), 'utf8');
   } catch (err) {
     if (err.code !== 'ENOENT') console.error(err.message);
   }
@@ -240,7 +251,7 @@ function withQueue(folder, fn) {
 
 function mutate(folder, body) {
   return withQueue(folder, () => {
-    const filePath = path.join(folder, FILE_NAME);
+    const filePath = path.join(folder, resolveFile(folder));
     let content = null;
     try {
       content = fs.readFileSync(filePath, 'utf8');

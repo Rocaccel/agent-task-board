@@ -2,9 +2,13 @@
 # Run against a running server: node test/sse.js <path-to-project-folder>
 const http = require('http');
 const fs = require('fs');
+const path = require('path');
 
 const folder = process.argv[2];
-const file = folder + '\\todo.md';
+// same rule as the server: TODO.md first, legacy todo.md as fallback
+const file = ['TODO.md', 'todo.md']
+  .map((n) => path.join(folder, n))
+  .find((p) => fs.existsSync(p)) || path.join(folder, 'TODO.md');
 const original = fs.readFileSync(file, 'utf8');
 let gotInitial = false;
 let gotUpdate = false;

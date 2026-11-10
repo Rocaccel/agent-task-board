@@ -313,9 +313,9 @@ def main():
             check("empty new project shows 4 columns",
                   page.locator("#board .col").count() == 4,
                   page.locator("#board .col").count())
-            check("missing todo.md notice shown",
+            check("missing TODO.md notice shown",
                   page.locator("#notice").is_visible()
-                  and "todo.md not found" in page.locator("#notice").inner_text())
+                  and "TODO.md not found" in page.locator("#notice").inner_text())
             check("SSE dot visible with project open", page.locator("#conn").is_visible())
 
             browser.close()

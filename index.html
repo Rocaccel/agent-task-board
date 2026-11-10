@@ -291,7 +291,7 @@
         '</section>';
     }).join('');
     if (!board.exists) {
-      notice('todo.md not found in ' + board.folder + ' — add a task to create it.');
+      notice('TODO.md not found in ' + board.folder + ' — add a task to create it.');
     } else if (!noticeEl.classList.contains('error')) {
       noticeEl.hidden = true;
     }

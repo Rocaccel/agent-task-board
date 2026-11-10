@@ -132,6 +132,26 @@ def main():
           raw.replace(b"\r\n", b"").find(b"\n") == -1, raw)
     check("CRLF task marked done", b"- [x] crlf task" in raw, raw)
 
+    # ---- Cyrillic matching (regression: normalize used to strip non-ASCII) ----
+    # Also uses the canonical TODO.md name (other fixtures cover todo.md fallback).
+    ru = tmp / "ru"
+    ru.mkdir()
+    ru_todo = ru / "TODO.md"
+    ru_todo.write_text(
+        "# Задачи\n\n## Backlog\n- [ ] переименовать файл проекта\n"
+        "- [ ] добавить кнопку удаления\n\n## Blocked\n- [ ] ждать ответа API\n",
+        encoding="utf-8", newline="\n")
+    code, out = run("done", "переименовать файл", folder=ru)
+    check("russian task matched", code == 0 and "переименовать файл проекта" in out, out)
+    check("russian task marked in file",
+          "- [x] переименовать файл проекта" in ru_todo.read_text(encoding="utf-8"))
+    code, out = run("done", "ждать ответа", folder=ru)
+    check("russian blocked task refused",
+          code == 2 and "Blocked task" in out, out)
+    code, out = run("stats", folder=ru)
+    check("russian stats with canonical TODO.md",
+          code == 0 and "Tasks: 2 total" in out and "Done: 1" in out, out)
+
     print("\n%d/%d passed" % (passed, passed + failed))
     return 1 if failed else 0
 
