@@ -304,6 +304,8 @@
         '<span class="h2-right">' +
         '<button class="add-btn" data-section="' + esc(name) +
         '" title="Add task" aria-label="add task">+</button>' +
+        '<button class="sort-btn" data-section="' + esc(name) +
+        '" title="Sort by priority" aria-label="sort by priority">⇅</button>' +
         '<span class="count">' + sec.tasks.length + '</span></span></h2>' +
         '<form class="add" data-section="' + esc(name) + '" hidden>' +
         '<input placeholder="+ Add task" maxlength="300" spellcheck="false"></form>' +
@@ -421,8 +423,13 @@
       .catch(() => {});
   });
 
-  // "+" next to the column counter opens the add form; Esc or blur closes it
+  // header buttons: "+" opens the add form, "⇅" sorts the column by priority
   boardEl.addEventListener('click', (e) => {
+    const sort = e.target.closest('.sort-btn');
+    if (sort) {
+      post({ action: 'sort', section: sort.dataset.section }).catch(() => {});
+      return;
+    }
     const btn = e.target.closest('.add-btn');
     if (!btn) return;
     const col = btn.closest('.col');

@@ -241,6 +241,12 @@ function applyAction(doc, body) {
       sec.lines[t.line] = m[1] + cyclePrio(m[3]);
       break;
     }
+    case 'sort': {
+      // manual sort button: order the section's tasks by priority rank
+      const sec = requireSection(doc, body.section);
+      sortSectionByPriority(sec);
+      break;
+    }
     case 'add': {
       if (typeof body.section !== 'string' || !body.section) throw new HttpError(400, 'section required');
       const text = typeof body.text === 'string' ? body.text.trim() : '';

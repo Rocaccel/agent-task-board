@@ -129,6 +129,19 @@ def main():
             check("no auto-sort: column order stays as-is",
                   bl.index("Alpha") < bl.index("Beta"), bl)
 
+            # 1b. manual sort button sits right of + and re-orders the column
+            head = page.evaluate(
+                """() => [...document.querySelectorAll(
+                    '.col[data-section="Backlog"] .h2-right > *')]
+                    .map((e) => e.className)""")
+            check("sort button sits right of +",
+                  head == ["add-btn", "sort-btn", "count"], head)
+            page.locator('.sort-btn[data-section="Backlog"]').click()
+            time.sleep(0.6)
+            bl = section_text("Backlog")
+            check("sort button re-orders the column by priority",
+                  bl.index("Beta") < bl.index("Alpha"), bl)
+
             # 2. drag Backlog/Alpha to the top of In Progress
             res = page.evaluate(DRAG_JS, ["Alpha", "In Progress", 0.0])
             check("drag across columns",

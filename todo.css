@@ -217,6 +217,24 @@ button:hover { filter: brightness(1.1); }
   background: rgba(79, 140, 255, .12);
 }
 
+.sort-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sort-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(79, 140, 255, .12);
+}
+
 .list {
   display: flex;
   flex-direction: column;
