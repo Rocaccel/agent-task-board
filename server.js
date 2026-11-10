@@ -384,6 +384,7 @@ const STATIC = new Map([
   ['/', { file: 'index.html', type: 'text/html; charset=utf-8' }],
   ['/index.html', { file: 'index.html', type: 'text/html; charset=utf-8' }],
   ['/todo.css', { file: 'todo.css', type: 'text/css; charset=utf-8' }],
+  ['/favicon.svg', { file: 'favicon.svg', type: 'image/svg+xml' }],
 ]);
 
 function listDrives() {

@@ -475,6 +475,14 @@ def main():
                   and "TODO.md not found" in page.locator("#notice").inner_text())
             check("SSE dot visible with project open", page.locator("#conn").is_visible())
 
+            # favicon: linked in the head and served as image/svg+xml
+            check("favicon link tag present",
+                  page.locator('link[rel="icon"][href="/favicon.svg"]').count() == 1)
+            r = page.request.get("http://localhost:%d/favicon.svg" % PORT)
+            check("favicon.svg served with svg content type",
+                  r.status == 200 and "image/svg+xml" in (r.headers.get("content-type") or ""),
+                  (r.status, r.headers.get("content-type")))
+
             browser.close()
     finally:
         if srv.poll() is None:
