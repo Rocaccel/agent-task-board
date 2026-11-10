@@ -8,6 +8,7 @@
 
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#быстрый-старт)
+[![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
 
 [Возможности](#возможности) • [Быстрый старт](#быстрый-старт) • [Формат TODO.md](#формат-todomd) • [HTTP API](#http-api) • [Тесты](#тесты) • [Интеграция с агентом](#интеграция-с-агентом)
 
