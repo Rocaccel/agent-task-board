@@ -26,7 +26,7 @@ const req = http.get(
         gotInitial = true;
         console.log('OK: initial board event');
         setTimeout(() => {
-          fs.writeFileSync(file, original + '\n- [ ] Added externally @high\n', 'utf8');
+          fs.writeFileSync(file, original + '\n- Added externally @high\n', 'utf8');
         }, 200);
       }
       if (s.includes('Added externally')) {

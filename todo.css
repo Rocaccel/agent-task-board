@@ -258,7 +258,6 @@ button:hover { filter: brightness(1.1); }
 .task.prio-low { border-left-color: var(--low); }
 
 .body { flex: 1; min-width: 0; }
-.task.done .text { color: var(--muted); text-decoration: line-through; }
 
 .tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
 

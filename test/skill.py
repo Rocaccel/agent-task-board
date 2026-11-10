@@ -15,20 +15,20 @@ BOARD_PY = os.environ.get("SKILL_BOARD_PY") or os.path.join(
 CANON = """# Tasks
 
 ## Backlog
-- [ ] setup lint @medium
-- [ ] write README
+- setup lint @medium
+- write README
 
 ## In Progress
-- [ ] build kanban server
+- build kanban server
 
 ## Done
-- [x] init repo
+- init repo
 
 ## Blocked
-- [ ] waiting for API keys @high
+- waiting for API keys @high
 
 ## Review
-- [ ] check screenshots
+- check screenshots
 """
 
 passed = failed = 0
@@ -74,33 +74,34 @@ def main():
     check("stats blocked shown separately and skipped",
           "Blocked: 1" in out and "not processed" in out, out)
 
-    # ---- done: fuzzy match, in-place edit ----
+    # ---- done: fuzzy match, move into the Done section ----
     code, out = run("done", "lint", folder=tmp)
     check("done matches substring", code == 0 and "setup lint" in out, out)
     text = todo.read_text(encoding="utf-8")
-    check("done writes [x] on the right line",
-          "- [x] setup lint @medium" in text, text)
-    done_body = text.split("## Done")[1].split("## Blocked")[0]
     check("done moves task into Done section",
-          "- [x] setup lint @medium" in done_body
-          and "- [x] setup lint @medium" not in text.split("## Done")[0],
+          "- setup lint @medium" in text.split("## Done")[1]
+          and "- setup lint @medium" not in text.split("## Done")[0],
           text)
+    check("done writes a plain line, no checkbox",
+          "[x]" not in text and "[ ]" not in text, text)
     check("done leaves other lines alone",
-          "- [ ] write README" in text and "- [x] init repo" in text)
+          "- write README" in text and "- init repo" in text)
     check("done leaves Blocked untouched",
-          "- [ ] waiting for API keys @high" in text, text)
+          "- waiting for API keys @high" in text, text)
 
     code, out = run("done", "setup lint", folder=tmp)
     check("done on already-done is a no-op", code == 0 and "already" in out, out)
 
-    # ---- undone ----
+    # ---- undone: move back from Done to Backlog ----
     code, out = run("undone", "write README", folder=tmp)
-    # README was never done -> "already not done"
-    check("undone no-op when already [ ]", code == 0 and "already" in out, out)
+    # README sits in Backlog, not Done -> already not done
+    check("undone no-op outside Done", code == 0 and "already" in out, out)
     run("done", "write README", folder=tmp)
     code, out = run("undone", "write README", folder=tmp)
     text = todo.read_text(encoding="utf-8")
-    check("undone resets to [ ]", code == 0 and "- [ ] write README" in text, out)
+    back = text.split("## Backlog")[1].split("##")[0]
+    check("undone moves task back to Backlog",
+          code == 0 and "- write README" in back, out)
 
     # ---- no match -> exit 2, file untouched ----
     before = todo.read_bytes()
@@ -120,12 +121,12 @@ def main():
     code, out = run("start", "write README", folder=tmp)
     text = todo.read_text(encoding="utf-8")
     check("start moves task out of Backlog", code == 0
-          and "- [ ] write README" not in text.split("## In Progress")[0], out)
+          and "- write README" not in text.split("## In Progress")[0], out)
     check("start appends to In Progress",
-          "- [ ] build kanban server\n- [ ] write README" in text.replace("\r\n", "\n"),
+          "- build kanban server\n- write README" in text.replace("\r\n", "\n"),
           text)
     check("start keeps other sections intact",
-          "- [ ] waiting for API keys @high" in text and "- [ ] check screenshots" in text)
+          "- waiting for API keys @high" in text and "- check screenshots" in text)
     code, out = run("start", "write README", folder=tmp)
     check("start on already in-progress is a no-op",
           code == 0 and "already" in out, out)
@@ -135,20 +136,21 @@ def main():
     text = todo.read_text(encoding="utf-8")
     ip_body = text.split("## In Progress")[1].split("## Done")[0]
     check("start moves task from a custom section",
-          code == 0 and ip_body.count("- [ ]") == 3
-          and "- [ ] check screenshots" in ip_body, out)
+          code == 0
+          and sum(1 for l in ip_body.splitlines() if l.startswith("- ")) == 3
+          and "- check screenshots" in ip_body, out)
 
     # ---- start into a file with no In Progress section ----
     ip = tmp / "ip"
     ip.mkdir()
     ip_todo = ip / "TODO.md"
     ip_todo.write_text(
-        "# Tasks\n\n## Backlog\n- [ ] first task\n\n## Done\n- [x] old task\n",
+        "# Tasks\n\n## Backlog\n- first task\n\n## Done\n- old task\n",
         encoding="utf-8", newline="\n")
     code, out = run("start", "first task", folder=ip)
     text = ip_todo.read_text(encoding="utf-8")
     check("start creates In Progress section",
-          code == 0 and "## In Progress\n\n- [ ] first task\n" in text, out)
+          code == 0 and "## In Progress\n\n- first task\n" in text, out)
     check("start places section before Done",
           text.index("## In Progress") < text.index("## Done"), text)
     check("start keeps a single blank line between sections",
@@ -167,13 +169,15 @@ def main():
     crlf = tmp / "crlf"
     crlf.mkdir()
     crlf_todo = crlf / "todo.md"
-    crlf_todo.write_bytes(b"# Tasks\r\n\r\n## Backlog\r\n- [ ] crlf task\r\n")
+    crlf_todo.write_bytes(b"# Tasks\r\n\r\n## Backlog\r\n- crlf task\r\n")
     code, out = run("done", "crlf task", folder=crlf)
     raw = crlf_todo.read_bytes()
     check("CRLF preserved after edit", code == 0 and b"\r\n" in raw, out)
     check("no mixed line endings",
           raw.replace(b"\r\n", b"").find(b"\n") == -1, raw)
-    check("CRLF task marked done", b"- [x] crlf task" in raw, raw)
+    check("CRLF task moved to Done as a plain line",
+          b"## Done" in raw and b"- crlf task" in raw
+          and b"[ ]" not in raw and b"[x]" not in raw, raw)
 
     # ---- Cyrillic matching (regression: normalize used to strip non-ASCII) ----
     # Also uses the canonical TODO.md name (other fixtures cover todo.md fallback).
@@ -181,19 +185,37 @@ def main():
     ru.mkdir()
     ru_todo = ru / "TODO.md"
     ru_todo.write_text(
-        "# Задачи\n\n## Backlog\n- [ ] переименовать файл проекта\n"
-        "- [ ] добавить кнопку удаления\n\n## Blocked\n- [ ] ждать ответа API\n",
+        "# Задачи\n\n## Backlog\n- переименовать файл проекта\n"
+        "- добавить кнопку удаления\n\n## Blocked\n- ждать ответа API\n",
         encoding="utf-8", newline="\n")
     code, out = run("done", "переименовать файл", folder=ru)
     check("russian task matched", code == 0 and "переименовать файл проекта" in out, out)
-    check("russian task marked in file",
-          "- [x] переименовать файл проекта" in ru_todo.read_text(encoding="utf-8"))
+    check("russian task moved to Done",
+          "- переименовать файл проекта"
+          in ru_todo.read_text(encoding="utf-8").split("## Done")[1])
     code, out = run("done", "ждать ответа", folder=ru)
     check("russian blocked task refused",
           code == 2 and "Blocked task" in out, out)
     code, out = run("stats", folder=ru)
     check("russian stats with canonical TODO.md",
           code == 0 and "Tasks: 2 total" in out and "Done: 1" in out, out)
+
+    # ---- legacy checkbox lines: still parse, normalized on move ----
+    leg = tmp / "legacy"
+    leg.mkdir()
+    leg_todo = leg / "TODO.md"
+    leg_todo.write_text(
+        "# Tasks\n\n## Backlog\n- [ ] old style task\n\n"
+        "## Done\n- [x] old done task\n",
+        encoding="utf-8", newline="\n")
+    code, out = run("stats", folder=leg)
+    check("legacy checkboxes counted by section",
+          code == 0 and "Done: 1" in out and "Backlog: 1" in out, out)
+    code, out = run("done", "old style task", folder=leg)
+    text = leg_todo.read_text(encoding="utf-8")
+    check("legacy line rewritten plain when moved",
+          code == 0 and "- old style task" in text.split("## Done")[1]
+          and "- [ ]" not in text, text)
 
     print("\n%d/%d passed" % (passed, passed + failed))
     return 1 if failed else 0

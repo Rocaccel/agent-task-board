@@ -265,7 +265,6 @@
     const tags = tagsOf(task.text);
     const prio = tags.find((t) => /^@(high|mid|medium|low)$/.test(t));
     const cls = ['task'];
-    if (task.done) cls.push('done');
     if (prio) cls.push('prio-' + prio.slice(1));
     const tagsHtml = tags.length
       ? '<span class="tags">' + tags.map((t) =>

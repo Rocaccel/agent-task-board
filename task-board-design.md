@@ -7,7 +7,7 @@ A real-time kanban task board that reads from a `TODO.md` file in a specified pr
 - **File-based**: No database. All state lives in `TODO.md`.
 - **Real-time**: SSE pushes updates instantly when the file changes.
 - **OpenCode-aware**: OpenCode can read, update, and optionally auto-suggest task completion based on project activity.
-- **Minimal UI**: Focus on status (`[ ]` / `[x]`) without timers or complex metadata.
+- **Minimal UI**: State lives in the section a task sits in — no checkboxes, no timers or complex metadata.
 - **Drag & Drop**: Reorder tasks and move between columns via drag & drop.
 
 ## TODO.md Format
@@ -18,38 +18,41 @@ Four fixed columns:
 # Tasks
 
 ## Backlog
-- [ ] Task description @high
-- [ ] Another task @medium
+- Task description @high
+- Another task @mid
 
 ## In Progress
-- [ ] Active task @low
+- Active task @low
 
 ## Done
-- [x] Completed task
-- [x] Another finished item
+- Completed task
+- Another finished item
 
 ## Blocked
-- [ ] Waiting on design team @agent:designer
+- Waiting on design team @agent:designer
 ```
 
 ### Task Line Syntax
-`- [ ] description @priority`
-- `[ ]` = pending, `[x]` = completed
-- `@priority` is one of: `@high`, `@medium`, `@low`
+`- description` — a plain string, no checklist markers (rule 2026-11-10)
+- **State = section**: a task in `## Done` is done, anywhere else it is not;
+  the card text is never struck through
+- `@priority` is one of: `@high`, `@mid`, `@low` (legacy `@medium` = `@mid`)
 - Tags `@agent:name` optional for assignee tracking
+- Legacy `- [ ]` / `- [x]` lines still parse; the checkbox is dropped the next
+  time the line is rewritten
 
 ### Column Behavior
 - **Backlog** → **In Progress**: Move task into work
-- **In Progress** → **Done**: Mark `[x]`, move to Done column
-- **Done** → **In Progress**: Reset to `[ ]`, move back to work
+- **In Progress** → **Done**: Move to Done column (that alone marks it done)
+- **Done** → **Backlog**: `/undone` moves it back to work
 - **Blocked**: tasks here are **not processed by the agent** (rule 2026-11-09) — it must skip them in stats, suggestions, and `/done` matching; only the user moves tasks out of Blocked
 - **Drag & Drop**: Reorder tasks within a column (changes position in MD)
-- Status follows the column on a move: Done = `[x]`, any other column = `[ ]`
 - Columns are created on demand: dropping a task into a missing section adds its `##` heading
 
 ## Priority System
 - `@high` — blocks progress, urgent
-- `@medium` — current sprint focus
+- `@mid` — current sprint focus (click cycles `none → @high → @mid → @low → none`,
+  the column auto-sorts by rank)
 - `@low` — when time permits
 - No emoji needed; tag at end of line handles priority
 
@@ -87,19 +90,19 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
 - Only triggers when confidence >80% (matching file creation / test results / commit messages to a task description)
 
 ### User Commands
-- `"/done task description"` → finds matching task in `TODO.md`, sets `[x]`, saves, triggers update
-- `"/undone task description"` → resets to `[ ]`
+- `"/done task description"` → finds matching task in `TODO.md`, moves it into `## Done`, saves, triggers update
+- `"/undone task description"` → moves the task back from Done to Backlog
 - No other automation without explicit user confirmation
 
 ## HTTP API (implemented)
 
-- `GET /api/board?folder=...` → `{ folder, exists, sections: [{ name, tasks: [{ index, text, done, tags }] }] }`
+- `GET /api/board?folder=...` → `{ folder, exists, sections: [{ name, tasks: [{ index, text, done, tags }] }] }` — `done` is true only for tasks in the `Done` section
 - `POST /api/board` with JSON `{ folder, action, ... }`:
   - `{ action: "move", from: {section, index}, to: {section, index} }` — same section = reorder; target index is counted after removal
   - `{ action: "priority", section, index }` — cycles the tag on the task line `none → @high → @mid → @low → none` (legacy `@medium` counts as `@mid`) and re-sorts the section's task lines by priority rank (stable within a rank)
   - `{ action: "add", section, text }`
   - `{ action: "delete", section, index }` — removes the task line
-  - `{ action: "edit", section, index, text }` — replaces the task text, keeps the checkbox state
+  - `{ action: "edit", section, index, text }` — replaces the task text as a plain `- text` line
 - `GET /api/folders?path=...` → `{ path, parent, home, drives: [...], dirs: [{ name, path }] }` — empty `path` starts at the home directory
 - `POST /api/folders` with JSON `{ parent, name }` → `{ path }` of the created folder; `409` if it already exists
 - `GET /events?folder=...` → SSE stream, each message `{ type: "board", board }`
@@ -126,7 +129,7 @@ Task board re-renders instantly
 - Each task shows description + priority tag
 - Hover reveals three controls, vertically centered: `✎` inline edit (auto-growing textarea shows the whole text; Enter saves, Esc cancels), drag handle (⋮⋮), `×` delete (removes the task via `delete` action)
 - Click task → cycle its priority tag (`none → @high → @mid → @low → none`); the column auto-sorts by priority (high → mid → low → untagged) — done status still only via `board.py done` or dragging into Done
-- Drag task between columns → reorders MD; dropping into Done writes `[x]`
+- Drag task between columns → reorders MD; the card text stays a plain line, no checkbox is ever written
 - `+` next to the column counter opens the add form at the top of the column (Enter to add; Esc/blur closes; creates `TODO.md` if missing)
 
 ### Project tabs (browser-style)

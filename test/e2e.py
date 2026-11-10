@@ -1,4 +1,4 @@
-# E2E test for the task board: click has no toggle, drag between columns,
+# E2E test for the task board: click cycles priority, drag between columns,
 # reorder within a column, add task, SSE push, tabs, folder picker,
 # folder creation.
 # Self-contained: starts its own server instance on PORT 3011.
@@ -26,17 +26,17 @@ BOARD_PY = os.environ.get("SKILL_BOARD_PY") or os.path.join(
 CANON = """# Tasks
 
 ## Backlog
-- [ ] Alpha @high
-- [ ] Beta @low
+- Alpha @high
+- Beta @low
 
 ## In Progress
-- [ ] Gamma @medium
+- Gamma @medium
 
 ## Done
-- [x] Delta
+- Delta
 
 ## Blocked
-- [ ] Epsilon @agent:designer
+- Epsilon @agent:designer
 """
 
 DRAG_JS = """([srcText, dstSection, frac]) => {
@@ -79,6 +79,16 @@ def section_text(name):
     return txt.split("## " + name + "\n")[1].split("## ")[0]
 
 
+def wait_section(name, marker, timeout=4.0):
+    """Poll until `marker` shows up inside the named section."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if marker in section_text(name):
+            return True
+        time.sleep(0.1)
+    return False
+
+
 def main():
     FOLDER.mkdir(parents=True, exist_ok=True)
     (FOLDER / "todo.md").write_text(CANON, encoding="utf-8", newline="\n")
@@ -105,24 +115,25 @@ def main():
             #    (Alpha @high -> @mid -> @low -> none; then untagged Alpha
             #     must sort below still-tagged Beta @low)
             page.locator(".task", has_text="Alpha").first.click()
-            check("click cycles @high -> @mid", wait_file("- [ ] Alpha @mid"))
+            check("click cycles @high -> @mid", wait_file("- Alpha @mid"))
             page.locator(".task", has_text="Alpha").first.click()
-            check("click cycles @mid -> @low", wait_file("- [ ] Alpha @low"))
+            check("click cycles @mid -> @low", wait_file("- Alpha @low"))
             page.locator(".task", has_text="Alpha").first.click()
             time.sleep(0.5)
             txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
             bl = section_text("Backlog")
             alpha_line = next((l for l in bl.splitlines() if "Alpha" in l), "")
-            check("click cycles @low -> none and never marks done",
-                  alpha_line.strip() == "- [ ] Alpha"
-                  and "- [x] Alpha" not in txt,
+            check("click cycles @low -> none, no checkbox anywhere",
+                  alpha_line.strip() == "- Alpha"
+                  and "[x]" not in txt and "[ ]" not in txt,
                   alpha_line)
             check("column re-sorts by priority (Beta @low above Alpha)",
                   bl.index("Beta") < bl.index("Alpha"), bl)
 
-            # 2. drag Backlog/Alpha to the top of In Progress (resets to [ ])
+            # 2. drag Backlog/Alpha to the top of In Progress
             res = page.evaluate(DRAG_JS, ["Alpha", "In Progress", 0.0])
-            check("drag across columns", res == "ok" and wait_file("- [ ] Alpha"), res)
+            check("drag across columns",
+                  res == "ok" and wait_section("In Progress", "- Alpha"), res)
             time.sleep(0.3)
             ip = section_text("In Progress")
             check("dropped task is first in target column", ip.index("Alpha") < ip.index("Gamma"), ip)
@@ -133,9 +144,12 @@ def main():
             ip = section_text("In Progress")
             check("reorder within column", res == "ok" and ip.index("Gamma") < ip.index("Alpha"), ip)
 
-            # 4. drag to Done marks [x]
+            # 4. drag to Done: state follows the column, line stays plain
             res = page.evaluate(DRAG_JS, ["Gamma", "Done", 0.0])
-            check("drop into Done marks [x]", res == "ok" and wait_file("- [x] Gamma"), res)
+            check("drop into Done moves task into Done section",
+                  res == "ok" and wait_section("Done", "- Gamma")
+                  and "[x]" not in (FOLDER / "todo.md").read_text(encoding="utf-8"),
+                  res)
             time.sleep(0.3)
 
             # 5. drag out of Blocked into Backlog, then into Blocked
@@ -155,7 +169,7 @@ def main():
             check("+ button opens the add form", form.is_visible())
             form.fill("Fresh task from UI")
             form.press("Enter")
-            check("add task writes to file", wait_file("- [ ] Fresh task from UI"))
+            check("add task writes to file", wait_file("- Fresh task from UI"))
             time.sleep(0.3)
             check("added task visible on board",
                   page.locator(".task", has_text="Fresh task from UI").count() == 1)
@@ -164,7 +178,7 @@ def main():
             add_btn.click()
             form.fill("Doomed to die")
             form.press("Enter")
-            check("pre-delete: task added", wait_file("- [ ] Doomed to die"))
+            check("pre-delete: task added", wait_file("- Doomed to die"))
             time.sleep(0.3)
             doomed = page.locator(".task", has_text="Doomed to die")
             doomed.hover()
@@ -177,7 +191,7 @@ def main():
                 gone_ui = False
             check("delete button removes task from board", gone_ui)
             check("delete removes task from file",
-                  "- [ ] Doomed to die"
+                  "Doomed to die"
                   not in (FOLDER / "todo.md").read_text(encoding="utf-8"))
 
             # 6c. inline edit: pencil opens textarea, Escape cancels, Enter saves
@@ -226,7 +240,7 @@ def main():
             # 7. SSE: file change made externally appears without reload
             txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
             (FOLDER / "todo.md").write_text(
-                txt.replace("## Backlog\n", "## Backlog\n- [ ] External push @high\n", 1),
+                txt.replace("## Backlog\n", "## Backlog\n- External push @high\n", 1),
                 encoding="utf-8", newline="\n")
             try:
                 page.locator(".task", has_text="External push").wait_for(timeout=4000)
@@ -243,7 +257,7 @@ def main():
             ta.fill("набранный текст не должен исчезнуть")
             txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
             (FOLDER / "todo.md").write_text(
-                txt.replace("## Backlog\n", "## Backlog\n- [ ] during edit @low\n", 1),
+                txt.replace("## Backlog\n", "## Backlog\n- during edit @low\n", 1),
                 encoding="utf-8", newline="\n")
             time.sleep(1.0)
             still_there = (page.locator("textarea.edit").count() == 1
@@ -264,7 +278,7 @@ def main():
             # a second project to open
             (FOLDER / "sub").mkdir(exist_ok=True)
             (FOLDER / "sub" / "todo.md").write_text(
-                "# Tasks\n\n## Backlog\n- [ ] Sub task @medium\n",
+                "# Tasks\n\n## Backlog\n- Sub task @medium\n",
                 encoding="utf-8", newline="\n")
 
             # 9. "+" opens the picker, it lists drives and folders
@@ -322,13 +336,13 @@ def main():
                     [sys.executable, BOARD_PY, "done", "External push",
                      "--folder", str(FOLDER)],
                     capture_output=True, text=True, encoding="utf-8")
-                check("skill /done marks task in file",
+                check("skill /done moves task to Done",
                       r.returncode == 0
-                      and "- [x] External push"
-                      in (FOLDER / "todo.md").read_text(encoding="utf-8"),
+                      and "External push" in section_text("Done"),
                       r.stdout + r.stderr)
                 try:
-                    page.locator(".task.done", has_text="External push").wait_for(timeout=4000)
+                    page.locator('.list[data-section="Done"] .task',
+                                 has_text="External push").wait_for(timeout=4000)
                     check("skill edit reaches browser over SSE", True)
                 except Exception as e:
                     check("skill edit reaches browser over SSE", False, e)

@@ -11,7 +11,9 @@ const path = require('path');
 const PORT = Number(process.env.PORT) || 3000;
 const FILE_NAMES = ['TODO.md', 'todo.md']; // canonical first, todo.md = legacy fallback
 const CANONICAL_SECTIONS = ['Backlog', 'In Progress', 'Done', 'Blocked'];
-const TASK_RE = /^(\s*-\s+\[)([ xX])(\]\s+)(.*)$/;
+// Task line: "- text". Legacy checkbox ("- [ ] text" / "- [x] text") still
+// parses, but state comes from the section alone and any rewrite drops it.
+const TASK_RE = /^(\s*-\s+)(?:\[([ xX])\]\s+)?(.*)$/;
 const MAX_BODY = 1e6;
 
 // Existing file wins (TODO.md preferred); the default name is used when
@@ -55,16 +57,20 @@ function parseTodo(content) {
 function tasksOf(section) {
   const tasks = [];
   section.lines.forEach((line, i) => {
-    const m = TASK_RE.exec(line);
-    if (m) tasks.push({ line: i, done: m[2] !== ' ' });
+    if (TASK_RE.test(line)) tasks.push({ line: i });
   });
   return tasks;
 }
 
-function setChecked(line, checked) {
-  return line.replace(TASK_RE, (_, head, _chk, tail, rest) =>
-    head + (checked ? 'x' : ' ') + tail + rest
-  );
+function taskText(line) {
+  const m = TASK_RE.exec(line);
+  return m ? m[3] : '';
+}
+
+// Normalize a task line to plain "- text" (drops a legacy checkbox).
+function plainTask(line) {
+  const m = TASK_RE.exec(line);
+  return m ? m[1] + m[3].replace(/\s+$/, '') : line;
 }
 
 function extractTags(text) {
@@ -104,7 +110,7 @@ function sortSectionByPriority(sec) {
   const positions = [];
   sec.lines.forEach((line, i) => { if (TASK_RE.test(line)) positions.push(i); });
   const texts = positions.map((i) => sec.lines[i]);
-  const ranks = texts.map((t) => prioRank(t.replace(TASK_RE, '$4')));
+  const ranks = texts.map((t) => prioRank(taskText(t)));
   const order = texts.map((_, i) => i).sort((a, b) => ranks[a] - ranks[b]);
   order.forEach((src, k) => { sec.lines[positions[k]] = texts[src]; });
 }
@@ -152,9 +158,9 @@ function buildBoard(folder, content) {
       name: s.name,
       tasks: tasksOf(s).map((t, i) => ({
         index: i,
-        text: s.lines[t.line].replace(TASK_RE, '$4'),
-        done: t.done,
-        tags: extractTags(s.lines[t.line].replace(TASK_RE, '$4')),
+        text: taskText(s.lines[t.line]),
+        done: s.name.trim().toLowerCase() === 'done', // state = section
+        tags: extractTags(taskText(s.lines[t.line])),
       })),
     })),
   };
@@ -202,9 +208,8 @@ function applyAction(doc, body) {
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (!text) throw new HttpError(400, 'text required');
       if (text.includes('\n')) throw new HttpError(400, 'text must be a single line');
-      // keep the checkbox state, replace only the text
-      sec.lines[t.line] = sec.lines[t.line].replace(
-        TASK_RE, (_m, a, b, c) => a + b + c + text);
+      const m = TASK_RE.exec(sec.lines[t.line]);
+      sec.lines[t.line] = (m ? m[1] : '- ') + text;
       break;
     }
     case 'move': {
@@ -221,8 +226,8 @@ function applyAction(doc, body) {
       const dstTasks = tasksOf(dst);
       const toOrdinal = requireInt(body.to && body.to.index, 'to.index');
       if (toOrdinal > dstTasks.length) throw new HttpError(400, 'to.index out of range');
-      // Status follows the column: Done = [x], everything else = [ ].
-      dst.lines.splice(insertLineFor(dst, toOrdinal, dstTasks), 0, setChecked(line, toName === 'Done'));
+      // State follows the column; the line is rewritten plain (no checkbox).
+      dst.lines.splice(insertLineFor(dst, toOrdinal, dstTasks), 0, plainTask(line));
       break;
     }
     case 'priority': {
@@ -231,7 +236,8 @@ function applyAction(doc, body) {
       const t = tasks[requireInt(body.index, 'index')];
       if (!t) throw new HttpError(400, 'task not found');
       const m = TASK_RE.exec(sec.lines[t.line]);
-      sec.lines[t.line] = m[1] + m[2] + m[3] + cyclePrio(m[4]);
+      if (!m) throw new HttpError(400, 'task not found');
+      sec.lines[t.line] = m[1] + cyclePrio(m[3]);
       sortSectionByPriority(sec);
       break;
     }
@@ -242,7 +248,7 @@ function applyAction(doc, body) {
       if (text.includes('\n')) throw new HttpError(400, 'text must be a single line');
       const sec = findSection(doc, body.section) || addSection(doc, body.section);
       const tasks = tasksOf(sec);
-      sec.lines.splice(insertLineFor(sec, tasks.length, tasks), 0, '- [ ] ' + text);
+      sec.lines.splice(insertLineFor(sec, tasks.length, tasks), 0, '- ' + text);
       break;
     }
     default:
