@@ -145,6 +145,95 @@ def main():
             stats = page.locator("#stats").inner_text()
             check("stats chips rendered", "Total" in stats and "Blocked" in stats, stats)
 
+            # ---------- tabs & folder picker ----------
+
+            # a second project to open
+            (FOLDER / "sub").mkdir(exist_ok=True)
+            (FOLDER / "sub" / "todo.md").write_text(
+                "# Tasks\n\n## Backlog\n- [ ] Sub task @medium\n",
+                encoding="utf-8", newline="\n")
+
+            # 9. "+" opens the picker, it lists drives and folders
+            page.click("#add-tab")
+            page.wait_for_selector("#picker .prow")
+            check("picker opens with drive chips", page.locator("#drives .drive").count() >= 1)
+            check("picker starts at parent of active tab",
+                  page.input_value("#picker-path").lower() == str(FOLDER.parent).lower(),
+                  page.input_value("#picker-path"))
+
+            # 10. navigate into folder -> select it -> second tab opens
+            page.locator(".prow", has_text="task-board-e2e").first.click()
+            page.wait_for_function(
+                "document.querySelector('#picker-path').value.toLowerCase().endsWith('task-board-e2e')")
+            page.locator(".prow", has_text="sub").first.click()
+            page.wait_for_function(
+                "document.querySelector('#picker-path').value.toLowerCase().endsWith('sub')")
+            check("picker follows navigation",
+                  page.input_value("#picker-path").lower().endswith("\\sub"),
+                  page.input_value("#picker-path"))
+            page.click("#picker-open")
+            try:
+                page.locator(".task", has_text="Sub task").wait_for(timeout=4000)
+                check("new tab opens and shows its board", True)
+            except Exception as e:
+                check("new tab opens and shows its board", False, e)
+            check("two tabs, new one active",
+                  page.locator("#tab-list .tab").count() == 2
+                  and page.locator(".tab.active .name").inner_text() == "sub")
+
+            # 11. tabs and active tab survive reload
+            page.reload()
+            page.wait_for_selector(".task")
+            check("tabs persist after reload", page.locator("#tab-list .tab").count() == 2)
+            check("active tab restored after reload",
+                  page.locator(".tab.active .name").inner_text() == "sub"
+                  and page.locator(".task", has_text="Sub task").count() == 1)
+
+            # 12. switching tabs changes board and URL
+            page.locator('.tab[data-i="0"]').click()
+            try:
+                page.locator(".task", has_text="Fresh task from UI").wait_for(timeout=4000)
+                check("switch back to first tab", True)
+            except Exception as e:
+                check("switch back to first tab", False, e)
+            from urllib.parse import urlparse, parse_qs
+            active_url = parse_qs(urlparse(page.url).query).get("folder", [""])[0]
+            check("URL follows active tab", active_url == str(FOLDER), active_url)
+
+            # 13. manual path input: duplicate folder activates existing tab
+            page.click("#add-tab")
+            page.wait_for_selector("#picker-path")
+            page.fill("#picker-path", str(FOLDER))
+            page.click("#picker-go")
+            time.sleep(0.4)
+            page.click("#picker-open")
+            check("manual path activates existing tab (no duplicate)",
+                  page.locator("#tab-list .tab").count() == 2
+                  and page.locator(".tab.active .name").inner_text() == "task-board-e2e",
+                  page.locator(".tab.active .name").inner_text())
+
+            # 14. closing tabs
+            page.locator(".tab.active .x").click()
+            try:
+                page.locator(".task", has_text="Sub task").wait_for(timeout=4000)
+                neighbor_ok = True
+            except Exception:
+                neighbor_ok = False
+            check("closing active tab activates neighbor",
+                  page.locator("#tab-list .tab").count() == 1 and neighbor_ok)
+            page.locator(".tab .x").click()
+            check("empty state after closing last tab",
+                  page.locator("#empty-add").count() == 1)
+
+            # 15. empty state button opens the picker, Escape closes it
+            page.click("#empty-add")
+            page.wait_for_selector("#picker .prow", state="attached")
+            opened = not page.locator("#picker").is_hidden()
+            page.keyboard.press("Escape")
+            time.sleep(0.2)
+            check("empty-state button opens picker, Escape closes",
+                  opened and page.locator("#picker").is_hidden())
+
             browser.close()
     finally:
         if srv.poll() is None:

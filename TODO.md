@@ -19,6 +19,8 @@
 - [x] Folder selector UI
 - [x] Task reordering via drag
 - [x] Add task from column input (also seeds a missing `todo.md`)
+- [x] Browser-style project tabs: switch, close, persistence, `?folder=` follows active tab
+- [x] Folder picker modal: subfolder navigation, drive chips, manual path input, dedupe
 
 ## Phase 3: OpenCode Integration ⏳
 - [ ] Add startup script that reads `todo.md` in project folder
@@ -49,6 +51,6 @@
 - [ ] User confirms → MD updates → browser reflects change
 
 ## Tests
-- `python test/e2e.py` — browser E2E (click, drag, add, SSE), starts its own server on :3011
+- `python test/e2e.py` — browser E2E (клик, драг, add, SSE, вкладки, пикер), 24 проверки, свой сервер на :3011
 - `python test/reconnect.py` — SSE reconnect after server restart, own server on :3010
 - `node test/sse.js <folder>` — SSE push on external file change, needs a running server

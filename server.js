@@ -306,6 +306,48 @@ const STATIC = new Map([
   ['/todo.css', { file: 'todo.css', type: 'text/css; charset=utf-8' }],
 ]);
 
+function listDrives() {
+  if (process.platform !== 'win32') return [];
+  const drives = [];
+  for (let c = 65; c <= 90; c++) {
+    const drive = String.fromCharCode(c) + ':\\';
+    try {
+      fs.statSync(drive);
+      drives.push(drive);
+    } catch {}
+  }
+  return drives;
+}
+
+function listFolders(rawPath) {
+  const target = rawPath ? path.resolve(rawPath) : os.homedir();
+  let stat;
+  try {
+    stat = fs.statSync(target);
+  } catch {
+    throw new HttpError(400, 'folder not found: ' + target);
+  }
+  if (!stat.isDirectory()) throw new HttpError(400, 'not a folder: ' + target);
+  let entries;
+  try {
+    entries = fs.readdirSync(target, { withFileTypes: true });
+  } catch (err) {
+    throw new HttpError(403, 'cannot read folder: ' + err.message);
+  }
+  const dirs = entries
+    .filter((e) => e.isDirectory() || e.isSymbolicLink())
+    .map((e) => ({ name: e.name, path: path.join(target, e.name) }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+  const parent = path.dirname(target);
+  return {
+    path: target,
+    parent: parent === target ? null : parent,
+    home: os.homedir(),
+    drives: listDrives(),
+    dirs,
+  };
+}
+
 function serveStatic(pathname, res) {
   const entry = STATIC.get(pathname);
   if (!entry) {
@@ -339,6 +381,10 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/events') {
       if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
       return sse(req, res, url);
+    }
+    if (url.pathname === '/api/folders') {
+      if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
+      return sendJson(res, 200, listFolders(url.searchParams.get('path') || ''));
     }
     if (url.pathname === '/api/board') {
       if (req.method === 'GET') {

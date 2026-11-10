@@ -8,17 +8,34 @@
 </head>
 <body>
 <header>
-  <h1>Task Board</h1>
-  <form id="folder-form" autocomplete="off">
-    <input id="folder" placeholder="C:\path\to\project" spellcheck="false">
-    <button type="submit">Load</button>
-  </form>
+  <div id="tabs">
+    <div id="tab-list"></div>
+    <button id="add-tab" title="Open a project folder">+</button>
+  </div>
   <div id="stats"></div>
   <div id="conn" class="conn off" title="SSE connection">●</div>
 </header>
 
 <div id="notice" hidden></div>
 <main id="board"></main>
+
+<div id="picker" hidden>
+  <div class="dialog" role="dialog" aria-label="Open project">
+    <h3>Open project</h3>
+    <div id="drives"></div>
+    <div class="crumbs">
+      <button id="picker-up" title="Parent folder">..</button>
+      <input id="picker-path" placeholder="C:\path\to\project" spellcheck="false">
+      <button id="picker-go">Go</button>
+    </div>
+    <div id="picker-list"></div>
+    <div id="picker-error" hidden></div>
+    <div class="actions">
+      <button id="picker-open">Open this folder</button>
+      <button id="picker-cancel" class="ghost">Cancel</button>
+    </div>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -28,17 +45,34 @@
   const statsEl = $('#stats');
   const connEl = $('#conn');
   const noticeEl = $('#notice');
-  const folderInput = $('#folder');
+  const tabList = $('#tab-list');
+  const pickerEl = $('#picker');
+  const pickerPathInput = $('#picker-path');
+  const pickerList = $('#picker-list');
+  const pickerError = $('#picker-error');
 
-  let folder = '';
+  let tabs = [];
+  let folder = '';       // active tab's folder
   let es = null;
   let drag = null;
   let lastDragEnd = 0;
+  let loadSeq = 0;       // guards against stale fetches when switching tabs
+  let pickerParent = '';
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const tagsOf = (text) => text.match(/@[\w:-]+/g) || [];
   const stripTags = (text) => text.replace(/@[\w:-]+/g, '').replace(/\s+/g, ' ').trim();
+  const tabName = (f) => {
+    const parts = f.split(/[\\/]+/).filter(Boolean);
+    return parts[parts.length - 1] || f;
+  };
+  const parentPath = (f) => {
+    const i = Math.max(f.lastIndexOf('\\'), f.lastIndexOf('/'));
+    if (i <= 0) return '';
+    const p = f.slice(0, i);
+    return /^[A-Za-z]:$/.test(p) ? p + '\\' : p;
+  };
 
   function post(body) {
     body.folder = folder;
@@ -61,6 +95,127 @@
     noticeEl.classList.toggle('error', !!isError);
     if (isError) setTimeout(() => { noticeEl.hidden = true; }, 4000);
   }
+
+  // ---------- tabs ----------
+
+  function saveTabs() {
+    localStorage.setItem('tb-tabs', JSON.stringify(tabs));
+    localStorage.setItem('tb-active', folder);
+  }
+
+  function renderTabs() {
+    tabList.innerHTML = tabs.map((f, i) =>
+      '<button class="tab' + (f === folder ? ' active' : '') + '" data-i="' + i +
+      '" title="' + esc(f) + '"><span class="name">' + esc(tabName(f)) +
+      '</span><span class="x" data-close="' + i + '" title="Close project">×</span></button>'
+    ).join('');
+  }
+
+  function activate(i) {
+    if (!tabs.length) {
+      renderEmpty();
+      return;
+    }
+    if (i < 0 || i >= tabs.length) i = 0;
+    folder = tabs[i];
+    saveTabs();
+    renderTabs();
+    document.title = tabName(folder) + ' — Task Board';
+
+    const seq = ++loadSeq;
+    if (es) { es.close(); es = null; }
+    connEl.classList.replace('on', 'off');
+    const u = new URL(location.href);
+    u.searchParams.set('folder', folder);
+    history.replaceState(null, '', u);
+
+    fetch('/api/board?folder=' + encodeURIComponent(folder))
+      .then((r) => r.json().then((j) => {
+        if (seq !== loadSeq) return;
+        if (!r.ok) throw new Error(j.error || 'request failed');
+        render(j);
+        connect();
+      }))
+      .catch((err) => {
+        if (seq === loadSeq) notice(err.message, true);
+      });
+  }
+
+  function openFolder(raw) {
+    const f = String(raw || '').trim();
+    if (!f) return false;
+    const existing = tabs.indexOf(f);
+    if (existing >= 0) activate(existing);
+    else {
+      tabs.push(f);
+      activate(tabs.length - 1);
+    }
+    return true;
+  }
+
+  function closeTab(i) {
+    tabs.splice(i, 1);
+    const wasActive = tabs.indexOf(folder) < 0;
+    saveTabs();
+    if (!tabs.length) {
+      folder = '';
+      loadSeq++;
+      if (es) { es.close(); es = null; }
+      connEl.classList.replace('on', 'off');
+      const u = new URL(location.href);
+      u.searchParams.delete('folder');
+      history.replaceState(null, '', u);
+      renderTabs();
+      renderEmpty();
+      return;
+    }
+    if (wasActive) activate(Math.min(i, tabs.length - 1));
+    else renderTabs();
+  }
+
+  function renderEmpty() {
+    statsEl.innerHTML = '';
+    boardEl.innerHTML =
+      '<div class="empty"><p>No project open</p>' +
+      '<button id="empty-add">+ Open a project folder</button></div>';
+  }
+
+  // ---------- folder picker ----------
+
+  function pickerErrorShow(text) {
+    pickerError.hidden = !text;
+    pickerError.textContent = text || '';
+  }
+
+  function loadFolders(path) {
+    fetch('/api/folders?path=' + encodeURIComponent(path || ''))
+      .then((r) => r.json().then((j) => {
+        if (!r.ok) throw new Error(j.error || 'cannot list folder');
+        pickerParent = j.parent || '';
+        pickerPathInput.value = j.path;
+        $('#picker-up').disabled = !j.parent;
+        $('#drives').innerHTML = (j.drives || []).map((d) =>
+          '<button class="drive" data-path="' + esc(d) + '">' + esc(d) + '</button>').join('');
+        pickerList.innerHTML = (j.dirs.length ? '' :
+          '<div class="prow muted-row">No subfolders</div>') + j.dirs.map((d) =>
+          '<button class="prow" data-path="' + esc(d.path) + '">' + esc(d.name) + '</button>').join('');
+        pickerErrorShow('');
+      }))
+      .catch((err) => pickerErrorShow(err.message));
+  }
+
+  function openPicker() {
+    pickerEl.hidden = false;
+    loadFolders(folder ? parentPath(folder) : '');
+    pickerPathInput.focus();
+  }
+
+  function closePicker() {
+    pickerEl.hidden = true;
+    pickerErrorShow('');
+  }
+
+  // ---------- rendering ----------
 
   function renderStats(board) {
     const counts = {};
@@ -127,28 +282,20 @@
     };
   }
 
-  function load() {
-    folder = folderInput.value.trim();
-    if (!folder) return;
-    localStorage.setItem('tb-folder', folder);
-    const u = new URL(location.href);
-    u.searchParams.set('folder', folder);
-    history.replaceState(null, '', u);
-    fetch('/api/board?folder=' + encodeURIComponent(folder))
-      .then((r) => r.json().then((j) => {
-        if (!r.ok) throw new Error(j.error || 'request failed');
-        render(j);
-        connect();
-      }))
-      .catch((err) => notice(err.message, true));
-  }
-
   // ---------- events ----------
 
-  $('#folder-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    load();
+  tabList.addEventListener('click', (e) => {
+    const close = e.target.closest('[data-close]');
+    if (close) {
+      e.stopPropagation();
+      closeTab(Number(close.dataset.close));
+      return;
+    }
+    const tab = e.target.closest('.tab');
+    if (tab) activate(Number(tab.dataset.i));
   });
+
+  $('#add-tab').addEventListener('click', openPicker);
 
   boardEl.addEventListener('submit', (e) => {
     const form = e.target.closest('.add');
@@ -163,6 +310,10 @@
   });
 
   boardEl.addEventListener('click', (e) => {
+    if (e.target.id === 'empty-add') {
+      openPicker();
+      return;
+    }
     if (Date.now() - lastDragEnd < 250) return;
     if (e.target.closest('.handle')) return;
     const task = e.target.closest('.task');
@@ -228,11 +379,53 @@
     return tasks.length;
   }
 
+  // picker: navigate into a folder
+  pickerList.addEventListener('click', (e) => {
+    const row = e.target.closest('.prow[data-path]');
+    if (row) loadFolders(row.dataset.path);
+  });
+  $('#drives').addEventListener('click', (e) => {
+    const chip = e.target.closest('.drive');
+    if (chip) loadFolders(chip.dataset.path);
+  });
+  $('#picker-up').addEventListener('click', () => loadFolders(pickerParent));
+  $('#picker-go').addEventListener('click', () => loadFolders(pickerPathInput.value.trim()));
+  pickerPathInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      loadFolders(pickerPathInput.value.trim());
+    }
+  });
+  $('#picker-open').addEventListener('click', () => {
+    if (openFolder(pickerPathInput.value)) closePicker();
+    else pickerErrorShow('Enter or pick a folder first');
+  });
+  $('#picker-cancel').addEventListener('click', closePicker);
+  pickerEl.addEventListener('click', (e) => {
+    if (e.target === pickerEl) closePicker();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !pickerEl.hidden) closePicker();
+  });
+
   // ---------- init ----------
 
-  const initial = new URLSearchParams(location.search).get('folder') || localStorage.getItem('tb-folder') || '';
-  folderInput.value = initial;
-  if (initial) load();
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem('tb-tabs') || '[]'); } catch {}
+  const legacy = localStorage.getItem('tb-folder');
+  if (!saved.length && legacy) saved = [legacy];
+  const urlFolder = new URLSearchParams(location.search).get('folder');
+  if (urlFolder && !saved.includes(urlFolder)) saved.unshift(urlFolder);
+  tabs = saved.filter((f) => typeof f === 'string' && f);
+  saveTabs();
+
+  if (!tabs.length) {
+    renderTabs();
+    renderEmpty();
+  } else {
+    const want = urlFolder && tabs.includes(urlFolder) ? urlFolder : localStorage.getItem('tb-active');
+    activate(tabs.indexOf(want) >= 0 ? tabs.indexOf(want) : 0);
+  }
 })();
 </script>
 </body>

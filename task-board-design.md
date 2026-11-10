@@ -91,6 +91,7 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
   - `{ action: "toggle", section, index }`
   - `{ action: "move", from: {section, index}, to: {section, index} }` — same section = reorder; target index is counted after removal
   - `{ action: "add", section, text }`
+- `GET /api/folders?path=...` → `{ path, parent, home, drives: [...], dirs: [{ name, path }] }` — empty `path` starts at the home directory
 - `GET /events?folder=...` → SSE stream, each message `{ type: "board", board }`
 - Invalid input → `400 { error }`
 
@@ -117,7 +118,18 @@ Task board re-renders instantly
 - Click task → toggle `[ ]` / `[x]`
 - Drag task between columns → reorders MD
 - "+ Add task" input at the bottom of each column (Enter to add; creates `todo.md` if missing)
-- Folder selector at top: `?folder=/path/to/project`
+
+### Project tabs (browser-style)
+- Tab strip in the header: one tab per open project, folder name as the label, full path in the tooltip
+- Click a tab → switch: board loads, SSE reconnects, `?folder=` in the URL follows the active tab
+- `✕` closes a tab; the neighbour becomes active; closing the last tab shows an empty state with "+ Open a project folder"
+- Tabs and the active tab persist in `localStorage` across reloads
+- Duplicate folders are not added — the existing tab activates instead
+
+### Folder picker (`+` button)
+- Modal dialog: current path, `..` to go up, list of subfolders (click to navigate in), drive chips (`C:\`, `D:\`) on Windows
+- Manual path input with `Go` — type any path and press Enter
+- "Open this folder" adds the shown folder as a tab and activates it; `Cancel` or `Esc` closes
 
 ### No timers, no auto-labels
 - Status is the only tracked state
@@ -127,11 +139,11 @@ Task board re-renders instantly
 ## Usage Flow
 
 1. User starts server: `node server.js`
-2. Opens `http://localhost:3000?folder=/path/to/project`
-3. `todo.md` loads, tasks appear in columns
+2. Opens `http://localhost:3000`
+3. Picks a project with `+` (folder picker) → its tab opens, `todo.md` loads
 4. As user (or OpenCode) edits `todo.md`, browser updates via SSE
-5. User drags tasks between columns or toggles status
-6. Changes write back to `todo.md`, propagating to anyone viewing
+5. User drags tasks between columns or toggles status; switches between project tabs
+6. Changes write back to `todo.md`, propagating to anyone viewing the same folder
 
 ## Future Considerations (Out of MVP)
 - `@agent:name` for assignee tracking

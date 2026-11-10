@@ -43,18 +43,73 @@ h1 {
   text-transform: uppercase;
 }
 
-#folder-form { display: flex; gap: 8px; flex: 1; min-width: 320px; }
-
-#folder {
-  flex: 1;
-  padding: 7px 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  font: inherit;
+#tab-list {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
 }
-#folder:focus { outline: none; border-color: var(--accent); }
+
+#tabs {
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  margin-bottom: -13px; /* weld the tab strip to the header's bottom edge */
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  min-width: 70px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tab:hover { background: rgba(255, 255, 255, .07); color: var(--text); }
+.tab.active {
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--text);
+  position: relative;
+  z-index: 1;
+}
+.tab .name { overflow: hidden; text-overflow: ellipsis; }
+.tab .x {
+  opacity: 0;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.tab:hover .x, .tab.active .x { opacity: 1; }
+.tab .x:hover { background: rgba(255, 255, 255, .12); color: var(--high); }
+
+#add-tab {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 5px;
+  padding: 0;
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 16px;
+}
+#add-tab:hover { color: #fff; border-color: var(--accent); }
 
 button {
   padding: 7px 14px;
@@ -221,3 +276,131 @@ button:hover { filter: brightness(1.1); }
   cursor: grab;
 }
 .task:hover .handle { color: var(--muted); }
+
+/* ---------- empty state ---------- */
+
+.empty {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 60px 20px;
+  color: var(--muted);
+  text-align: center;
+}
+.empty p { margin: 0; font-size: 16px; }
+#empty-add { font-size: 15px; padding: 10px 18px; }
+
+/* ---------- folder picker ---------- */
+
+#picker[hidden] { display: none; }
+#picker {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, .55);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(640px, 100%);
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
+}
+
+.dialog h3 {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--muted);
+}
+
+#drives { display: flex; gap: 6px; flex-wrap: wrap; }
+#drives:empty { display: none; }
+.drive {
+  padding: 3px 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.drive:hover { color: var(--text); border-color: var(--accent); }
+
+.crumbs { display: flex; gap: 6px; }
+
+#picker-up {
+  flex: none;
+  width: 38px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+}
+#picker-up:disabled { opacity: .4; cursor: default; }
+
+#picker-path {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+}
+#picker-path:focus { outline: none; border-color: var(--accent); }
+
+#picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: min(320px, 50vh);
+  padding: 6px;
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.prow {
+  display: block;
+  flex: none;
+  width: 100%;
+  padding: 7px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.prow::before { content: '▸ '; color: var(--muted); }
+.prow:hover { background: var(--card); }
+.prow.muted-row { color: var(--muted); cursor: default; }
+.prow.muted-row::before { content: ''; }
+.prow.muted-row:hover { background: transparent; }
+
+#picker-error { color: var(--high); font-size: 12px; }
+
+.actions { display: flex; gap: 8px; justify-content: flex-end; }
+.ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+.ghost:hover { color: var(--text); border-color: var(--muted); filter: none; }
