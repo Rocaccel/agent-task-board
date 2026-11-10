@@ -355,6 +355,21 @@ def main():
                   page.locator("#empty-add").count() == 1,
                   page.locator("#tab-list .tab").count())
 
+            # 15c. a stale ?folder= left in the URL must NOT resurrect a
+            # closed project on reload (another board tab's F5 used to)
+            page.evaluate(
+                """() => {
+                    const u = new URL(location.href);
+                    u.searchParams.set('folder', 'C:/legacy/tb2');
+                    history.replaceState(null, '', u);
+                }""")
+            page.reload()
+            time.sleep(0.3)
+            check("stale folder param in URL does not resurrect on F5",
+                  page.locator("#empty-add").count() == 1
+                  and page.locator("#tab-list .tab").count() == 0,
+                  page.locator("#tab-list .tab").count())
+
             # 16. create a new folder from the picker, open it as project
             page.click("#empty-add")
             page.wait_for_selector("#picker-path")

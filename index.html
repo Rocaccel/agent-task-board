@@ -290,9 +290,10 @@
       const sec = board.sections.find((s) => s.name === name) || { name, tasks: [] };
       return '<section class="col" data-section="' + esc(name) + '">' +
         '<h2>' + esc(name) +
-        '<span class="h2-right"><span class="count">' + sec.tasks.length + '</span>' +
+        '<span class="h2-right">' +
         '<button class="add-btn" data-section="' + esc(name) +
-        '" title="Add task" aria-label="add task">+</button></span></h2>' +
+        '" title="Add task" aria-label="add task">+</button>' +
+        '<span class="count">' + sec.tasks.length + '</span></span></h2>' +
         '<form class="add" data-section="' + esc(name) + '" hidden>' +
         '<input placeholder="+ Add task" maxlength="300" spellcheck="false"></form>' +
         '<div class="list" data-section="' + esc(name) + '">' +
@@ -560,11 +561,22 @@
   // purge the pre-tabs key: it used to resurrect a closed tab after F5
   localStorage.removeItem('tb-folder');
   const urlFolder = new URLSearchParams(location.search).get('folder');
-  if (urlFolder && !saved.includes(urlFolder)) saved.unshift(urlFolder);
+  // A reload must not re-seed a tab from a stale ?folder= left in the URL —
+  // another board tab's F5 used to resurrect a project the user closed.
+  // Fresh navigation (typed URL, agent link, bookmark) still opens it.
+  const nav = performance.getEntriesByType('navigation')[0];
+  const isReload = !!nav && nav.type === 'reload';
+  if (urlFolder && !isReload && !saved.includes(urlFolder)) saved.unshift(urlFolder);
   tabs = saved.filter((f) => typeof f === 'string' && f);
   saveTabs();
 
   if (!tabs.length) {
+    // no projects: drop a stale folder param so the next reload starts clean
+    const u = new URL(location.href);
+    if (u.searchParams.has('folder')) {
+      u.searchParams.delete('folder');
+      history.replaceState(null, '', u);
+    }
     renderTabs();
     renderEmpty();
   } else {

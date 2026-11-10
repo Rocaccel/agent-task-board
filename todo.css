@@ -123,7 +123,7 @@ button {
 }
 button:hover { filter: brightness(1.1); }
 
-#stats { display: flex; gap: 6px; flex-wrap: wrap; }
+#stats { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
 
 .chip {
   padding: 3px 9px;
