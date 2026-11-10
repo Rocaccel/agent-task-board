@@ -201,7 +201,7 @@ button:hover { filter: brightness(1.1); }
 }
 .list.over { background: rgba(79, 140, 255, .09); outline: 1px dashed var(--accent); }
 
-.add { margin-top: 8px; }
+.add { margin-bottom: 8px; }
 .add input {
   width: 100%;
   padding: 7px 10px;
@@ -271,11 +271,43 @@ button:hover { filter: brightness(1.1); }
 
 .handle {
   flex: none;
+  align-self: center;
   color: var(--border);
   font-size: 14px;
   cursor: grab;
 }
 .task:hover .handle { color: var(--muted); }
+
+.task .del,
+.task .edit-btn {
+  flex: none;
+  align-self: center;
+  opacity: 0;
+  padding: 0 4px;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.task:hover .del,
+.task:hover .edit-btn { opacity: 1; }
+.task .del:hover { color: var(--high); background: rgba(255, 107, 107, .12); }
+.task .edit-btn:hover { color: var(--accent); background: rgba(79, 140, 255, .12); }
+
+.body input.edit {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 2px 6px;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  color: var(--text);
+  font: inherit;
+}
+.body input.edit:focus { outline: none; }
 
 /* ---------- empty state ---------- */
 
@@ -363,8 +395,22 @@ button:hover { filter: brightness(1.1); }
   border: 1px solid var(--border);
   border-radius: 6px;
   color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
 }
 #picker-up:disabled { opacity: .4; cursor: default; }
+
+#picker-go {
+  flex: none;
+  width: 38px;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+#picker-go:hover { filter: brightness(1.12); }
 
 #picker-path {
   flex: 1;

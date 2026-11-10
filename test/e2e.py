@@ -140,6 +140,51 @@ def main():
             check("added task visible on board",
                   page.locator(".task", has_text="Fresh task from UI").count() == 1)
 
+            # 6b. delete button removes the task from file and board
+            form.fill("Doomed to die")
+            form.press("Enter")
+            check("pre-delete: task added", wait_file("- [ ] Doomed to die"))
+            time.sleep(0.3)
+            doomed = page.locator(".task", has_text="Doomed to die")
+            doomed.hover()
+            doomed.locator(".del").click()
+            try:
+                page.locator(".task", has_text="Doomed to die").wait_for(
+                    state="detached", timeout=4000)
+                gone_ui = True
+            except Exception:
+                gone_ui = False
+            check("delete button removes task from board", gone_ui)
+            check("delete removes task from file",
+                  "- [ ] Doomed to die"
+                  not in (FOLDER / "todo.md").read_text(encoding="utf-8"))
+
+            # 6c. inline edit: pencil opens input, Escape cancels, Enter saves
+            fresh = page.locator(".task", has_text="Fresh task from UI")
+            fresh.hover()
+            fresh.locator(".edit-btn").click()
+            edit_input = page.locator(".task input.edit")
+            edit_input.wait_for(timeout=3000)
+            check("pencil opens inline editor",
+                  edit_input.input_value() == "Fresh task from UI",
+                  edit_input.input_value())
+            edit_input.press("Escape")
+            check("Escape cancels edit",
+                  page.locator(".task input.edit").count() == 0
+                  and page.locator(".task", has_text="Fresh task from UI").count() == 1)
+            fresh = page.locator(".task", has_text="Fresh task from UI")
+            fresh.hover()
+            fresh.locator(".edit-btn").click()
+            page.locator(".task input.edit").fill("Fresh task from UI v2")
+            page.locator(".task input.edit").press("Enter")
+            check("Enter saves edit to file", wait_file("Fresh task from UI v2"))
+            try:
+                page.locator(".task", has_text="Fresh task from UI v2").wait_for(timeout=4000)
+                edited_ui = True
+            except Exception:
+                edited_ui = False
+            check("edited task visible on board", edited_ui)
+
             # 7. SSE: file change made externally appears without reload
             txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
             (FOLDER / "todo.md").write_text(
@@ -271,6 +316,18 @@ def main():
             time.sleep(0.2)
             check("empty-state button opens picker, Escape closes",
                   opened and page.locator("#picker").is_hidden())
+
+            # 15b. F5 after closing the last tab must stay empty —
+            # stale pre-tabs keys used to resurrect a closed project
+            page.evaluate("""() => {
+                localStorage.setItem('tb-folder', 'C:/legacy/tb2');
+                localStorage.setItem('tb-active', 'C:/legacy/tb2');
+            }""")
+            page.reload()
+            time.sleep(0.3)
+            check("F5 after closing last tab stays empty",
+                  page.locator("#empty-add").count() == 1,
+                  page.locator("#tab-list .tab").count())
 
             # 16. create a new folder from the picker, open it as project
             page.click("#empty-add")

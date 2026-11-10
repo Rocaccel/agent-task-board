@@ -160,6 +160,27 @@ function applyAction(doc, body) {
       sec.lines[t.line] = setChecked(sec.lines[t.line], !t.done);
       break;
     }
+    case 'delete': {
+      const sec = requireSection(doc, body.section);
+      const tasks = tasksOf(sec);
+      const t = tasks[requireInt(body.index, 'index')];
+      if (!t) throw new HttpError(400, 'task not found');
+      sec.lines.splice(t.line, 1);
+      break;
+    }
+    case 'edit': {
+      const sec = requireSection(doc, body.section);
+      const tasks = tasksOf(sec);
+      const t = tasks[requireInt(body.index, 'index')];
+      if (!t) throw new HttpError(400, 'task not found');
+      const text = typeof body.text === 'string' ? body.text.trim() : '';
+      if (!text) throw new HttpError(400, 'text required');
+      if (text.includes('\n')) throw new HttpError(400, 'text must be a single line');
+      // keep the checkbox state, replace only the text
+      sec.lines[t.line] = sec.lines[t.line].replace(
+        TASK_RE, (_m, a, b, c) => a + b + c + text);
+      break;
+    }
     case 'move': {
       const fromName = body.from && body.from.section;
       const src = requireSection(doc, fromName);

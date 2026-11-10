@@ -24,9 +24,9 @@
     <h3>Open project</h3>
     <div id="drives"></div>
     <div class="crumbs">
-      <button id="picker-up" title="Parent folder">..</button>
+      <button id="picker-up" title="Parent folder">↑</button>
       <input id="picker-path" placeholder="C:\path\to\project" spellcheck="false">
-      <button id="picker-go">Go</button>
+      <button id="picker-go" title="Go">→</button>
     </div>
     <div class="mkrow">
       <input id="picker-new" placeholder="New folder name" spellcheck="false">
@@ -161,9 +161,9 @@
   function closeTab(i) {
     tabs.splice(i, 1);
     const wasActive = tabs.indexOf(folder) < 0;
-    saveTabs();
     if (!tabs.length) {
       folder = '';
+      saveTabs(); // with folder cleared, so no closed tab is restored on reload
       loadSeq++;
       if (es) { es.close(); es = null; }
       connEl.classList.replace('on', 'off');
@@ -174,6 +174,7 @@
       renderEmpty();
       return;
     }
+    saveTabs();
     if (wasActive) activate(Math.min(i, tabs.length - 1));
     else renderTabs();
   }
@@ -200,8 +201,10 @@
         pickerParent = j.parent || '';
         pickerPathInput.value = j.path;
         $('#picker-up').disabled = !j.parent;
-        $('#drives').innerHTML = (j.drives || []).map((d) =>
-          '<button class="drive" data-path="' + esc(d) + '">' + esc(d) + '</button>').join('');
+        $('#drives').innerHTML =
+          '<button class="drive home" data-path="' + esc(j.home) + '" title="Home folder">⌂ Home</button>' +
+          (j.drives || []).map((d) =>
+            '<button class="drive" data-path="' + esc(d) + '">' + esc(d) + '</button>').join('');
         pickerList.innerHTML = (j.dirs.length ? '' :
           '<div class="prow muted-row">No subfolders</div>') + j.dirs.map((d) =>
           '<button class="prow" data-path="' + esc(d.path) + '">' + esc(d.name) + '</button>').join('');
@@ -269,10 +272,12 @@
           '">' + esc(t) + '</i>').join('') + '</span>'
       : '';
     return '<div class="' + cls.join(' ') + '" draggable="true" data-section="' +
-      esc(section) + '" data-index="' + task.index + '">' +
+      esc(section) + '" data-index="' + task.index + '" data-raw="' + esc(task.text) + '">' +
       '<button class="check" title="toggle" aria-label="toggle">' + (task.done ? '✓' : '') + '</button>' +
       '<div class="body"><span class="text">' + esc(stripTags(task.text)) + '</span>' + tagsHtml + '</div>' +
+      '<button class="edit-btn" title="edit" aria-label="edit">✎</button>' +
       '<span class="handle" title="drag">⠿</span>' +
+      '<button class="del" title="delete" aria-label="delete">×</button>' +
       '</div>';
   }
 
@@ -284,10 +289,10 @@
       const sec = board.sections.find((s) => s.name === name) || { name, tasks: [] };
       return '<section class="col" data-section="' + esc(name) + '">' +
         '<h2>' + esc(name) + '<span class="count">' + sec.tasks.length + '</span></h2>' +
-        '<div class="list" data-section="' + esc(name) + '">' +
-        sec.tasks.map((t) => taskHtml(t, name)).join('') + '</div>' +
         '<form class="add" data-section="' + esc(name) + '">' +
         '<input placeholder="+ Add task" maxlength="300" spellcheck="false"></form>' +
+        '<div class="list" data-section="' + esc(name) + '">' +
+        sec.tasks.map((t) => taskHtml(t, name)).join('') + '</div>' +
         '</section>';
     }).join('');
     if (!board.exists) {
@@ -306,6 +311,60 @@
       const msg = JSON.parse(e.data);
       if (msg.type === 'board') render(msg.board);
     };
+  }
+
+  // Inline edit: pencil swaps the card body for an input.
+  // Enter or blur saves, Escape cancels; the server keeps the checkbox state.
+  function startEdit(task) {
+    if (task.querySelector('input.edit')) return;
+    const body = task.querySelector('.body');
+    const saved = body.innerHTML;
+    const input = document.createElement('input');
+    input.className = 'edit';
+    input.value = task.dataset.raw;
+    input.maxLength = 300;
+    input.spellcheck = false;
+    body.innerHTML = '';
+    body.appendChild(input);
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+
+    let closed = false;
+    function close(fn) {
+      if (closed) return;
+      closed = true;
+      fn();
+    }
+    function cancel() {
+      close(() => { body.innerHTML = saved; });
+    }
+    function commit() {
+      const text = input.value.trim();
+      if (!text || text === task.dataset.raw) {
+        cancel();
+        return;
+      }
+      close(() => {
+        post({
+          action: 'edit',
+          section: task.dataset.section,
+          index: Number(task.dataset.index),
+          text,
+        }).catch(() => { body.innerHTML = saved; });
+      });
+    }
+    input.addEventListener('click', (e) => e.stopPropagation());
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commit();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cancel();
+      }
+    });
+    input.addEventListener('blur', commit);
   }
 
   // ---------- events ----------
@@ -341,6 +400,17 @@
       return;
     }
     if (Date.now() - lastDragEnd < 250) return;
+    if (e.target.closest('.edit-btn')) {
+      const t = e.target.closest('.task');
+      if (t) startEdit(t);
+      return;
+    }
+    if (e.target.closest('.del')) {
+      const t = e.target.closest('.task');
+      if (t) post({ action: 'delete', section: t.dataset.section, index: Number(t.dataset.index) })
+        .catch(() => {});
+      return;
+    }
     if (e.target.closest('.handle')) return;
     const task = e.target.closest('.task');
     if (!task) return;
@@ -445,8 +515,8 @@
 
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem('tb-tabs') || '[]'); } catch {}
-  const legacy = localStorage.getItem('tb-folder');
-  if (!saved.length && legacy) saved = [legacy];
+  // purge the pre-tabs key: it used to resurrect a closed tab after F5
+  localStorage.removeItem('tb-folder');
   const urlFolder = new URLSearchParams(location.search).get('folder');
   if (urlFolder && !saved.includes(urlFolder)) saved.unshift(urlFolder);
   tabs = saved.filter((f) => typeof f === 'string' && f);
