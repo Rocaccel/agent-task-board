@@ -133,6 +133,7 @@ Task board re-renders instantly
 - Drag task between columns → reorders MD; the card text stays a plain line, no checkbox is ever written
 - `+` next to the column counter opens the add form at the top of the column (Enter to add; Esc/blur closes; creates `TODO.md` if missing)
 - `⇅` (right of `+`) sorts that column by priority — high → mid → low → untagged
+- Done column only: `✕` between `+` and `⇅` clears every completed task after a confirmation dialog — task lines are removed, notes and the `## Done` header stay
 
 ### Project tabs (browser-style)
 - Tab strip in the header: one tab per open project, folder name as the label, full path in the tooltip

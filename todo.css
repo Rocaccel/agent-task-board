@@ -199,7 +199,8 @@ button:hover { filter: brightness(1.1); }
   gap: 6px;
 }
 
-.add-btn {
+.add-btn,
+.clear-btn {
   width: 22px;
   height: 22px;
   padding: 0;
@@ -211,10 +212,16 @@ button:hover { filter: brightness(1.1); }
   line-height: 1;
   cursor: pointer;
 }
-.add-btn:hover {
+.add-btn:hover,
+.clear-btn:hover {
   border-color: var(--accent);
   color: var(--accent);
   background: rgba(79, 140, 255, .12);
+}
+.clear-btn:hover {
+  border-color: var(--high);
+  color: var(--high);
+  background: rgba(255, 107, 107, .12);
 }
 
 .sort-btn {

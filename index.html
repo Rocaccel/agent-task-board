@@ -305,6 +305,10 @@
         '<span class="h2-right">' +
         '<button class="add-btn" data-section="' + esc(name) +
         '" title="Add task" aria-label="add task">+</button>' +
+        (name.trim().toLowerCase() === 'done'
+          ? '<button class="clear-btn" data-section="' + esc(name) +
+            '" title="Clear all completed tasks" aria-label="clear all completed">✕</button>'
+          : '') +
         '<button class="sort-btn" data-section="' + esc(name) +
         '" title="Sort by priority" aria-label="sort by priority">⇅</button>' +
         '<span class="count">' + sec.tasks.length + '</span></span></h2>' +
@@ -424,11 +428,20 @@
       .catch(() => {});
   });
 
-  // header buttons: "+" opens the add form, "⇅" sorts the column by priority
+  // header buttons: "+" opens the add form, "⇅" sorts the column by priority,
+  // "✕" on Done clears every completed task (confirm first — it deletes lines)
   boardEl.addEventListener('click', (e) => {
     const sort = e.target.closest('.sort-btn');
     if (sort) {
       post({ action: 'sort', section: sort.dataset.section }).catch(() => {});
+      return;
+    }
+    const clear = e.target.closest('.clear-btn');
+    if (clear) {
+      const n = clear.closest('.col').querySelectorAll('.task').length;
+      if (n && confirm('Clear all ' + n + ' completed tasks?')) {
+        post({ action: 'clear', section: clear.dataset.section }).catch(() => {});
+      }
       return;
     }
     const btn = e.target.closest('.add-btn');

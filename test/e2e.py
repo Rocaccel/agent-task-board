@@ -1,6 +1,6 @@
 # E2E test for the task board: click cycles priority, drag between columns,
-# reorder within a column, add task, SSE push, tabs, folder picker,
-# folder creation.
+# reorder within a column, add task, clear-all on Done, SSE push, tabs,
+# folder picker, folder creation.
 # Self-contained: starts its own server instance on PORT 3011.
 # Run: python test/e2e.py   (requires playwright + chromium or Edge)
 import os
@@ -141,6 +141,37 @@ def main():
             bl = section_text("Backlog")
             check("sort button re-orders the column by priority",
                   bl.index("Beta") < bl.index("Alpha"), bl)
+
+            # 1c. clear button on Done sits between + and ⇅; nowhere else
+            head = page.evaluate(
+                """() => [...document.querySelectorAll(
+                    '.col[data-section="Done"] .h2-right > *')]
+                    .map((e) => e.className)""")
+            check("clear button sits between + and ⇅ on Done",
+                  head == ["add-btn", "clear-btn", "sort-btn", "count"], head)
+            check("clear button only on Done",
+                  page.locator('.col[data-section="Backlog"] .clear-btn').count() == 0)
+
+            # 1d. the confirm cancels the clear; accepting empties Done,
+            #     the section header must stay for later moves into Done
+            dialogs = {"accept": False}
+            page.on("dialog", lambda d: d.accept() if dialogs["accept"] else d.dismiss())
+            page.locator('.clear-btn[data-section="Done"]').click()
+            time.sleep(0.5)
+            check("dismissed confirm keeps completed tasks",
+                  "Delta" in section_text("Done"), section_text("Done"))
+            dialogs["accept"] = True
+            page.locator('.clear-btn[data-section="Done"]').click()
+            end = time.time() + 4
+            while time.time() < end and section_text("Done").strip():
+                time.sleep(0.1)
+            txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
+            check("clear removes every completed task, section stays",
+                  "## Done" in txt and section_text("Done").strip() == "",
+                  section_text("Done"))
+            time.sleep(0.3)
+            check("Done column empty on the board",
+                  page.locator('.list[data-section="Done"] .task').count() == 0)
 
             # 2. drag Backlog/Alpha to the top of In Progress
             res = page.evaluate(DRAG_JS, ["Alpha", "In Progress", 0.0])

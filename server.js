@@ -247,6 +247,18 @@ function applyAction(doc, body) {
       sortSectionByPriority(sec);
       break;
     }
+    case 'clear': {
+      // clear-all button: drop every task line, keep notes and the section
+      const sec = requireSection(doc, body.section);
+      const rest = [];
+      for (const line of sec.lines) {
+        if (TASK_RE.test(line)) continue;
+        if (line.trim() === '' && (!rest.length || rest[rest.length - 1].trim() === '')) continue;
+        rest.push(line);
+      }
+      sec.lines = rest.length ? rest : [''];
+      break;
+    }
     case 'add': {
       if (typeof body.section !== 'string' || !body.section) throw new HttpError(400, 'section required');
       const text = typeof body.text === 'string' ? body.text.trim() : '';
