@@ -231,6 +231,7 @@ function applyAction(doc, body) {
       break;
     }
     case 'priority': {
+      // cycles the tag only; ordering changes only via the sort button
       const sec = requireSection(doc, body.section);
       const tasks = tasksOf(sec);
       const t = tasks[requireInt(body.index, 'index')];
@@ -238,7 +239,6 @@ function applyAction(doc, body) {
       const m = TASK_RE.exec(sec.lines[t.line]);
       if (!m) throw new HttpError(400, 'task not found');
       sec.lines[t.line] = m[1] + cyclePrio(m[3]);
-      sortSectionByPriority(sec);
       break;
     }
     case 'add': {

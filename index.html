@@ -477,7 +477,7 @@
     const task = e.target.closest('.task');
     if (!task) return;
     // click cycles the priority tag (none -> @high -> @mid -> @low -> none);
-    // the server then re-sorts the column by priority
+    // ordering of the column does not change on click
     post({ action: 'priority', section: task.dataset.section, index: Number(task.dataset.index) })
       .catch(() => {});
   });

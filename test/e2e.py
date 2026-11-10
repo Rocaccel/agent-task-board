@@ -111,9 +111,8 @@ def main():
             page.goto(URL)
             page.wait_for_selector(".task")
 
-            # 1. click cycles the priority tag and re-sorts the column
-            #    (Alpha @high -> @mid -> @low -> none; then untagged Alpha
-            #     must sort below still-tagged Beta @low)
+            # 1. click cycles the priority tag; no auto-sort any more
+            #    (Alpha @high -> @mid -> @low -> none, order untouched)
             page.locator(".task", has_text="Alpha").first.click()
             check("click cycles @high -> @mid", wait_file("- Alpha @mid"))
             page.locator(".task", has_text="Alpha").first.click()
@@ -127,8 +126,8 @@ def main():
                   alpha_line.strip() == "- Alpha"
                   and "[x]" not in txt and "[ ]" not in txt,
                   alpha_line)
-            check("column re-sorts by priority (Beta @low above Alpha)",
-                  bl.index("Beta") < bl.index("Alpha"), bl)
+            check("no auto-sort: column order stays as-is",
+                  bl.index("Alpha") < bl.index("Beta"), bl)
 
             # 2. drag Backlog/Alpha to the top of In Progress
             res = page.evaluate(DRAG_JS, ["Alpha", "In Progress", 0.0])
