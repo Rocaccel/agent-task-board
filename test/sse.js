@@ -1,5 +1,5 @@
-# SSE test: initial state on connect + push on external file change.
-# Run against a running server: node test/sse.js <path-to-project-folder>
+// SSE test: initial state on connect + push on external file change.
+// Run against a running server: node test/sse.js <path-to-project-folder>
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
