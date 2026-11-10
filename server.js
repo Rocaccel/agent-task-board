@@ -556,6 +556,8 @@ setInterval(() => {
   }
 }, 25000).unref();
 
-server.listen(PORT, () => {
+// loopback only: the API can read and rewrite files anywhere on disk and has
+// no auth, so it must never be reachable from the LAN
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`Task Board: http://localhost:${PORT}/?folder=<path-to-project>`);
 });
