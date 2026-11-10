@@ -80,6 +80,11 @@ def main():
     text = todo.read_text(encoding="utf-8")
     check("done writes [x] on the right line",
           "- [x] setup lint @medium" in text, text)
+    done_body = text.split("## Done")[1].split("## Blocked")[0]
+    check("done moves task into Done section",
+          "- [x] setup lint @medium" in done_body
+          and "- [x] setup lint @medium" not in text.split("## Done")[0],
+          text)
     check("done leaves other lines alone",
           "- [ ] write README" in text and "- [x] init repo" in text)
     check("done leaves Blocked untouched",
@@ -110,6 +115,44 @@ def main():
     check("blocked refusal explains the rule",
           "Blocked task" in out and "2026-11-09" in out, out)
     check("blocked refusal leaves file intact", todo.read_bytes() == before)
+
+    # ---- start: move a task to In Progress ----
+    code, out = run("start", "write README", folder=tmp)
+    text = todo.read_text(encoding="utf-8")
+    check("start moves task out of Backlog", code == 0
+          and "- [ ] write README" not in text.split("## In Progress")[0], out)
+    check("start appends to In Progress",
+          "- [ ] build kanban server\n- [ ] write README" in text.replace("\r\n", "\n"),
+          text)
+    check("start keeps other sections intact",
+          "- [ ] waiting for API keys @high" in text and "- [ ] check screenshots" in text)
+    code, out = run("start", "write README", folder=tmp)
+    check("start on already in-progress is a no-op",
+          code == 0 and "already" in out, out)
+    code, out = run("start", "waiting for API keys", folder=tmp)
+    check("start refuses blocked task", code == 2 and "Blocked task" in out, out)
+    code, out = run("start", "check screenshots", folder=tmp)
+    text = todo.read_text(encoding="utf-8")
+    ip_body = text.split("## In Progress")[1].split("## Done")[0]
+    check("start moves task from a custom section",
+          code == 0 and ip_body.count("- [ ]") == 3
+          and "- [ ] check screenshots" in ip_body, out)
+
+    # ---- start into a file with no In Progress section ----
+    ip = tmp / "ip"
+    ip.mkdir()
+    ip_todo = ip / "TODO.md"
+    ip_todo.write_text(
+        "# Tasks\n\n## Backlog\n- [ ] first task\n\n## Done\n- [x] old task\n",
+        encoding="utf-8", newline="\n")
+    code, out = run("start", "first task", folder=ip)
+    text = ip_todo.read_text(encoding="utf-8")
+    check("start creates In Progress section",
+          code == 0 and "## In Progress\n\n- [ ] first task\n" in text, out)
+    check("start places section before Done",
+          text.index("## In Progress") < text.index("## Done"), text)
+    check("start keeps a single blank line between sections",
+          "\n\n\n" not in text, repr(text))
 
     # ---- missing file ----
     empty = tmp / "empty"

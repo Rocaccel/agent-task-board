@@ -191,6 +191,30 @@ button:hover { filter: brightness(1.1); }
   font-size: 12px;
 }
 
+.h2-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.add-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.add-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(79, 140, 255, .12);
+}
+
 .list {
   display: flex;
   flex-direction: column;
@@ -232,25 +256,6 @@ button:hover { filter: brightness(1.1); }
 .task.prio-medium { border-left-color: var(--medium); }
 .task.prio-low { border-left-color: var(--low); }
 
-.check {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
-  padding: 0;
-  background: transparent;
-  border: 1.5px solid var(--border);
-  border-radius: 5px;
-  color: transparent;
-  font-size: 12px;
-  line-height: 1;
-}
-.task.done .check {
-  background: var(--done);
-  border-color: var(--done);
-  color: #fff;
-}
-
 .body { flex: 1; min-width: 0; }
 .task.done .text { color: var(--muted); text-decoration: line-through; }
 
@@ -269,9 +274,18 @@ button:hover { filter: brightness(1.1); }
 .tag.prio.low { background: rgba(106, 168, 255, .15); color: var(--low); }
 .tag.agent { background: rgba(79, 140, 255, .15); color: var(--accent); }
 
+.ctrls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: none;
+  align-self: stretch;
+}
+
 .handle {
   flex: none;
-  align-self: center;
   color: var(--border);
   font-size: 14px;
   cursor: grab;
@@ -281,7 +295,6 @@ button:hover { filter: brightness(1.1); }
 .task .del,
 .task .edit-btn {
   flex: none;
-  align-self: center;
   opacity: 0;
   padding: 0 4px;
   background: transparent;

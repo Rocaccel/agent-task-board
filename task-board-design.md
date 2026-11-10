@@ -95,7 +95,6 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
 
 - `GET /api/board?folder=...` → `{ folder, exists, sections: [{ name, tasks: [{ index, text, done, tags }] }] }`
 - `POST /api/board` with JSON `{ folder, action, ... }`:
-  - `{ action: "toggle", section, index }`
   - `{ action: "move", from: {section, index}, to: {section, index} }` — same section = reorder; target index is counted after removal
   - `{ action: "add", section, text }`
   - `{ action: "delete", section, index }` — removes the task line
@@ -125,9 +124,9 @@ Task board re-renders instantly
 ### Layout: Four-column kanban (Backlog / In Progress / Done / Blocked, extra `##` sections appended)
 - Each task shows description + priority tag
 - Hover reveals three controls, vertically centered: `✎` inline edit (auto-growing textarea shows the whole text; Enter saves, Esc cancels), drag handle (⋮⋮), `×` delete (removes the task via `delete` action)
-- Click task → toggle `[ ]` / `[x]`
-- Drag task between columns → reorders MD
-- "+ Add task" input at the top of each column (Enter to add; creates `TODO.md` if missing)
+- Click task → nothing (done status is set by the agent via `board.py done`, or by dragging the card into Done — toggle removed 2026-11-10)
+- Drag task between columns → reorders MD; dropping into Done writes `[x]`
+- `+` next to the column counter opens the add form at the top of the column (Enter to add; Esc/blur closes; creates `TODO.md` if missing)
 
 ### Project tabs (browser-style)
 - Tab strip in the header: one tab per open project, folder name as the label, full path in the tooltip
@@ -154,7 +153,7 @@ Task board re-renders instantly
 2. Opens `http://localhost:3000`
 3. Picks a project with `+` (folder picker) → its tab opens, `TODO.md` loads
 4. As user (or OpenCode) edits `TODO.md`, browser updates via SSE
-5. User drags tasks between columns or toggles status; switches between project tabs
+5. User drags tasks between columns; switches between project tabs
 6. Changes write back to `TODO.md`, propagating to anyone viewing the same folder
 
 ## Future Considerations (Out of MVP)

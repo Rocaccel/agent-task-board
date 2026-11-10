@@ -152,14 +152,6 @@ function requireSection(doc, name) {
 
 function applyAction(doc, body) {
   switch (body.action) {
-    case 'toggle': {
-      const sec = requireSection(doc, body.section);
-      const tasks = tasksOf(sec);
-      const t = tasks[requireInt(body.index, 'index')];
-      if (!t) throw new HttpError(400, 'task not found');
-      sec.lines[t.line] = setChecked(sec.lines[t.line], !t.done);
-      break;
-    }
     case 'delete': {
       const sec = requireSection(doc, body.section);
       const tasks = tasksOf(sec);

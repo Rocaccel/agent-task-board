@@ -1,4 +1,4 @@
-# E2E test for the task board: click toggle, drag between columns,
+# E2E test for the task board: click has no toggle, drag between columns,
 # reorder within a column, add task, SSE push, tabs, folder picker,
 # folder creation.
 # Self-contained: starts its own server instance on PORT 3011.
@@ -101,9 +101,12 @@ def main():
             page.goto(URL)
             page.wait_for_selector(".task")
 
-            # 1. click toggles status
+            # 1. click no longer toggles done (toggle removed 2026-11-10)
             page.locator(".task", has_text="Alpha").first.click()
-            check("click toggles [ ] -> [x]", wait_file("- [x] Alpha"))
+            time.sleep(0.5)
+            txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
+            check("click does not mark done",
+                  "- [ ] Alpha" in txt and "- [x] Alpha" not in txt)
 
             # 2. drag Backlog/Alpha to the top of In Progress (resets to [ ])
             res = page.evaluate(DRAG_JS, ["Alpha", "In Progress", 0.0])
@@ -131,8 +134,13 @@ def main():
             time.sleep(0.4)
             check("drop into Blocked", res == "ok" and "Beta" in section_text("Blocked"), res)
 
-            # 6. add task via column input
+            # 6. add task: the form is hidden, "+" next to the counter opens it
+            add_btn = page.locator('.add-btn[data-section="Backlog"]')
             form = page.locator('.add[data-section="Backlog"] input')
+            check("add form hidden until + is clicked",
+                  page.locator('.add[data-section="Backlog"]').is_hidden())
+            add_btn.click()
+            check("+ button opens the add form", form.is_visible())
             form.fill("Fresh task from UI")
             form.press("Enter")
             check("add task writes to file", wait_file("- [ ] Fresh task from UI"))
@@ -141,6 +149,7 @@ def main():
                   page.locator(".task", has_text="Fresh task from UI").count() == 1)
 
             # 6b. delete button removes the task from file and board
+            add_btn.click()
             form.fill("Doomed to die")
             form.press("Enter")
             check("pre-delete: task added", wait_file("- [ ] Doomed to die"))
@@ -187,6 +196,7 @@ def main():
 
             # 6d. edit field grows to fit a long text (wraps, no single line)
             long_text = ("очень длинная задача для проверки переноса " * 6).strip()
+            add_btn.click()
             form.fill(long_text)
             form.press("Enter")
             check("long task added", wait_file(long_text[:30]))

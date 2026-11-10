@@ -273,11 +273,12 @@
       : '';
     return '<div class="' + cls.join(' ') + '" draggable="true" data-section="' +
       esc(section) + '" data-index="' + task.index + '" data-raw="' + esc(task.text) + '">' +
-      '<button class="check" title="toggle" aria-label="toggle">' + (task.done ? '✓' : '') + '</button>' +
       '<div class="body"><span class="text">' + esc(stripTags(task.text)) + '</span>' + tagsHtml + '</div>' +
+      '<div class="ctrls">' +
       '<button class="edit-btn" title="edit" aria-label="edit">✎</button>' +
       '<span class="handle" title="drag">⠿</span>' +
       '<button class="del" title="delete" aria-label="delete">×</button>' +
+      '</div>' +
       '</div>';
   }
 
@@ -288,8 +289,11 @@
     boardEl.innerHTML = names.map((name) => {
       const sec = board.sections.find((s) => s.name === name) || { name, tasks: [] };
       return '<section class="col" data-section="' + esc(name) + '">' +
-        '<h2>' + esc(name) + '<span class="count">' + sec.tasks.length + '</span></h2>' +
-        '<form class="add" data-section="' + esc(name) + '">' +
+        '<h2>' + esc(name) +
+        '<span class="h2-right"><span class="count">' + sec.tasks.length + '</span>' +
+        '<button class="add-btn" data-section="' + esc(name) +
+        '" title="Add task" aria-label="add task">+</button></span></h2>' +
+        '<form class="add" data-section="' + esc(name) + '" hidden>' +
         '<input placeholder="+ Add task" maxlength="300" spellcheck="false"></form>' +
         '<div class="list" data-section="' + esc(name) + '">' +
         sec.tasks.map((t) => taskHtml(t, name)).join('') + '</div>' +
@@ -401,6 +405,39 @@
       .catch(() => {});
   });
 
+  // "+" next to the column counter opens the add form; Esc or blur closes it
+  boardEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('.add-btn');
+    if (!btn) return;
+    const col = btn.closest('.col');
+    const form = col.querySelector('.add');
+    form.hidden = false;
+    form.querySelector('input').focus();
+  });
+
+  boardEl.addEventListener('keydown', (e) => {
+    const input = e.target.closest('.add input');
+    if (!input) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      input.value = '';
+      input.closest('.add').hidden = true;
+    }
+  });
+
+  boardEl.addEventListener('focusout', (e) => {
+    const input = e.target.closest('.add input');
+    if (!input) return;
+    // hide once focus really left the form (not into its own DOM)
+    setTimeout(() => {
+      const form = input.closest('.add');
+      if (form && !form.contains(document.activeElement)) {
+        form.hidden = true;
+        input.value = '';
+      }
+    }, 0);
+  });
+
   boardEl.addEventListener('click', (e) => {
     if (e.target.id === 'empty-add') {
       openPicker();
@@ -419,10 +456,8 @@
       return;
     }
     if (e.target.closest('.handle')) return;
-    const task = e.target.closest('.task');
-    if (!task) return;
-    post({ action: 'toggle', section: task.dataset.section, index: Number(task.dataset.index) })
-      .catch(() => {});
+    // clicking a task does nothing: done status is set by the agent or by
+    // dragging the card into Done (rule 2026-11-10)
   });
 
   boardEl.addEventListener('dragstart', (e) => {
