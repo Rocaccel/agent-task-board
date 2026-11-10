@@ -355,16 +355,26 @@ function mutate(folder, body) {
 
 // ---------- http ----------
 
+// A UNC path (\\host\share) makes Windows open an outbound SMB connection on
+// the first fs call, leaking the user's NTLM hash to that host — reject before
+// touching the filesystem. Error messages never echo the resolved path back;
+// the detail goes to the server log only.
+function assertLocalFolder(p) {
+  if (p.startsWith('\\\\')) throw new HttpError(400, 'remote network paths are not allowed');
+}
+
 function resolveFolder(raw) {
   if (!raw || typeof raw !== 'string') throw new HttpError(400, 'folder parameter required');
   const folder = path.resolve(raw);
+  assertLocalFolder(folder);
   let stat = null;
   try {
     stat = fs.statSync(folder);
-  } catch {
-    throw new HttpError(400, 'folder not found: ' + folder);
+  } catch (err) {
+    console.error('resolveFolder:', folder, err.code);
+    throw new HttpError(400, 'folder not found');
   }
-  if (!stat.isDirectory()) throw new HttpError(400, 'not a folder: ' + folder);
+  if (!stat.isDirectory()) throw new HttpError(400, 'not a folder');
   return folder;
 }
 
@@ -414,18 +424,21 @@ function listDrives() {
 
 function listFolders(rawPath) {
   const target = rawPath ? path.resolve(rawPath) : os.homedir();
+  assertLocalFolder(target);
   let stat;
   try {
     stat = fs.statSync(target);
-  } catch {
-    throw new HttpError(400, 'folder not found: ' + target);
+  } catch (err) {
+    console.error('listFolders:', target, err.code);
+    throw new HttpError(400, 'folder not found');
   }
-  if (!stat.isDirectory()) throw new HttpError(400, 'not a folder: ' + target);
+  if (!stat.isDirectory()) throw new HttpError(400, 'not a folder');
   let entries;
   try {
     entries = fs.readdirSync(target, { withFileTypes: true });
   } catch (err) {
-    throw new HttpError(403, 'cannot read folder: ' + err.message);
+    console.error('listFolders:', target, err.code);
+    throw new HttpError(403, 'cannot read folder (' + err.code + ')');
   }
   const dirs = entries
     .filter((e) => e.isDirectory() || e.isSymbolicLink())
@@ -443,6 +456,7 @@ function listFolders(rawPath) {
 
 function createFolder(body) {
   const parent = body.parent ? path.resolve(String(body.parent)) : os.homedir();
+  assertLocalFolder(parent);
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!name) throw new HttpError(400, 'folder name required');
   if (name === '.' || name === '..' || /[\\/:*?"<>|]/.test(name)) {
@@ -451,17 +465,19 @@ function createFolder(body) {
   let stat;
   try {
     stat = fs.statSync(parent);
-  } catch {
-    throw new HttpError(400, 'parent folder not found: ' + parent);
+  } catch (err) {
+    console.error('createFolder:', parent, err.code);
+    throw new HttpError(400, 'parent folder not found');
   }
-  if (!stat.isDirectory()) throw new HttpError(400, 'parent is not a folder: ' + parent);
+  if (!stat.isDirectory()) throw new HttpError(400, 'parent is not a folder');
   const target = path.join(parent, name);
   try {
     fs.mkdirSync(target);
   } catch (err) {
+    console.error('createFolder:', target, err.code);
     throw new HttpError(
       err.code === 'EEXIST' ? 409 : 400,
-      err.code === 'EEXIST' ? 'folder already exists: ' + name : 'cannot create folder: ' + err.message);
+      err.code === 'EEXIST' ? 'folder already exists: ' + name : 'cannot create folder (' + err.code + ')');
   }
   return { path: target };
 }
