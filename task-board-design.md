@@ -53,9 +53,16 @@ Four fixed columns:
 - `@low` — when time permits
 - No emoji needed; tag at end of line handles priority
 
-## OpenCode Integration
+## OpenCode Integration (implemented: skill `task-board`)
 
 > Rule (2026-11-09): anything in the `## Blocked` section is **not processed by the agent** — excluded from stats, `/done` matching, and Dream Cycle suggestions. Moving a task out of Blocked is the user's call.
+
+Skill location: `~/.config/opencode/skills/task-board/` (`SKILL.md` + `scripts/board.py`). All file edits go through the script; the board server's `fs.watch` pushes them to the browser over SSE.
+
+Script: `python scripts/board.py stats|done|undone [text] [--folder <path>]`
+- Fuzzy match by task text; Blocked tasks never match (exit `2` with candidates + rule explanation)
+- Exit codes: `0` ok, `1` error, `2` ambiguous
+- Edits preserve line endings (CRLF-safe); idempotent (`already done` is a no-op)
 
 ### Level 1: Startup Stats
 When OpenCode enters a project folder, it reads `todo.md` and displays:

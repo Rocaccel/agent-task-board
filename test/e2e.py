@@ -7,6 +7,7 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.parse
@@ -17,6 +18,10 @@ PROJECT = pathlib.Path(__file__).resolve().parents[1]
 FOLDER = pathlib.Path(tempfile.gettempdir()) / "task-board-e2e"
 PORT = 3011
 URL = "http://localhost:%d/?folder=%s" % (PORT, urllib.parse.quote(str(FOLDER)))
+# Phase 3: skill script lives outside the repo (override with env SKILL_BOARD_PY)
+BOARD_PY = os.environ.get("SKILL_BOARD_PY") or os.path.join(
+    os.path.expanduser("~"), ".config", "opencode", "skills",
+    "task-board", "scripts", "board.py")
 
 CANON = """# Tasks
 
@@ -204,6 +209,33 @@ def main():
             from urllib.parse import urlparse, parse_qs
             active_url = parse_qs(urlparse(page.url).query).get("folder", [""])[0]
             check("URL follows active tab", active_url == str(FOLDER), active_url)
+
+            # 12b. Phase 3: skill script edits todo.md -> browser updates over SSE
+            if not os.path.isfile(BOARD_PY):
+                print("SKIP skill script not installed:", BOARD_PY)
+            else:
+                r = subprocess.run(
+                    [sys.executable, BOARD_PY, "done", "External push",
+                     "--folder", str(FOLDER)],
+                    capture_output=True, text=True, encoding="utf-8")
+                check("skill /done marks task in file",
+                      r.returncode == 0
+                      and "- [x] External push"
+                      in (FOLDER / "todo.md").read_text(encoding="utf-8"),
+                      r.stdout + r.stderr)
+                try:
+                    page.locator(".task.done", has_text="External push").wait_for(timeout=4000)
+                    check("skill edit reaches browser over SSE", True)
+                except Exception as e:
+                    check("skill edit reaches browser over SSE", False, e)
+                r = subprocess.run(
+                    [sys.executable, BOARD_PY, "stats", "--folder", str(FOLDER)],
+                    capture_output=True, text=True, encoding="utf-8")
+                check("skill stats reads the open project",
+                      r.returncode == 0
+                      and "Project: task-board-e2e" in r.stdout
+                      and "not processed" in r.stdout,
+                      r.stdout)
 
             # 13. manual path input: duplicate folder activates existing tab
             page.click("#add-tab")

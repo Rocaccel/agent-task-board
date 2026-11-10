@@ -24,15 +24,15 @@
 - [x] Folder creation from the picker (`POST /api/folders`, duplicate → 409)
 - [x] SSE status dot hidden while no project is open
 
-## Phase 3: OpenCode Integration ⏳
-- [ ] Add startup script that reads `todo.md` in project folder
-- [ ] Display task stats in chat on project entry
-- [ ] Implement "Dream Cycle" periodic sync
-- [ ] Match project changes (new files, test results) to tasks
-- [ ] Send tentative "seems done?" suggestions
-- [ ] Handle user confirmation (y/n)
-- [ ] Auto-update `todo.md` on confirmation
-- [ ] Skip tasks in the `## Blocked` section (2026-11-09 rule)
+## Phase 3: OpenCode Integration ✅ (skill: `task-board`)
+- [x] Add startup script that reads `todo.md` in project folder (`scripts/board.py stats`)
+- [x] Display task stats in chat on project entry (SKILL.md, Level 1)
+- [x] Implement "Dream Cycle" periodic sync (once per session, SKILL.md Level 3)
+- [x] Match project changes (new files, test results) to tasks
+- [x] Send tentative "seems done?" suggestions (only at >80% confidence)
+- [x] Handle user confirmation (y/n) — no confirmation, no edit
+- [x] Auto-update `todo.md` on confirmation (`board.py done` → SSE → browser)
+- [x] Skip tasks in the `## Blocked` section (2026-11-09 rule) — excluded from stats, matching, suggestions; refusal message explains the rule
 
 ## Phase 4: Testing & Refinement ✅
 - [x] Test with various `todo.md` formats (canonical, extra sections, CRLF, no preamble, missing file, empty sections)
@@ -40,7 +40,7 @@
 - [x] Test drag & drop in all columns (test/e2e.py, 11 checks)
 - [x] Verify priority tag sorting — N/A: order is manual (file order), priorities are display-only
 - [x] Check edge cases (missing file, empty sections, bad requests → 400)
-- [ ] Optimize parsing performance
+- [ ] Optimize parsing performance (не критично: файлы по задачам — десятки строк)
 
 ## Success Criteria
 - [x] Server starts and serves HTML at `localhost:3000`
@@ -48,11 +48,12 @@
 - [x] Changes to `todo.md` propagate to browser in real-time
 - [x] Clicking task toggles `[ ]` / `[x]`
 - [x] Drag & drop moves tasks between columns and updates MD
-- [ ] OpenCode can read stats on project entry
-- [ ] OpenCode can suggest "seems done?" with >80% confidence
-- [ ] User confirms → MD updates → browser reflects change
+- [x] OpenCode can read stats on project entry (skill `task-board`, `board.py stats`)
+- [x] OpenCode can suggest "seems done?" with >80% confidence (SKILL.md Dream Cycle rule)
+- [x] User confirms → MD updates → browser reflects change (e2e step 12b)
 
 ## Tests
-- `python test/e2e.py` — browser E2E (клик, драг, add, SSE, вкладки, пикер, создание папки), 32 проверки, свой сервер на :3011
+- `python test/e2e.py` — browser E2E (клик, драг, add, SSE, вкладки, пикер, создание папки, интеграция скилла), 35 проверок, свой сервер на :3011
 - `python test/reconnect.py` — SSE reconnect after server restart, own server on :3010
+- `python test/skill.py` — скилл `task-board` (stats/done/undone, Blocked-правило, CRLF), 26 проверок, без сервера
 - `node test/sse.js <folder>` — SSE push on external file change, needs a running server

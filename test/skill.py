@@ -1,0 +1,140 @@
+# Tests for the task-board skill script (Phase 3, OpenCode integration).
+# The script lives outside the repo: ~/.config/opencode/skills/task-board/scripts/board.py
+# (override with env SKILL_BOARD_PY). Self-contained, no server needed.
+# Run: python test/skill.py
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+BOARD_PY = os.environ.get("SKILL_BOARD_PY") or os.path.join(
+    os.path.expanduser("~"), ".config", "opencode", "skills",
+    "task-board", "scripts", "board.py")
+
+CANON = """# Tasks
+
+## Backlog
+- [ ] setup lint @medium
+- [ ] write README
+
+## In Progress
+- [ ] build kanban server
+
+## Done
+- [x] init repo
+
+## Blocked
+- [ ] waiting for API keys @high
+
+## Review
+- [ ] check screenshots
+"""
+
+passed = failed = 0
+
+
+def check(name, cond, extra=""):
+    global passed, failed
+    if cond:
+        passed += 1
+        print("PASS", name)
+    else:
+        failed += 1
+        print("FAIL", name, extra)
+
+
+def run(*args, folder=None):
+    cmd = [sys.executable, BOARD_PY, *args]
+    if folder:
+        cmd += ["--folder", str(folder)]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+    return r.returncode, r.stdout + r.stderr
+
+
+def main():
+    if not os.path.isfile(BOARD_PY):
+        print("FAIL skill script not found:", BOARD_PY)
+        return 1
+
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="tb-skill-"))
+    todo = tmp / "todo.md"
+    todo.write_text(CANON, encoding="utf-8", newline="\n")
+
+    # ---- stats ----
+    code, out = run("stats", folder=tmp)
+    check("stats exit 0", code == 0, code)
+    check("stats shows project name", "Project: " + tmp.name in out, out)
+    check("stats total excludes Blocked",
+          "Tasks: 5 total" in out, out)  # 6 tasks - 1 blocked
+    check("stats done count", "Done: 1" in out, out)
+    check("stats in-progress count", "In Progress: 1" in out, out)
+    check("stats backlog count", "Backlog: 2" in out, out)
+    check("stats extra section listed", "Review: 1" in out, out)
+    check("stats blocked shown separately and skipped",
+          "Blocked: 1" in out and "not processed" in out, out)
+
+    # ---- done: fuzzy match, in-place edit ----
+    code, out = run("done", "lint", folder=tmp)
+    check("done matches substring", code == 0 and "setup lint" in out, out)
+    text = todo.read_text(encoding="utf-8")
+    check("done writes [x] on the right line",
+          "- [x] setup lint @medium" in text, text)
+    check("done leaves other lines alone",
+          "- [ ] write README" in text and "- [x] init repo" in text)
+    check("done leaves Blocked untouched",
+          "- [ ] waiting for API keys @high" in text, text)
+
+    code, out = run("done", "setup lint", folder=tmp)
+    check("done on already-done is a no-op", code == 0 and "already" in out, out)
+
+    # ---- undone ----
+    code, out = run("undone", "write README", folder=tmp)
+    # README was never done -> "already not done"
+    check("undone no-op when already [ ]", code == 0 and "already" in out, out)
+    run("done", "write README", folder=tmp)
+    code, out = run("undone", "write README", folder=tmp)
+    text = todo.read_text(encoding="utf-8")
+    check("undone resets to [ ]", code == 0 and "- [ ] write README" in text, out)
+
+    # ---- no match -> exit 2, file untouched ----
+    before = todo.read_bytes()
+    code, out = run("done", "totally unrelated thing", folder=tmp)
+    check("no match exits 2", code == 2, code)
+    check("no match prints candidates", "0." in out, out)
+    check("no match does not modify file", todo.read_bytes() == before)
+
+    # ---- Blocked refusal: query matches a blocked task only ----
+    code, out = run("done", "waiting for API keys", folder=tmp)
+    check("blocked task refused (exit 2)", code == 2, code)
+    check("blocked refusal explains the rule",
+          "Blocked task" in out and "2026-11-09" in out, out)
+    check("blocked refusal leaves file intact", todo.read_bytes() == before)
+
+    # ---- missing file ----
+    empty = tmp / "empty"
+    empty.mkdir()
+    code, out = run("done", "x", folder=empty)
+    check("missing todo.md exits 1", code == 1, out)
+    code, out = run("stats", folder=empty)
+    check("stats on missing file stays friendly",
+          code == 0 and "not found" in out, out)
+
+    # ---- CRLF preservation ----
+    crlf = tmp / "crlf"
+    crlf.mkdir()
+    crlf_todo = crlf / "todo.md"
+    crlf_todo.write_bytes(b"# Tasks\r\n\r\n## Backlog\r\n- [ ] crlf task\r\n")
+    code, out = run("done", "crlf task", folder=crlf)
+    raw = crlf_todo.read_bytes()
+    check("CRLF preserved after edit", code == 0 and b"\r\n" in raw, out)
+    check("no mixed line endings",
+          raw.replace(b"\r\n", b"").find(b"\n") == -1, raw)
+    check("CRLF task marked done", b"- [x] crlf task" in raw, raw)
+
+    print("\n%d/%d passed" % (passed, passed + failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
