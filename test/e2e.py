@@ -89,6 +89,23 @@ def wait_section(name, marker, timeout=4.0):
     return False
 
 
+def section_line(section, needle):
+    for line in section_text(section).splitlines():
+        if needle in line:
+            return line.strip()
+    return ""
+
+
+def wait_line(section, needle, expected, timeout=4.0):
+    """Poll until the section's line containing `needle` equals `expected`."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if section_line(section, needle) == expected:
+            return True
+        time.sleep(0.1)
+    return False
+
+
 def main():
     FOLDER.mkdir(parents=True, exist_ok=True)
     (FOLDER / "todo.md").write_text(CANON, encoding="utf-8", newline="\n")
@@ -111,20 +128,32 @@ def main():
             page.goto(URL)
             page.wait_for_selector(".task")
 
-            # 1. click cycles the priority tag; no auto-sort any more
-            #    (Alpha @high -> @mid -> @low -> none, order untouched)
+            # 1. click cycles the priority tag smallest -> largest and wraps;
+            #    no auto-sort any more
+            #    (Alpha @high -> none -> @low -> @mid -> @high -> none)
             page.locator(".task", has_text="Alpha").first.click()
-            check("click cycles @high -> @mid", wait_file("- Alpha @mid"))
+            check("click cycles @high -> none",
+                  wait_line("Backlog", "Alpha", "- Alpha"),
+                  section_line("Backlog", "Alpha"))
             page.locator(".task", has_text="Alpha").first.click()
-            check("click cycles @mid -> @low", wait_file("- Alpha @low"))
+            check("click cycles none -> @low",
+                  wait_line("Backlog", "Alpha", "- Alpha @low"),
+                  section_line("Backlog", "Alpha"))
             page.locator(".task", has_text="Alpha").first.click()
-            time.sleep(0.5)
+            check("click cycles @low -> @mid",
+                  wait_line("Backlog", "Alpha", "- Alpha @mid"),
+                  section_line("Backlog", "Alpha"))
+            page.locator(".task", has_text="Alpha").first.click()
+            check("click cycles @mid -> @high",
+                  wait_line("Backlog", "Alpha", "- Alpha @high"),
+                  section_line("Backlog", "Alpha"))
+            page.locator(".task", has_text="Alpha").first.click()
+            cycled_back = wait_line("Backlog", "Alpha", "- Alpha")
             txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
             bl = section_text("Backlog")
             alpha_line = next((l for l in bl.splitlines() if "Alpha" in l), "")
-            check("click cycles @low -> none, no checkbox anywhere",
-                  alpha_line.strip() == "- Alpha"
-                  and "[x]" not in txt and "[ ]" not in txt,
+            check("full cycle returns to none, no checkbox anywhere",
+                  cycled_back and "[x]" not in txt and "[ ]" not in txt,
                   alpha_line)
             check("no auto-sort: column order stays as-is",
                   bl.index("Alpha") < bl.index("Beta"), bl)

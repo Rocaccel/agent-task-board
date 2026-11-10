@@ -51,7 +51,7 @@ Four fixed columns:
 
 ## Priority System
 - `@high` — blocks progress, urgent
-- `@mid` — current sprint focus (click cycles `none → @high → @mid → @low → none`,
+- `@mid` — current sprint focus (click cycles `none → @low → @mid → @high → none`,
   the column does not re-order on click)
 - `@low` — when time permits
 - No emoji needed; tag at end of line handles priority
@@ -99,7 +99,7 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
 - `GET /api/board?folder=...` → `{ folder, exists, sections: [{ name, tasks: [{ index, text, done, tags }] }] }` — `done` is true only for tasks in the `Done` section
 - `POST /api/board` with JSON `{ folder, action, ... }`:
   - `{ action: "move", from: {section, index}, to: {section, index} }` — same section = reorder; target index is counted after removal
-  - `{ action: "priority", section, index }` — cycles the tag on the task line `none → @high → @mid → @low → none` (legacy `@medium` counts as `@mid`); no re-ordering happens (auto-sort removed 2026-11-10)
+  - `{ action: "priority", section, index }` — cycles the tag on the task line `none → @low → @mid → @high → none` (legacy `@medium` counts as `@mid`); no re-ordering happens (auto-sort removed 2026-11-10)
   - `{ action: "sort", section }` — manually re-orders the section's task lines by priority rank (stable within a rank); wired to the `⇅` button
   - `{ action: "add", section, text }`
   - `{ action: "delete", section, index }` — removes the task line
@@ -129,7 +129,7 @@ Task board re-renders instantly
 ### Layout: Four-column kanban (Backlog / In Progress / Done / Blocked, extra `##` sections appended)
 - Each task shows description + priority tag
 - Hover reveals three controls, vertically centered: `✎` inline edit (auto-growing textarea shows the whole text; Enter saves, Esc cancels), drag handle (⋮⋮), `×` delete (removes the task via `delete` action)
-- Click task → cycle its priority tag (`none → @high → @mid → @low → none`); the column keeps its order (auto-sort removed 2026-11-10) — done status still only via `board.py done` or dragging into Done
+- Click task → cycle its priority tag (`none → @low → @mid → @high → none`); the column keeps its order (auto-sort removed 2026-11-10) — done status still only via `board.py done` or dragging into Done
 - Drag task between columns → reorders MD; the card text stays a plain line, no checkbox is ever written
 - `+` next to the column counter opens the add form at the top of the column (Enter to add; Esc/blur closes; creates `TODO.md` if missing)
 - `⇅` (right of `+`) sorts that column by priority — high → mid → low → untagged

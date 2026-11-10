@@ -96,10 +96,10 @@ function prioRank(text) {
 
 function cyclePrio(text) {
   const m = PRIO_RE.exec(text);
-  let next = 'high';
+  let next = 'low'; // smallest first: none -> @low -> @mid -> @high -> none
   if (m) {
     const cur = m[2].toLowerCase();
-    next = cur === 'high' ? 'mid' : cur === 'low' ? '' : 'low';
+    next = cur === 'low' ? 'mid' : (cur === 'mid' || cur === 'medium') ? 'high' : '';
   }
   const base = text.replace(PRIO_RE, '$1').replace(/\s+/g, ' ').trim();
   return next ? (base ? base + ' @' + next : '@' + next) : base;
