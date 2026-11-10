@@ -342,6 +342,20 @@ button:hover { filter: brightness(1.1); }
 
 .crumbs { display: flex; gap: 6px; }
 
+.mkrow { display: flex; gap: 6px; }
+#picker-new {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  background: var(--bg);
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+}
+#picker-new:focus { outline: none; border-style: solid; border-color: var(--accent); }
+.mkrow button { flex: none; }
+
 #picker-up {
   flex: none;
   width: 38px;

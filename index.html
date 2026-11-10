@@ -28,6 +28,10 @@
       <input id="picker-path" placeholder="C:\path\to\project" spellcheck="false">
       <button id="picker-go">Go</button>
     </div>
+    <div class="mkrow">
+      <input id="picker-new" placeholder="New folder name" spellcheck="false">
+      <button id="picker-create" class="ghost">Create folder</button>
+    </div>
     <div id="picker-list"></div>
     <div id="picker-error" hidden></div>
     <div class="actions">
@@ -120,6 +124,7 @@
     folder = tabs[i];
     saveTabs();
     renderTabs();
+    connEl.hidden = false;
     document.title = tabName(folder) + ' — Task Board';
 
     const seq = ++loadSeq;
@@ -175,6 +180,7 @@
 
   function renderEmpty() {
     statsEl.innerHTML = '';
+    connEl.hidden = true; // no project, no connection to show
     boardEl.innerHTML =
       '<div class="empty"><p>No project open</p>' +
       '<button id="empty-add">+ Open a project folder</button></div>';
@@ -213,6 +219,26 @@
   function closePicker() {
     pickerEl.hidden = true;
     pickerErrorShow('');
+  }
+
+  function createFolder() {
+    const input = $('#picker-new');
+    const name = input.value.trim();
+    if (!name) {
+      pickerErrorShow('Enter a folder name');
+      return;
+    }
+    fetch('/api/folders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ parent: pickerPathInput.value, name }),
+    })
+      .then((r) => r.json().then((j) => {
+        if (!r.ok) throw new Error(j.error || 'cannot create folder');
+        input.value = '';
+        loadFolders(j.path); // navigate into the fresh folder
+      }))
+      .catch((err) => pickerErrorShow(err.message));
   }
 
   // ---------- rendering ----------
@@ -390,6 +416,13 @@
   });
   $('#picker-up').addEventListener('click', () => loadFolders(pickerParent));
   $('#picker-go').addEventListener('click', () => loadFolders(pickerPathInput.value.trim()));
+  $('#picker-create').addEventListener('click', createFolder);
+  $('#picker-new').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      createFolder();
+    }
+  });
   pickerPathInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();

@@ -1,9 +1,11 @@
 # E2E test for the task board: click toggle, drag between columns,
-# reorder within a column, add task, SSE push.
+# reorder within a column, add task, SSE push, tabs, folder picker,
+# folder creation.
 # Self-contained: starts its own server instance on PORT 3011.
 # Run: python test/e2e.py   (requires playwright + chromium or Edge)
 import os
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import time
@@ -75,6 +77,9 @@ def section_text(name):
 def main():
     FOLDER.mkdir(parents=True, exist_ok=True)
     (FOLDER / "todo.md").write_text(CANON, encoding="utf-8", newline="\n")
+    # clean leftovers of previous runs
+    if (FOLDER / "created-in-test").exists():
+        shutil.rmtree(FOLDER / "created-in-test")
 
     env = dict(os.environ, PORT=str(PORT))
     srv = subprocess.Popen(["node", "server.js"], cwd=PROJECT, env=env,
@@ -224,6 +229,7 @@ def main():
             page.locator(".tab .x").click()
             check("empty state after closing last tab",
                   page.locator("#empty-add").count() == 1)
+            check("SSE dot hidden without project", page.locator("#conn").is_hidden())
 
             # 15. empty state button opens the picker, Escape closes it
             page.click("#empty-add")
@@ -233,6 +239,52 @@ def main():
             time.sleep(0.2)
             check("empty-state button opens picker, Escape closes",
                   opened and page.locator("#picker").is_hidden())
+
+            # 16. create a new folder from the picker, open it as project
+            page.click("#empty-add")
+            page.wait_for_selector("#picker-path")
+            page.fill("#picker-path", str(FOLDER))
+            page.click("#picker-go")
+            page.wait_for_function(
+                "p => document.querySelector('#picker-path').value.toLowerCase() === p.toLowerCase()",
+                arg=str(FOLDER))
+            page.fill("#picker-new", "created-in-test")
+            page.click("#picker-create")
+            page.wait_for_function(
+                "document.querySelector('#picker-path').value.toLowerCase().endsWith('created-in-test')")
+            check("create folder: picker navigates into it", True)
+            check("folder created on disk", (FOLDER / "created-in-test").is_dir())
+
+            # duplicate name in the same parent -> error
+            page.click("#picker-up")
+            page.wait_for_function(
+                "p => document.querySelector('#picker-path').value.toLowerCase() === p.toLowerCase()",
+                arg=str(FOLDER))
+            page.fill("#picker-new", "created-in-test")
+            page.click("#picker-create")
+            try:
+                page.locator("#picker-error").wait_for(state="visible", timeout=3000)
+                dup_ok = True
+            except Exception:
+                dup_ok = False
+            check("duplicate folder name shows an error", dup_ok)
+
+            # navigate back into the created folder and open it
+            page.locator(".prow", has_text="created-in-test").first.click()
+            page.wait_for_function(
+                "document.querySelector('#picker-path').value.toLowerCase().endsWith('created-in-test')")
+            page.click("#picker-open")
+            time.sleep(0.8)
+            check("created folder opens as a project tab",
+                  page.locator(".tab.active .name").inner_text() == "created-in-test",
+                  page.locator(".tab.active .name").inner_text())
+            check("empty new project shows 4 columns",
+                  page.locator("#board .col").count() == 4,
+                  page.locator("#board .col").count())
+            check("missing todo.md notice shown",
+                  page.locator("#notice").is_visible()
+                  and "todo.md not found" in page.locator("#notice").inner_text())
+            check("SSE dot visible with project open", page.locator("#conn").is_visible())
 
             browser.close()
     finally:

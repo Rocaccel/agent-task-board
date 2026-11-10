@@ -92,6 +92,7 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
   - `{ action: "move", from: {section, index}, to: {section, index} }` — same section = reorder; target index is counted after removal
   - `{ action: "add", section, text }`
 - `GET /api/folders?path=...` → `{ path, parent, home, drives: [...], dirs: [{ name, path }] }` — empty `path` starts at the home directory
+- `POST /api/folders` with JSON `{ parent, name }` → `{ path }` of the created folder; `409` if it already exists
 - `GET /events?folder=...` → SSE stream, each message `{ type: "board", board }`
 - Invalid input → `400 { error }`
 
@@ -129,7 +130,9 @@ Task board re-renders instantly
 ### Folder picker (`+` button)
 - Modal dialog: current path, `..` to go up, list of subfolders (click to navigate in), drive chips (`C:\`, `D:\`) on Windows
 - Manual path input with `Go` — type any path and press Enter
+- "New folder name" + "Create folder" — creates a folder inside the currently shown path (`POST /api/folders`) and navigates into it; Enter works too; duplicate name → error message
 - "Open this folder" adds the shown folder as a tab and activates it; `Cancel` or `Esc` closes
+- The SSE status dot in the header is hidden while no project is open
 
 ### No timers, no auto-labels
 - Status is the only tracked state

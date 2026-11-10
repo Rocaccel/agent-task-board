@@ -348,6 +348,31 @@ function listFolders(rawPath) {
   };
 }
 
+function createFolder(body) {
+  const parent = body.parent ? path.resolve(String(body.parent)) : os.homedir();
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name) throw new HttpError(400, 'folder name required');
+  if (name === '.' || name === '..' || /[\\/:*?"<>|]/.test(name)) {
+    throw new HttpError(400, 'invalid folder name: ' + name);
+  }
+  let stat;
+  try {
+    stat = fs.statSync(parent);
+  } catch {
+    throw new HttpError(400, 'parent folder not found: ' + parent);
+  }
+  if (!stat.isDirectory()) throw new HttpError(400, 'parent is not a folder: ' + parent);
+  const target = path.join(parent, name);
+  try {
+    fs.mkdirSync(target);
+  } catch (err) {
+    throw new HttpError(
+      err.code === 'EEXIST' ? 409 : 400,
+      err.code === 'EEXIST' ? 'folder already exists: ' + name : 'cannot create folder: ' + err.message);
+  }
+  return { path: target };
+}
+
 function serveStatic(pathname, res) {
   const entry = STATIC.get(pathname);
   if (!entry) {
@@ -383,8 +408,20 @@ const server = http.createServer(async (req, res) => {
       return sse(req, res, url);
     }
     if (url.pathname === '/api/folders') {
-      if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
-      return sendJson(res, 200, listFolders(url.searchParams.get('path') || ''));
+      if (req.method === 'GET') {
+        return sendJson(res, 200, listFolders(url.searchParams.get('path') || ''));
+      }
+      if (req.method === 'POST') {
+        let body;
+        try {
+          body = JSON.parse((await readBody(req)) || '{}');
+        } catch (err) {
+          if (err instanceof HttpError) throw err;
+          throw new HttpError(400, 'invalid JSON body');
+        }
+        return sendJson(res, 200, createFolder(body));
+      }
+      throw new HttpError(405, 'method not allowed');
     }
     if (url.pathname === '/api/board') {
       if (req.method === 'GET') {
