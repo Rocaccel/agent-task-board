@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Board</title>
+<link rel="stylesheet" href="/todo.css">
+</head>
+<body>
+<header>
+  <h1>Task Board</h1>
+  <form id="folder-form" autocomplete="off">
+    <input id="folder" placeholder="C:\path\to\project" spellcheck="false">
+    <button type="submit">Load</button>
+  </form>
+  <div id="stats"></div>
+  <div id="conn" class="conn off" title="SSE connection">●</div>
+</header>
+
+<div id="notice" hidden></div>
+<main id="board"></main>
+
+<script>
+(() => {
+  const CANONICAL = ['Backlog', 'In Progress', 'Done', 'Blocked'];
+  const $ = (s) => document.querySelector(s);
+  const boardEl = $('#board');
+  const statsEl = $('#stats');
+  const connEl = $('#conn');
+  const noticeEl = $('#notice');
+  const folderInput = $('#folder');
+
+  let folder = '';
+  let es = null;
+  let drag = null;
+  let lastDragEnd = 0;
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const tagsOf = (text) => text.match(/@[\w:-]+/g) || [];
+  const stripTags = (text) => text.replace(/@[\w:-]+/g, '').replace(/\s+/g, ' ').trim();
+
+  function post(body) {
+    body.folder = folder;
+    return fetch('/api/board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then((r) => r.json().then((j) => {
+      if (!r.ok) throw new Error(j.error || 'request failed');
+      render(j);
+    })).catch((err) => {
+      notice(err.message, true);
+      throw err;
+    });
+  }
+
+  function notice(text, isError) {
+    noticeEl.hidden = false;
+    noticeEl.textContent = text;
+    noticeEl.classList.toggle('error', !!isError);
+    if (isError) setTimeout(() => { noticeEl.hidden = true; }, 4000);
+  }
+
+  function renderStats(board) {
+    const counts = {};
+    let total = 0;
+    for (const s of board.sections) {
+      counts[s.name] = s.tasks.length;
+      total += s.tasks.length;
+    }
+    const chips = ['<span class="chip">Total ' + total + '</span>']
+      .concat(CANONICAL.map((n) =>
+        '<span class="chip ' + n.toLowerCase().replace(/\s+/g, '-') + '">' +
+        esc(n) + ' ' + (counts[n] || 0) + '</span>'));
+    statsEl.innerHTML = chips.join('');
+  }
+
+  function taskHtml(task, section) {
+    const tags = tagsOf(task.text);
+    const prio = tags.find((t) => /^@(high|medium|low)$/.test(t));
+    const cls = ['task'];
+    if (task.done) cls.push('done');
+    if (prio) cls.push('prio-' + prio.slice(1));
+    const tagsHtml = tags.length
+      ? '<span class="tags">' + tags.map((t) =>
+          '<i class="tag ' + (/^@(high|medium|low)$/.test(t) ? 'prio ' + t.slice(1) : 'agent') +
+          '">' + esc(t) + '</i>').join('') + '</span>'
+      : '';
+    return '<div class="' + cls.join(' ') + '" draggable="true" data-section="' +
+      esc(section) + '" data-index="' + task.index + '">' +
+      '<button class="check" title="toggle" aria-label="toggle">' + (task.done ? '✓' : '') + '</button>' +
+      '<div class="body"><span class="text">' + esc(stripTags(task.text)) + '</span>' + tagsHtml + '</div>' +
+      '<span class="handle" title="drag">⠿</span>' +
+      '</div>';
+  }
+
+  function render(board) {
+    renderStats(board);
+    const names = CANONICAL.slice();
+    for (const s of board.sections) if (!names.includes(s.name)) names.push(s.name);
+    boardEl.innerHTML = names.map((name) => {
+      const sec = board.sections.find((s) => s.name === name) || { name, tasks: [] };
+      return '<section class="col" data-section="' + esc(name) + '">' +
+        '<h2>' + esc(name) + '<span class="count">' + sec.tasks.length + '</span></h2>' +
+        '<div class="list" data-section="' + esc(name) + '">' +
+        sec.tasks.map((t) => taskHtml(t, name)).join('') + '</div>' +
+        '<form class="add" data-section="' + esc(name) + '">' +
+        '<input placeholder="+ Add task" maxlength="300" spellcheck="false"></form>' +
+        '</section>';
+    }).join('');
+    if (!board.exists) {
+      notice('todo.md not found in ' + board.folder + ' — add a task to create it.');
+    } else if (!noticeEl.classList.contains('error')) {
+      noticeEl.hidden = true;
+    }
+  }
+
+  function connect() {
+    if (es) es.close();
+    es = new EventSource('/events?folder=' + encodeURIComponent(folder));
+    es.onopen = () => connEl.classList.replace('off', 'on');
+    es.onerror = () => connEl.classList.replace('on', 'off');
+    es.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'board') render(msg.board);
+    };
+  }
+
+  function load() {
+    folder = folderInput.value.trim();
+    if (!folder) return;
+    localStorage.setItem('tb-folder', folder);
+    const u = new URL(location.href);
+    u.searchParams.set('folder', folder);
+    history.replaceState(null, '', u);
+    fetch('/api/board?folder=' + encodeURIComponent(folder))
+      .then((r) => r.json().then((j) => {
+        if (!r.ok) throw new Error(j.error || 'request failed');
+        render(j);
+        connect();
+      }))
+      .catch((err) => notice(err.message, true));
+  }
+
+  // ---------- events ----------
+
+  $('#folder-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    load();
+  });
+
+  boardEl.addEventListener('submit', (e) => {
+    const form = e.target.closest('.add');
+    if (!form) return;
+    e.preventDefault();
+    const input = form.querySelector('input');
+    const text = input.value.trim();
+    if (!text) return;
+    post({ action: 'add', section: form.dataset.section, text })
+      .then(() => { input.value = ''; })
+      .catch(() => {});
+  });
+
+  boardEl.addEventListener('click', (e) => {
+    if (Date.now() - lastDragEnd < 250) return;
+    if (e.target.closest('.handle')) return;
+    const task = e.target.closest('.task');
+    if (!task) return;
+    post({ action: 'toggle', section: task.dataset.section, index: Number(task.dataset.index) })
+      .catch(() => {});
+  });
+
+  boardEl.addEventListener('dragstart', (e) => {
+    const task = e.target.closest('.task');
+    if (!task) return;
+    drag = { section: task.dataset.section, index: Number(task.dataset.index), el: task };
+    task.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', task.dataset.index);
+  });
+
+  boardEl.addEventListener('dragend', () => {
+    if (drag) drag.el.classList.remove('dragging');
+    document.querySelectorAll('.list.over').forEach((el) => el.classList.remove('over'));
+    drag = null;
+    lastDragEnd = Date.now();
+  });
+
+  boardEl.addEventListener('dragover', (e) => {
+    const list = e.target.closest('.list');
+    if (!list || !drag) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    list.classList.add('over');
+  });
+
+  boardEl.addEventListener('dragleave', (e) => {
+    const list = e.target.closest('.list');
+    if (list && !list.contains(e.relatedTarget)) list.classList.remove('over');
+  });
+
+  boardEl.addEventListener('drop', (e) => {
+    const list = e.target.closest('.list');
+    if (!list || !drag) return;
+    e.preventDefault();
+    const section = list.dataset.section;
+    const to = dropIndex(list, e.clientY, drag.el);
+    document.querySelectorAll('.list.over').forEach((el) => el.classList.remove('over'));
+    if (!(section === drag.section && to === drag.index)) {
+      post({
+        action: 'move',
+        from: { section: drag.section, index: drag.index },
+        to: { section, index: to },
+      }).catch(() => {});
+    }
+    drag = null;
+  });
+
+  // Insertion point among tasks of the list, excluding the dragged one
+  // (i.e. the index after removal — matches server semantics).
+  function dropIndex(list, y, dragged) {
+    const tasks = [...list.querySelectorAll('.task')].filter((t) => t !== dragged);
+    for (let i = 0; i < tasks.length; i++) {
+      const r = tasks[i].getBoundingClientRect();
+      if (y < r.top + r.height / 2) return i;
+    }
+    return tasks.length;
+  }
+
+  // ---------- init ----------
+
+  const initial = new URLSearchParams(location.search).get('folder') || localStorage.getItem('tb-folder') || '';
+  folderInput.value = initial;
+  if (initial) load();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+# Task Board Design Concept
+
+## Overview
+A real-time kanban task board that reads from a `todo.md` file in a specified project folder. Updates are pushed via Server-Sent Events (SSE) for live reflection in the browser. Designed to integrate with OpenCode for autonomous task tracking.
+
+## Core Design Principles
+- **File-based**: No database. All state lives in `todo.md`.
+- **Real-time**: SSE pushes updates instantly when the file changes.
+- **OpenCode-aware**: OpenCode can read, update, and optionally auto-suggest task completion based on project activity.
+- **Minimal UI**: Focus on status (`[ ]` / `[x]`) without timers or complex metadata.
+- **Drag & Drop**: Reorder tasks and move between columns via drag & drop.
+
+## todo.md Format
+
+Four fixed columns:
+
+```markdown
+# Tasks
+
+## Backlog
+- [ ] Task description @high
+- [ ] Another task @medium
+
+## In Progress
+- [ ] Active task @low
+
+## Done
+- [x] Completed task
+- [x] Another finished item
+
+## Blocked
+- [ ] Waiting on design team @agent:designer
+```
+
+### Task Line Syntax
+`- [ ] description @priority`
+- `[ ]` = pending, `[x]` = completed
+- `@priority` is one of: `@high`, `@medium`, `@low`
+- Tags `@agent:name` optional for assignee tracking
+
+### Column Behavior
+- **Backlog** → **In Progress**: Move task into work
+- **In Progress** → **Done**: Mark `[x]`, move to Done column
+- **Done** → **In Progress**: Reset to `[ ]`, move back to work
+- **Blocked**: tasks here are **not processed by the agent** (rule 2026-11-09) — it must skip them in stats, suggestions, and `/done` matching; only the user moves tasks out of Blocked
+- **Drag & Drop**: Reorder tasks within a column (changes position in MD)
+- Status follows the column on a move: Done = `[x]`, any other column = `[ ]`
+- Columns are created on demand: dropping a task into a missing section adds its `##` heading
+
+## Priority System
+- `@high` — blocks progress, urgent
+- `@medium` — current sprint focus
+- `@low` — when time permits
+- No emoji needed; tag at end of line handles priority
+
+## OpenCode Integration
+
+> Rule (2026-11-09): anything in the `## Blocked` section is **not processed by the agent** — excluded from stats, `/done` matching, and Dream Cycle suggestions. Moving a task out of Blocked is the user's call.
+
+### Level 1: Startup Stats
+When OpenCode enters a project folder, it reads `todo.md` and displays:
+```
+Project: my-awesome-app
+
+Tasks: 7 total
+  ✅ Done: 3
+  🟡 In Progress: 2
+  ⚪ Backlog: 2
+
+Recent activity:
+  - researcher updated "setup lint" → Done
+```
+
+### Level 3: Dream Cycle (Occasional Sync)
+Once per session, OpenCode analyzes recent project activity and may suggest:
+> "I just created `src/components/Header.jsx` — does this mean 'Create Header component' is done? (y/n)"
+
+- If user confirms → updates `todo.md` → SSE pushes → browser updates
+- If user ignores or says no → nothing changes
+- Only triggers when confidence >80% (matching file creation / test results / commit messages to a task description)
+
+### User Commands
+- `"/done task description"` → finds matching task in `todo.md`, sets `[x]`, saves, triggers update
+- `"/undone task description"` → resets to `[ ]`
+- No other automation without explicit user confirmation
+
+## HTTP API (implemented)
+
+- `GET /api/board?folder=...` → `{ folder, exists, sections: [{ name, tasks: [{ index, text, done, tags }] }] }`
+- `POST /api/board` with JSON `{ folder, action, ... }`:
+  - `{ action: "toggle", section, index }`
+  - `{ action: "move", from: {section, index}, to: {section, index} }` — same section = reorder; target index is counted after removal
+  - `{ action: "add", section, text }`
+- `GET /events?folder=...` → SSE stream, each message `{ type: "board", board }`
+- Invalid input → `400 { error }`
+
+## Real-time Update Flow
+
+```
+OpenCode edits todo.md
+        │
+        ▼
+fs.watch detects change
+        │
+        ▼
+SSE event sent to browser
+        │
+        ▼
+Task board re-renders instantly
+```
+
+## Browser Interface (Concept)
+
+### Layout: Four-column kanban (Backlog / In Progress / Done / Blocked, extra `##` sections appended)
+- Each task shows description + priority tag
+- Hover reveals drag handle (⋮⋮)
+- Click task → toggle `[ ]` / `[x]`
+- Drag task between columns → reorders MD
+- "+ Add task" input at the bottom of each column (Enter to add; creates `todo.md` if missing)
+- Folder selector at top: `?folder=/path/to/project`
+
+### No timers, no auto-labels
+- Status is the only tracked state
+- Priorities via `@high/@medium/@low` tags
+- Comments/notes not in MVP scope
+
+## Usage Flow
+
+1. User starts server: `node server.js`
+2. Opens `http://localhost:3000?folder=/path/to/project`
+3. `todo.md` loads, tasks appear in columns
+4. As user (or OpenCode) edits `todo.md`, browser updates via SSE
+5. User drags tasks between columns or toggles status
+6. Changes write back to `todo.md`, propagating to anyone viewing
+
+## Future Considerations (Out of MVP)
+- `@agent:name` for assignee tracking
+- More tag types (`@blocked-by`, `@depends-on`)
+- Export/import of task lists
+- Multi-project view
+- Mobile responsiveness

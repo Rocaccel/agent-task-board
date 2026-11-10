@@ -1,0 +1,385 @@
+'use strict';
+
+// Task Board server: reads todo.md from a folder, serves the kanban UI,
+// pushes updates over SSE. No dependencies, Node 18+.
+
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const PORT = Number(process.env.PORT) || 3000;
+const FILE_NAME = 'todo.md';
+const CANONICAL_SECTIONS = ['Backlog', 'In Progress', 'Done', 'Blocked'];
+const TASK_RE = /^(\s*-\s+\[)([ xX])(\]\s+)(.*)$/;
+const MAX_BODY = 1e6;
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// ---------- todo.md parsing ----------
+
+function parseTodo(content) {
+  const eol = content.includes('\r\n') ? '\r\n' : '\n';
+  const lines = content.split(/\r?\n/);
+  const preamble = [];
+  const sections = [];
+  let current = null;
+  for (const line of lines) {
+    const m = /^##\s+(.+?)\s*$/.exec(line);
+    if (m) {
+      current = { name: m[1], lines: [] };
+      sections.push(current);
+      continue;
+    }
+    (current ? current.lines : preamble).push(line);
+  }
+  return { eol, preamble, sections };
+}
+
+function tasksOf(section) {
+  const tasks = [];
+  section.lines.forEach((line, i) => {
+    const m = TASK_RE.exec(line);
+    if (m) tasks.push({ line: i, done: m[2] !== ' ' });
+  });
+  return tasks;
+}
+
+function setChecked(line, checked) {
+  return line.replace(TASK_RE, (_, head, _chk, tail, rest) =>
+    head + (checked ? 'x' : ' ') + tail + rest
+  );
+}
+
+function extractTags(text) {
+  return text.match(/@[\w:-]+/g) || [];
+}
+
+function findSection(doc, name) {
+  return doc.sections.find((s) => s.name === name) || null;
+}
+
+// Create a missing section, keeping markdown separation tidy.
+function addSection(doc, name) {
+  const prev = doc.sections[doc.sections.length - 1];
+  if (prev && prev.lines.length && prev.lines[prev.lines.length - 1].trim() !== '') {
+    prev.lines.push('');
+  }
+  const sec = { name, lines: [''] };
+  doc.sections.push(sec);
+  return sec;
+}
+
+// Line index at which a task of ordinal `ordinal` should be inserted,
+// given the current task list of the section (after any removal).
+function insertLineFor(section, ordinal, tasks) {
+  if (ordinal < tasks.length) return tasks[ordinal].line;
+  if (tasks.length) return tasks[tasks.length - 1].line + 1;
+  for (let i = section.lines.length - 1; i >= 0; i--) {
+    if (section.lines[i].trim() !== '') return i + 1;
+  }
+  return 0;
+}
+
+function serialize(doc) {
+  const out = [...doc.preamble];
+  for (const s of doc.sections) {
+    out.push('## ' + s.name);
+    out.push(...s.lines);
+  }
+  let text = out.join(doc.eol);
+  if (!text.endsWith(doc.eol)) text += doc.eol;
+  return text;
+}
+
+function buildBoard(folder, content) {
+  const exists = content !== null;
+  const doc = exists ? parseTodo(content) : { eol: '\n', preamble: [], sections: [] };
+  return {
+    folder,
+    exists,
+    sections: doc.sections.map((s) => ({
+      name: s.name,
+      tasks: tasksOf(s).map((t, i) => ({
+        index: i,
+        text: s.lines[t.line].replace(TASK_RE, '$4'),
+        done: t.done,
+        tags: extractTags(s.lines[t.line].replace(TASK_RE, '$4')),
+      })),
+    })),
+  };
+}
+
+function readBoard(folder) {
+  let content = null;
+  try {
+    content = fs.readFileSync(path.join(folder, FILE_NAME), 'utf8');
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  return buildBoard(folder, content);
+}
+
+// ---------- mutations ----------
+
+function requireInt(value, field) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0) throw new HttpError(400, field + ' must be a non-negative integer');
+  return n;
+}
+
+function requireSection(doc, name) {
+  const sec = typeof name === 'string' ? findSection(doc, name) : null;
+  if (!sec) throw new HttpError(400, 'section not found: ' + String(name));
+  return sec;
+}
+
+function applyAction(doc, body) {
+  switch (body.action) {
+    case 'toggle': {
+      const sec = requireSection(doc, body.section);
+      const tasks = tasksOf(sec);
+      const t = tasks[requireInt(body.index, 'index')];
+      if (!t) throw new HttpError(400, 'task not found');
+      sec.lines[t.line] = setChecked(sec.lines[t.line], !t.done);
+      break;
+    }
+    case 'move': {
+      const fromName = body.from && body.from.section;
+      const src = requireSection(doc, fromName);
+      const srcTasks = tasksOf(src);
+      const srcTask = srcTasks[requireInt(body.from && body.from.index, 'from.index')];
+      if (!srcTask) throw new HttpError(400, 'task not found');
+      const line = src.lines.splice(srcTask.line, 1)[0];
+
+      const toName = body.to && body.to.section;
+      if (typeof toName !== 'string' || !toName) throw new HttpError(400, 'to.section required');
+      const dst = findSection(doc, toName) || addSection(doc, toName);
+      const dstTasks = tasksOf(dst);
+      const toOrdinal = requireInt(body.to && body.to.index, 'to.index');
+      if (toOrdinal > dstTasks.length) throw new HttpError(400, 'to.index out of range');
+      // Status follows the column: Done = [x], everything else = [ ].
+      dst.lines.splice(insertLineFor(dst, toOrdinal, dstTasks), 0, setChecked(line, toName === 'Done'));
+      break;
+    }
+    case 'add': {
+      if (typeof body.section !== 'string' || !body.section) throw new HttpError(400, 'section required');
+      const text = typeof body.text === 'string' ? body.text.trim() : '';
+      if (!text) throw new HttpError(400, 'text required');
+      if (text.includes('\n')) throw new HttpError(400, 'text must be a single line');
+      const sec = findSection(doc, body.section) || addSection(doc, body.section);
+      const tasks = tasksOf(sec);
+      sec.lines.splice(insertLineFor(sec, tasks.length, tasks), 0, '- [ ] ' + text);
+      break;
+    }
+    default:
+      throw new HttpError(400, 'unknown action: ' + String(body.action));
+  }
+}
+
+// ---------- live state ----------
+
+const states = new Map(); // folder -> { clients:Set, watcher, lastContent, timer }
+const queues = new Map(); // folder -> promise chain for serialized writes
+
+function folderState(folder) {
+  let st = states.get(folder);
+  if (!st) {
+    st = { clients: new Set(), watcher: null, lastContent: null, timer: null };
+    states.set(folder, st);
+    startWatch(folder, st);
+  }
+  return st;
+}
+
+function startWatch(folder, st) {
+  if (!fs.existsSync(folder)) return;
+  try {
+    st.watcher = fs.watch(folder, (_event, filename) => {
+      if (filename && filename.toString() !== FILE_NAME) return;
+      clearTimeout(st.timer);
+      st.timer = setTimeout(() => notifyIfChanged(folder, st), 80);
+    });
+    st.watcher.on('error', () => {});
+  } catch (err) {
+    console.error('watch failed for', folder, err.message);
+  }
+}
+
+function notifyIfChanged(folder, st) {
+  let content = null;
+  try {
+    content = fs.readFileSync(path.join(folder, FILE_NAME), 'utf8');
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.error(err.message);
+  }
+  if (content === st.lastContent) return;
+  st.lastContent = content;
+  broadcast(st, buildBoard(folder, content));
+}
+
+function sendEvent(res, payload) {
+  res.write('data: ' + JSON.stringify(payload) + '\n\n');
+}
+
+function broadcast(st, board) {
+  for (const client of st.clients) sendEvent(client, { type: 'board', board });
+}
+
+function withQueue(folder, fn) {
+  const prev = queues.get(folder) || Promise.resolve();
+  const run = prev.catch(() => {}).then(fn);
+  queues.set(folder, run.catch(() => {}));
+  return run;
+}
+
+function mutate(folder, body) {
+  return withQueue(folder, () => {
+    const filePath = path.join(folder, FILE_NAME);
+    let content = null;
+    try {
+      content = fs.readFileSync(filePath, 'utf8');
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err;
+    }
+    const doc = content === null
+      ? { eol: os.EOL, preamble: ['# Tasks', ''], sections: CANONICAL_SECTIONS.map((name) => ({ name, lines: [''] })) }
+      : parseTodo(content);
+    applyAction(doc, body);
+    const text = serialize(doc);
+    fs.writeFileSync(filePath, text, 'utf8');
+    const st = folderState(folder);
+    st.lastContent = text;
+    const board = buildBoard(folder, text);
+    broadcast(st, board);
+    return board;
+  });
+}
+
+// ---------- http ----------
+
+function resolveFolder(raw) {
+  if (!raw || typeof raw !== 'string') throw new HttpError(400, 'folder parameter required');
+  const folder = path.resolve(raw);
+  let stat = null;
+  try {
+    stat = fs.statSync(folder);
+  } catch {
+    throw new HttpError(400, 'folder not found: ' + folder);
+  }
+  if (!stat.isDirectory()) throw new HttpError(400, 'not a folder: ' + folder);
+  return folder;
+}
+
+function sendJson(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > MAX_BODY) {
+        reject(new HttpError(413, 'body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+const STATIC = new Map([
+  ['/', { file: 'index.html', type: 'text/html; charset=utf-8' }],
+  ['/index.html', { file: 'index.html', type: 'text/html; charset=utf-8' }],
+  ['/todo.css', { file: 'todo.css', type: 'text/css; charset=utf-8' }],
+]);
+
+function serveStatic(pathname, res) {
+  const entry = STATIC.get(pathname);
+  if (!entry) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('not found');
+    return;
+  }
+  const buf = fs.readFileSync(path.join(__dirname, entry.file));
+  res.writeHead(200, { 'Content-Type': entry.type });
+  res.end(buf);
+}
+
+function sse(req, res, url) {
+  const folder = resolveFolder(url.searchParams.get('folder'));
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+  res.write(': connected\n\n');
+  const st = folderState(folder);
+  st.clients.add(res);
+  sendEvent(res, { type: 'board', board: readBoard(folder) });
+  req.on('close', () => st.clients.delete(res));
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/events') {
+      if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
+      return sse(req, res, url);
+    }
+    if (url.pathname === '/api/board') {
+      if (req.method === 'GET') {
+        const folder = resolveFolder(url.searchParams.get('folder'));
+        return sendJson(res, 200, readBoard(folder));
+      }
+      if (req.method === 'POST') {
+        let body;
+        try {
+          body = JSON.parse((await readBody(req)) || '{}');
+        } catch (err) {
+          if (err instanceof HttpError) throw err;
+          throw new HttpError(400, 'invalid JSON body');
+        }
+        const folder = resolveFolder(body.folder);
+        const board = await mutate(folder, body);
+        return sendJson(res, 200, board);
+      }
+      throw new HttpError(405, 'method not allowed');
+    }
+    if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(url.pathname, res);
+    throw new HttpError(405, 'method not allowed');
+  } catch (err) {
+    if (err instanceof HttpError) return sendJson(res, err.status, { error: err.message });
+    console.error(err);
+    if (!res.headersSent) sendJson(res, 500, { error: 'internal error' });
+    else res.end();
+  }
+});
+
+// SSE keep-alive ping.
+setInterval(() => {
+  for (const st of states.values()) {
+    for (const client of st.clients) {
+      try {
+        client.write(': ping\n\n');
+      } catch {}
+    }
+  }
+}, 25000).unref();
+
+server.listen(PORT, () => {
+  console.log(`Task Board: http://localhost:${PORT}/?folder=<path-to-project>`);
+});
