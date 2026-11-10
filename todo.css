@@ -253,6 +253,7 @@ button:hover { filter: brightness(1.1); }
 .task:hover { background: var(--card-hover); }
 .task.dragging { opacity: .4; }
 .task.prio-high { border-left-color: var(--high); }
+.task.prio-mid,
 .task.prio-medium { border-left-color: var(--medium); }
 .task.prio-low { border-left-color: var(--low); }
 
@@ -270,6 +271,7 @@ button:hover { filter: brightness(1.1); }
   color: var(--muted);
 }
 .tag.prio.high { background: rgba(255, 107, 107, .15); color: var(--high); }
+.tag.prio.mid,
 .tag.prio.medium { background: rgba(255, 176, 32, .15); color: var(--medium); }
 .tag.prio.low { background: rgba(106, 168, 255, .15); color: var(--low); }
 .tag.agent { background: rgba(79, 140, 255, .15); color: var(--accent); }

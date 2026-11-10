@@ -75,6 +75,40 @@ function findSection(doc, name) {
   return doc.sections.find((s) => s.name === name) || null;
 }
 
+// Priority cycling on click: none -> @high -> @mid -> @low -> none.
+// @medium (legacy) counts as @mid.
+const PRIO_RE = /(^|\s)@(high|mid|medium|low)(?=\s|$)/i;
+
+function prioRank(text) {
+  const m = PRIO_RE.exec(text);
+  if (!m) return 3;
+  const t = m[2].toLowerCase();
+  if (t === 'high') return 0;
+  if (t === 'low') return 2;
+  return 1; // mid / medium
+}
+
+function cyclePrio(text) {
+  const m = PRIO_RE.exec(text);
+  let next = 'high';
+  if (m) {
+    const cur = m[2].toLowerCase();
+    next = cur === 'high' ? 'mid' : cur === 'low' ? '' : 'low';
+  }
+  const base = text.replace(PRIO_RE, '$1').replace(/\s+/g, ' ').trim();
+  return next ? (base ? base + ' @' + next : '@' + next) : base;
+}
+
+// Re-order the section's task lines by priority (stable within a rank).
+function sortSectionByPriority(sec) {
+  const positions = [];
+  sec.lines.forEach((line, i) => { if (TASK_RE.test(line)) positions.push(i); });
+  const texts = positions.map((i) => sec.lines[i]);
+  const ranks = texts.map((t) => prioRank(t.replace(TASK_RE, '$4')));
+  const order = texts.map((_, i) => i).sort((a, b) => ranks[a] - ranks[b]);
+  order.forEach((src, k) => { sec.lines[positions[k]] = texts[src]; });
+}
+
 // Create a missing section, keeping markdown separation tidy.
 function addSection(doc, name) {
   const prev = doc.sections[doc.sections.length - 1];
@@ -189,6 +223,16 @@ function applyAction(doc, body) {
       if (toOrdinal > dstTasks.length) throw new HttpError(400, 'to.index out of range');
       // Status follows the column: Done = [x], everything else = [ ].
       dst.lines.splice(insertLineFor(dst, toOrdinal, dstTasks), 0, setChecked(line, toName === 'Done'));
+      break;
+    }
+    case 'priority': {
+      const sec = requireSection(doc, body.section);
+      const tasks = tasksOf(sec);
+      const t = tasks[requireInt(body.index, 'index')];
+      if (!t) throw new HttpError(400, 'task not found');
+      const m = TASK_RE.exec(sec.lines[t.line]);
+      sec.lines[t.line] = m[1] + m[2] + m[3] + cyclePrio(m[4]);
+      sortSectionByPriority(sec);
       break;
     }
     case 'add': {

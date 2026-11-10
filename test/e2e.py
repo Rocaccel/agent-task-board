@@ -101,12 +101,24 @@ def main():
             page.goto(URL)
             page.wait_for_selector(".task")
 
-            # 1. click no longer toggles done (toggle removed 2026-11-10)
+            # 1. click cycles the priority tag and re-sorts the column
+            #    (Alpha @high -> @mid -> @low -> none; then untagged Alpha
+            #     must sort below still-tagged Beta @low)
+            page.locator(".task", has_text="Alpha").first.click()
+            check("click cycles @high -> @mid", wait_file("- [ ] Alpha @mid"))
+            page.locator(".task", has_text="Alpha").first.click()
+            check("click cycles @mid -> @low", wait_file("- [ ] Alpha @low"))
             page.locator(".task", has_text="Alpha").first.click()
             time.sleep(0.5)
             txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
-            check("click does not mark done",
-                  "- [ ] Alpha" in txt and "- [x] Alpha" not in txt)
+            bl = section_text("Backlog")
+            alpha_line = next((l for l in bl.splitlines() if "Alpha" in l), "")
+            check("click cycles @low -> none and never marks done",
+                  alpha_line.strip() == "- [ ] Alpha"
+                  and "- [x] Alpha" not in txt,
+                  alpha_line)
+            check("column re-sorts by priority (Beta @low above Alpha)",
+                  bl.index("Beta") < bl.index("Alpha"), bl)
 
             # 2. drag Backlog/Alpha to the top of In Progress (resets to [ ])
             res = page.evaluate(DRAG_JS, ["Alpha", "In Progress", 0.0])
@@ -221,6 +233,27 @@ def main():
                 check("SSE pushes external edit to browser", True)
             except Exception as e:
                 check("SSE pushes external edit to browser", False, e)
+
+            # 7b. an external update must not wipe an open editor
+            edit_card = page.locator(".task", has_text="Fresh task from UI").first
+            edit_card.hover()
+            edit_card.locator(".edit-btn").click()
+            ta = page.locator("textarea.edit")
+            ta.wait_for(timeout=3000)
+            ta.fill("набранный текст не должен исчезнуть")
+            txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
+            (FOLDER / "todo.md").write_text(
+                txt.replace("## Backlog\n", "## Backlog\n- [ ] during edit @low\n", 1),
+                encoding="utf-8", newline="\n")
+            time.sleep(1.0)
+            still_there = (page.locator("textarea.edit").count() == 1
+                           and page.locator("textarea.edit").input_value()
+                           == "набранный текст не должен исчезнуть")
+            check("external update keeps the open editor intact", still_there)
+            ta.press("Escape")
+            time.sleep(0.5)
+            check("queued update applies after editor closes",
+                  page.locator(".task", has_text="during edit").count() == 1)
 
             # 8. stats chips reflect counts
             stats = page.locator("#stats").inner_text()

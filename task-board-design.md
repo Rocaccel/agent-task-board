@@ -96,6 +96,7 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
 - `GET /api/board?folder=...` → `{ folder, exists, sections: [{ name, tasks: [{ index, text, done, tags }] }] }`
 - `POST /api/board` with JSON `{ folder, action, ... }`:
   - `{ action: "move", from: {section, index}, to: {section, index} }` — same section = reorder; target index is counted after removal
+  - `{ action: "priority", section, index }` — cycles the tag on the task line `none → @high → @mid → @low → none` (legacy `@medium` counts as `@mid`) and re-sorts the section's task lines by priority rank (stable within a rank)
   - `{ action: "add", section, text }`
   - `{ action: "delete", section, index }` — removes the task line
   - `{ action: "edit", section, index, text }` — replaces the task text, keeps the checkbox state
@@ -124,7 +125,7 @@ Task board re-renders instantly
 ### Layout: Four-column kanban (Backlog / In Progress / Done / Blocked, extra `##` sections appended)
 - Each task shows description + priority tag
 - Hover reveals three controls, vertically centered: `✎` inline edit (auto-growing textarea shows the whole text; Enter saves, Esc cancels), drag handle (⋮⋮), `×` delete (removes the task via `delete` action)
-- Click task → nothing (done status is set by the agent via `board.py done`, or by dragging the card into Done — toggle removed 2026-11-10)
+- Click task → cycle its priority tag (`none → @high → @mid → @low → none`); the column auto-sorts by priority (high → mid → low → untagged) — done status still only via `board.py done` or dragging into Done
 - Drag task between columns → reorders MD; dropping into Done writes `[x]`
 - `+` next to the column counter opens the add form at the top of the column (Enter to add; Esc/blur closes; creates `TODO.md` if missing)
 
