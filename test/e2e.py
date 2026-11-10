@@ -159,24 +159,24 @@ def main():
                   "- [ ] Doomed to die"
                   not in (FOLDER / "todo.md").read_text(encoding="utf-8"))
 
-            # 6c. inline edit: pencil opens input, Escape cancels, Enter saves
+            # 6c. inline edit: pencil opens textarea, Escape cancels, Enter saves
             fresh = page.locator(".task", has_text="Fresh task from UI")
             fresh.hover()
             fresh.locator(".edit-btn").click()
-            edit_input = page.locator(".task input.edit")
+            edit_input = page.locator(".task textarea.edit")
             edit_input.wait_for(timeout=3000)
             check("pencil opens inline editor",
                   edit_input.input_value() == "Fresh task from UI",
                   edit_input.input_value())
             edit_input.press("Escape")
             check("Escape cancels edit",
-                  page.locator(".task input.edit").count() == 0
+                  page.locator(".task textarea.edit").count() == 0
                   and page.locator(".task", has_text="Fresh task from UI").count() == 1)
             fresh = page.locator(".task", has_text="Fresh task from UI")
             fresh.hover()
             fresh.locator(".edit-btn").click()
-            page.locator(".task input.edit").fill("Fresh task from UI v2")
-            page.locator(".task input.edit").press("Enter")
+            page.locator(".task textarea.edit").fill("Fresh task from UI v2")
+            page.locator(".task textarea.edit").press("Enter")
             check("Enter saves edit to file", wait_file("Fresh task from UI v2"))
             try:
                 page.locator(".task", has_text="Fresh task from UI v2").wait_for(timeout=4000)
@@ -184,6 +184,22 @@ def main():
             except Exception:
                 edited_ui = False
             check("edited task visible on board", edited_ui)
+
+            # 6d. edit field grows to fit a long text (wraps, no single line)
+            long_text = ("очень длинная задача для проверки переноса " * 6).strip()
+            form.fill(long_text)
+            form.press("Enter")
+            check("long task added", wait_file(long_text[:30]))
+            time.sleep(0.3)
+            long_card = page.locator(".task", has_text=long_text[:30])
+            long_card.hover()
+            long_card.locator(".edit-btn").click()
+            long_ta = page.locator(".task textarea.edit")
+            long_ta.wait_for(timeout=3000)
+            box = long_ta.bounding_box()
+            check("edit field grows to fit long text",
+                  box and box["height"] > 40, box and box["height"])
+            long_ta.press("Escape")
 
             # 7. SSE: file change made externally appears without reload
             txt = (FOLDER / "todo.md").read_text(encoding="utf-8")

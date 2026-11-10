@@ -313,13 +313,14 @@
     };
   }
 
-  // Inline edit: pencil swaps the card body for an input.
-  // Enter or blur saves, Escape cancels; the server keeps the checkbox state.
+  // Inline edit: pencil swaps the card body for an auto-growing textarea
+  // that shows the whole text. Enter or blur saves, Escape cancels;
+  // the server keeps the checkbox state.
   function startEdit(task) {
-    if (task.querySelector('input.edit')) return;
+    if (task.querySelector('.edit')) return;
     const body = task.querySelector('.body');
     const saved = body.innerHTML;
-    const input = document.createElement('input');
+    const input = document.createElement('textarea');
     input.className = 'edit';
     input.value = task.dataset.raw;
     input.maxLength = 300;
@@ -328,6 +329,12 @@
     body.appendChild(input);
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
+    function autosize() {
+      input.style.height = 'auto';
+      input.style.height = input.scrollHeight + 'px';
+    }
+    autosize();
+    input.addEventListener('input', autosize);
 
     let closed = false;
     function close(fn) {
@@ -339,7 +346,7 @@
       close(() => { body.innerHTML = saved; });
     }
     function commit() {
-      const text = input.value.trim();
+      const text = input.value.trim().replace(/[\r\n]+/g, ' ');
       if (!text || text === task.dataset.raw) {
         cancel();
         return;

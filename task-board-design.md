@@ -124,7 +124,7 @@ Task board re-renders instantly
 
 ### Layout: Four-column kanban (Backlog / In Progress / Done / Blocked, extra `##` sections appended)
 - Each task shows description + priority tag
-- Hover reveals three controls, vertically centered: `✎` inline edit (Enter saves, Esc cancels), drag handle (⋮⋮), `×` delete (removes the task via `delete` action)
+- Hover reveals three controls, vertically centered: `✎` inline edit (auto-growing textarea shows the whole text; Enter saves, Esc cancels), drag handle (⋮⋮), `×` delete (removes the task via `delete` action)
 - Click task → toggle `[ ]` / `[x]`
 - Drag task between columns → reorders MD
 - "+ Add task" input at the top of each column (Enter to add; creates `TODO.md` if missing)
