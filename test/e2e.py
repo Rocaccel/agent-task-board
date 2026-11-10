@@ -55,6 +55,22 @@ DRAG_JS = """([srcText, dstSection, frac]) => {
   return 'ok';
 }"""
 
+# Drag a card and drop it back on its own spot (same index): no move is
+# posted, so nothing re-renders — the card must still lose its dimming.
+DRAG_SAME_JS = """(text) => {
+  const src = [...document.querySelectorAll('.task')]
+    .find((t) => t.textContent.includes(text));
+  if (!src) return 'source task not found: ' + text;
+  const list = src.closest('.list');
+  const dt = new DataTransfer();
+  src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  const r = list.getBoundingClientRect();
+  list.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientY: r.top + 1, clientX: r.left + 10 }));
+  list.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientY: r.top + 1, clientX: r.left + 10 }));
+  src.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  return src.classList.contains('dragging') ? 'still dimmed' : 'ok';
+}"""
+
 results = []
 
 
@@ -170,6 +186,11 @@ def main():
             bl = section_text("Backlog")
             check("sort button re-orders the column by priority",
                   bl.index("Beta") < bl.index("Alpha"), bl)
+
+            # 1e. dropping a card back on its own spot is a no-op: without a
+            #     re-render the card must not stay dimmed as if still dragged
+            res = page.evaluate(DRAG_SAME_JS, "Beta")
+            check("same-spot drop leaves the card undimmed", res == "ok", res)
 
             # 1c. clear button on Done sits between + and ⇅; nowhere else
             head = page.evaluate(

@@ -546,6 +546,9 @@
         to: { section, index: to },
       }).catch(() => {});
     }
+    // a same-spot drop posts nothing, so no re-render will come to undo
+    // the dimming — clear it here, before dragend finds drag already null
+    drag.el.classList.remove('dragging');
     drag = null;
   });
 

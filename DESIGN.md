@@ -130,7 +130,7 @@ Task board re-renders instantly
 - Each task shows description + priority tag
 - Hover reveals three controls, vertically centered: `✎` inline edit (auto-growing textarea shows the whole text; Enter saves, Esc cancels), drag handle (⋮⋮), `×` delete (removes the task via `delete` action)
 - Click task → cycle its priority tag (`none → @low → @mid → @high → none`); the column keeps its order (auto-sort removed 2026-11-10) — done status still only via `board.py done` or dragging into Done
-- Drag task between columns → reorders MD; the card text stays a plain line, no checkbox is ever written
+- Drag task between columns → reorders MD; the card text stays a plain line, no checkbox is ever written; dropping a card back on its own spot is a no-op and must not leave it dimmed
 - `+` next to the column counter opens the add form at the top of the column (Enter to add; Esc/blur closes; creates `TODO.md` if missing)
 - `⇅` (right of `+`) sorts that column by priority — high → mid → low → untagged
 - Done column only: `✕` between `+` and `⇅` clears every completed task after a confirmation dialog — task lines are removed, notes and the `## Done` header stay
