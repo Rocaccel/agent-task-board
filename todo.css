@@ -154,7 +154,7 @@ button:hover { filter: brightness(1.1); }
 #board {
   display: flex;
   gap: 16px;
-  align-items: flex-start;
+  align-items: stretch; /* every column is as tall as the tallest one */
   padding: 20px;
   overflow-x: auto;
   min-height: calc(100vh - 60px);
@@ -164,6 +164,8 @@ button:hover { filter: brightness(1.1); }
   flex: 1;
   min-width: 260px;
   max-width: 420px;
+  display: flex;
+  flex-direction: column;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -219,6 +221,7 @@ button:hover { filter: brightness(1.1); }
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex: 1; /* fill the column: the whole area accepts dragged cards */
   min-height: 60px;
   border-radius: 8px;
   transition: background .12s;
