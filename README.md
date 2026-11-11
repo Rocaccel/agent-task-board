@@ -103,7 +103,7 @@ node server.js
 
 ```bash
 node test/unit.js            # 30 проверок доменной логики lib.js
-python test/e2e.py          # Playwright: 88 проверок интерфейса, сервер поднимается сам на :3011
+python test/e2e.py          # Playwright: 90 проверок интерфейса, сервер поднимается сам на :3011
 python test/skill.py        # 42 проверки скрипта board.py
 node test/sse.js <проект>   # SSE: начальное состояние и пуш при правке файла
 python test/reconnect.py    # переподключение SSE после рестарта сервера (:3010)

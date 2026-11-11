@@ -615,6 +615,27 @@ def main():
                   page.locator(".tab.active .name").inner_text() == "sub"
                   and page.locator(".task", has_text="Sub task").count() == 1)
 
+            # 11b. the URL is the single source of the active project: a
+            #      stale tb-active must neither steer a bare reload nor be
+            #      written back by the app
+            page.evaluate(
+                "() => localStorage.setItem('tb-active', "
+                + json.dumps(str(FOLDER / "sub")) + ")")
+            page.evaluate("""() => {
+                const u = new URL(location.href);
+                u.searchParams.delete('folder');
+                history.replaceState(null, '', u);
+            }""")
+            page.reload()
+            page.wait_for_selector("#tab-list .tab")
+            check("bare reload opens the first tab, tb-active ignored",
+                  page.locator(".tab.active .name").inner_text() == "task-board-e2e",
+                  page.locator(".tab.active .name").inner_text())
+            page.locator(".tab", has_text="sub").click()
+            check("tb-active stays unread after a tab switch",
+                  page.evaluate("localStorage.getItem('tb-active')") is None,
+                  page.evaluate("localStorage.getItem('tb-active')"))
+
             # 12. switching tabs changes board and URL
             page.locator('.tab[data-i="0"]').click()
             try:

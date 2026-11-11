@@ -124,7 +124,6 @@
 
   function saveTabs() {
     localStorage.setItem('tb-tabs', JSON.stringify(tabs));
-    localStorage.setItem('tb-active', folder);
   }
 
   function renderTabs() {
@@ -652,9 +651,13 @@
     renderTabs();
     renderEmpty();
   } else {
-    const want = urlFolder && tabs.includes(urlFolder) ? urlFolder : localStorage.getItem('tb-active');
-    activate(tabs.indexOf(want) >= 0 ? tabs.indexOf(want) : 0);
+    // The URL is the single source of the active project: a bare address
+    // (no ?folder=) opens the first tab.
+    const idx = urlFolder && tabs.includes(urlFolder) ? tabs.indexOf(urlFolder) : 0;
+    activate(idx);
   }
+  // tb-active is retired: the active project lives in ?folder= only.
+  localStorage.removeItem('tb-active');
 })();
 </script>
 </body>
