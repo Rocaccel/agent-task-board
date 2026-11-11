@@ -114,7 +114,16 @@ function cyclePrio(text) {
     const cur = m[2].toLowerCase();
     next = cur === 'low' ? 'mid' : (cur === 'mid' || cur === 'medium') ? 'high' : '';
   }
-  const base = text.replace(PRIO_RE, '$1').replace(/\s+/g, ' ').trim();
+  let base = text;
+  if (m) {
+    // Drop the tag and normalize only the whitespace at the cut: the rest of
+    // the text keeps its exact spacing (no global collapse).
+    const tagStart = m.index + m[1].length;
+    const tagEnd = m.index + m[0].length;
+    const before = text.slice(0, tagStart).replace(/\s+$/, '');
+    const after = text.slice(tagEnd).replace(/^\s+/, '');
+    base = before && after ? before + ' ' + after : before + after;
+  }
   return next ? (base ? base + ' @' + next : '@' + next) : base;
 }
 
@@ -249,7 +258,7 @@ function applyAction(doc, body) {
       const t = requireTask(tasksOf(sec), body.index);
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (!text) throw new HttpError(400, 'text required');
-      if (text.includes('\n')) throw new HttpError(400, 'text must be a single line');
+      if (/[\r\n]/.test(text)) throw new HttpError(400, 'text must be a single line');
       const m = TASK_RE.exec(sec.lines[t.line]);
       sec.lines[t.line] = (m ? m[1] : '- ') + text;
       break;
@@ -300,7 +309,7 @@ function applyAction(doc, body) {
       const section = requireSectionName(body.section, 'section');
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (!text) throw new HttpError(400, 'text required');
-      if (text.includes('\n')) throw new HttpError(400, 'text must be a single line');
+      if (/[\r\n]/.test(text)) throw new HttpError(400, 'text must be a single line');
       const sec = findSection(doc, section) || addSection(doc, section);
       const tasks = tasksOf(sec);
       sec.lines.splice(insertLineFor(sec, tasks.length, tasks), 0, '- ' + text);

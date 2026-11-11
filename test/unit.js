@@ -121,6 +121,11 @@ check('cyclePrio treats legacy @medium as @mid', () => {
   eq(lib.cyclePrio('Alpha @medium'), 'Alpha @high');
 });
 
+check('cyclePrio normalizes only the cut, not the whole text', () => {
+  eq(lib.cyclePrio('a  b'), 'a  b @low');
+  eq(lib.cyclePrio('a  @low  b'), 'a b @mid');
+});
+
 check('sortSectionByPriority orders tasks high to none, stable within a rank', () => {
   const sec = {
     lines: ['- none1', '- l1 @low', '- h1 @high', '- m1 @mid', '- l2 @low', 'note'],
@@ -223,6 +228,14 @@ check('edit rewrites the task line and drops a legacy checkbox', () => {
     doc, { action: 'edit', section: 'S', index: 0, text: 'a\nb' }), 400, 'single line');
   throwsHttp(() => lib.applyAction(
     doc, { action: 'edit', section: 'S', index: 9, text: 'x' }), 400, 'task not found');
+});
+
+check('task text rejects a carriage return', () => {
+  const doc = lib.parseTodo('# T\n\n## S\n- x\n');
+  throwsHttp(() => lib.applyAction(
+    doc, { action: 'edit', section: 'S', index: 0, text: 'a\rb' }), 400, 'single line');
+  throwsHttp(() => lib.applyAction(
+    doc, { action: 'add', section: 'S', text: 'a\rb' }), 400, 'single line');
 });
 
 check('delete removes exactly the indexed task', () => {

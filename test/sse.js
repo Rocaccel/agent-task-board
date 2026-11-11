@@ -13,6 +13,12 @@ const original = fs.readFileSync(file, 'utf8');
 let gotInitial = false;
 let gotUpdate = false;
 
+// Every exit path must leave the project file as it was: the external write
+// below would otherwise survive a failed run.
+function restore() {
+  try { fs.writeFileSync(file, original, 'utf8'); } catch {}
+}
+
 const req = http.get(
   { host: 'localhost', port: 3000, path: '/events?folder=' + encodeURIComponent(folder) },
   (res) => {
@@ -32,17 +38,19 @@ const req = http.get(
       if (s.includes('Added externally')) {
         gotUpdate = true;
         console.log('OK: update event on external file change');
-        fs.writeFileSync(file, original, 'utf8');
+        restore();
         process.exit(0);
       }
     });
   }
 );
 req.on('error', (e) => {
+  restore();
   console.log('FAIL:', e.message);
   process.exit(1);
 });
 setTimeout(() => {
+  restore();
   console.log('FAIL: timeout', { gotInitial, gotUpdate });
   process.exit(1);
 }, 5000);

@@ -190,18 +190,32 @@ function assertMutationRequest(req) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
+    let over = false;
     const chunks = [];
+    // Stall guard: a client that tripped the limit and then stopped sending
+    // gets cut instead of holding the connection open forever.
+    let stall = null;
     req.on('data', (c) => {
       size += c.length;
       if (size > MAX_BODY) {
-        reject(new HttpError(413, 'body too large'));
-        req.destroy();
+        if (!over) {
+          over = true;
+          chunks.length = 0; // discard: the limit exists to bound memory
+          stall = setTimeout(() => req.destroy(), 10000).unref();
+          reject(new HttpError(413, 'body too large'));
+        }
         return;
       }
-      chunks.push(c);
+      if (!over) chunks.push(c);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
+    req.on('end', () => {
+      if (stall) clearTimeout(stall);
+      if (!over) resolve(Buffer.concat(chunks).toString('utf8'));
+    });
+    req.on('error', (err) => {
+      if (stall) clearTimeout(stall);
+      reject(err);
+    });
   });
 }
 

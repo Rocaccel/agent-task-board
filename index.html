@@ -174,7 +174,11 @@
         connect();
       })
       .catch((err) => {
-        if (seq === loadSeq) notice(err.message, true);
+        if (seq !== loadSeq) return;
+        // the project failed to load (folder gone, server error): the board
+        // must not keep showing the previous project's cards
+        renderEmpty();
+        notice(err.message, true);
       });
   }
 

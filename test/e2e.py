@@ -128,6 +128,9 @@ def post_raw(payload, origin=None, ctype="application/json"):
             return r.status
     except urllib.error.HTTPError as e:
         return e.code
+    except OSError:
+        # the connection died before any response: never a valid status
+        return 0
 
 
 def wait_file(marker, timeout=5.0):
@@ -428,6 +431,10 @@ def main():
             check("well-formed local POST passes the CSRF guards",
                   post_raw(json.dumps(
                       {"folder": str(FOLDER), "action": "nope"})) == 400)
+            # a body over the limit is refused with 413, and the response
+            # still reaches the client (the socket is not cut first)
+            check("oversized body refused with 413",
+                  post_raw('{"x": "' + 'y' * 1100000 + '"}') == 413)
 
             # 6b5. Host must be loopback: a rebound domain cannot read
             #      anything through the API
@@ -851,6 +858,24 @@ def main():
                   st["sse"] == 5 and refused, st["sse"])
             for r in raw:
                 r.close()
+
+            # 18. the open project's folder disappears: reloading the page
+            #     fails to load it and the board must not keep the previous
+            #     project's cards on screen
+            shutil.rmtree(FOLDER / "created-in-test", ignore_errors=True)
+            page.reload()
+            try:
+                page.locator("#board .empty").wait_for(state="visible", timeout=4000)
+                empty_ok = True
+            except Exception:
+                empty_ok = False
+            check("failed project load shows an empty board",
+                  empty_ok and page.locator("#board .task").count() == 0,
+                  page.locator("#board").inner_text()[:120])
+            check("failed project load shows an error notice",
+                  page.locator("#notice").is_visible()
+                  and "folder not found" in page.locator("#notice").inner_text(),
+                  page.locator("#notice").inner_text())
 
             browser.close()
     finally:
