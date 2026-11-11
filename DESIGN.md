@@ -62,7 +62,8 @@ Four fixed columns:
 
 Skill location: `~/.config/opencode/skills/task-board/` (`SKILL.md` + `scripts/board.py`). All file edits go through the script; the board server's `fs.watch` pushes them to the browser over SSE.
 
-Script: `python scripts/board.py stats|done|undone [text] [--folder <path>]`
+Script: `python scripts/board.py stats|done|undone|start [text] [--folder <path>]`
+- `start` moves a task from Backlog into `## In Progress` (creates the section if missing)
 - Fuzzy match by task text; Blocked tasks never match (exit `2` with candidates + rule explanation)
 - Exit codes: `0` ok, `1` error, `2` ambiguous
 - Edits preserve line endings (CRLF-safe); idempotent (`already done` is a no-op)
@@ -92,6 +93,7 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
 ### User Commands
 - `"/done task description"` → finds matching task in `TODO.md`, moves it into `## Done`, saves, triggers update
 - `"/undone task description"` → moves the task back from Done to Backlog
+- `"/start task description"` → moves the task into `## In Progress` before work begins
 - No other automation without explicit user confirmation
 
 ## HTTP API (implemented)
@@ -104,6 +106,7 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
   - `{ action: "add", section, text }`
   - `{ action: "delete", section, index }` — removes the task line
   - `{ action: "edit", section, index, text }` — replaces the task text as a plain `- text` line
+  - `{ action: "clear", section }` — removes every task line of the section, keeps notes and the heading (the `✕` button on Done)
 - `GET /api/folders?path=...` → `{ path, parent, home, drives: [...], dirs: [{ name, path }] }` — empty `path` starts at the home directory
 - `POST /api/folders` with JSON `{ parent, name }` → `{ path }` of the created folder; `409` if it already exists
 - `GET /events?folder=...` → SSE stream, each message `{ type: "board", board }`
@@ -128,7 +131,7 @@ Task board re-renders instantly
 
 ### Layout: Four-column kanban (Backlog / In Progress / Done / Blocked, extra `##` sections appended)
 - Each task shows description + priority tag
-- Hover reveals three controls, vertically centered: `✎` inline edit (auto-growing textarea shows the whole text; Enter saves, Esc cancels), drag handle (⋮⋮), `×` delete (removes the task via `delete` action)
+- Hover reveals three controls, vertically centered: `✎` inline edit (auto-growing textarea shows the whole text; Enter saves, Esc cancels), drag handle (`⠿`), `×` delete (removes the task via `delete` action)
 - Click task → cycle its priority tag (`none → @low → @mid → @high → none`); the column keeps its order (auto-sort removed 2026-11-10) — done status still only via `board.py done` or dragging into Done
 - Drag task between columns → reorders MD; the card text stays a plain line, no checkbox is ever written; dropping a card back on its own spot is a no-op and must not leave it dimmed
 - `+` next to the column counter opens the add form at the top of the column (Enter to add; Esc/blur closes; creates `TODO.md` if missing)
@@ -151,7 +154,7 @@ Task board re-renders instantly
 
 ### No timers, no auto-labels
 - Status is the only tracked state
-- Priorities via `@high/@medium/@low` tags
+- Priorities via `@high/@mid/@low` tags (`@medium` legacy still reads as `@mid`)
 - Comments/notes not in MVP scope
 
 ## Usage Flow
