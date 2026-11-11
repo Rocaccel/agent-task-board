@@ -173,6 +173,31 @@ def wait_line(section, needle, expected, timeout=4.0):
     return False
 
 
+def api_state(port):
+    """GET /api/state — live watchers and SSE connections of the server."""
+    with urllib.request.urlopen(
+            "http://localhost:%d/api/state" % port, timeout=5) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def sse_open(port, folder):
+    """Open a raw SSE stream and wait for its first board event."""
+    req = urllib.request.Request(
+        "http://localhost:%d/events?folder=%s"
+        % (port, urllib.parse.quote(str(folder))))
+    resp = urllib.request.urlopen(req, timeout=5)
+    try:
+        while True:
+            line = resp.readline()
+            if not line:
+                raise RuntimeError("SSE stream closed before the board event")
+            if line.startswith(b"data:"):
+                return resp
+    except Exception:
+        resp.close()
+        raise
+
+
 def main():
     FOLDER.mkdir(parents=True, exist_ok=True)
     write_todo(CANON)
@@ -180,7 +205,7 @@ def main():
     if (FOLDER / "created-in-test").exists():
         shutil.rmtree(FOLDER / "created-in-test")
 
-    env = dict(os.environ, PORT=str(PORT))
+    env = dict(os.environ, PORT=str(PORT), MAX_SSE_CLIENTS="5")
     srv = subprocess.Popen(["node", "server.js"], cwd=PROJECT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.0)
@@ -743,6 +768,68 @@ def main():
             check("favicon.svg served with svg content type",
                   r.status == 200 and "image/svg+xml" in (r.headers.get("content-type") or ""),
                   (r.status, r.headers.get("content-type")))
+
+            # 17. resource limits: no watcher on a drive root, folder state
+            #     released after the last client leaves, SSE connection cap.
+            #     The open tab holds one stream (created-in-test).
+            root = str(pathlib.Path(str(FOLDER)).anchor)
+            root_resp = sse_open(PORT, root)
+            st = api_state(PORT)
+            root_entry = next((f for f in st["folders"]
+                               if f["folder"].lower() == root.lower()), None)
+            mine = next(
+                (f for f in st["folders"]
+                 if f["folder"].lower() == str(FOLDER / "created-in-test").lower()),
+                None)
+            check("drive root gets no file watcher",
+                  root_entry is not None and root_entry["watcher"] is False
+                  and mine is not None and mine["watcher"] is True,
+                  (root_entry, mine))
+            root_resp.close()
+
+            watched = FOLDER / "watchtarget"
+            watched.mkdir(exist_ok=True)
+            (watched / "TODO.md").write_text(
+                "# Tasks\n\n## Backlog\n- Watched task\n",
+                encoding="utf-8", newline="\n")
+            wt_resp = sse_open(PORT, watched)
+            st = api_state(PORT)
+            wt_entry = next((f for f in st["folders"]
+                             if f["folder"].lower() == str(watched).lower()), None)
+            check("attached client gets a folder watcher",
+                  wt_entry is not None and wt_entry["watcher"] is True
+                  and wt_entry["clients"] == 1,
+                  wt_entry)
+            wt_resp.close()
+            released = False
+            end = time.time() + 4.0
+            while time.time() < end:
+                st = api_state(PORT)
+                if not any(f["folder"].lower() == str(watched).lower()
+                           for f in st["folders"]):
+                    released = True
+                    break
+                time.sleep(0.1)
+            check("folder state released after the last client leaves",
+                  released)
+
+            # fill streams up to the cap (MAX_SSE_CLIENTS=5), then refuse
+            raw = []
+            for _ in range(10):
+                if api_state(PORT)["sse"] >= 5:
+                    break
+                raw.append(sse_open(PORT, watched))
+            st = api_state(PORT)
+            try:
+                extra = sse_open(PORT, watched)
+                extra.close()
+                refused = False
+            except urllib.error.HTTPError as e:
+                refused = e.code == 503
+            check("SSE connection cap refuses the extra client",
+                  st["sse"] == 5 and refused, st["sse"])
+            for r in raw:
+                r.close()
 
             browser.close()
     finally:

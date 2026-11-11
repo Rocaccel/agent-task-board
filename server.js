@@ -22,6 +22,9 @@ const CANONICAL_SECTIONS = ['Backlog', 'In Progress', 'Done', 'Blocked'];
 // parses, but state comes from the section alone and any rewrite drops it.
 const TASK_RE = /^(\s*-\s+)(?:\[([ xX])\]\s+)?(.*)$/;
 const MAX_BODY = 1e6;
+// Live SSE ceiling: every connection pins a folder watcher and a socket.
+// Overridable so tests can reach the cap without opening dozens of streams.
+const MAX_SSE_CLIENTS = Number(process.env.MAX_SSE_CLIENTS) || 64;
 
 // Existing file wins (TODO.md preferred); the default name is used when
 // creating a missing file, so new projects get TODO.md.
@@ -318,6 +321,7 @@ function applyAction(doc, body) {
 // ---------- live state ----------
 
 const states = new Map(); // folder -> { clients:Set, watcher, lastContent, timer }
+let sseClients = 0; // live SSE connections across all folders
 
 function folderState(folder) {
   let st = states.get(folder);
@@ -329,8 +333,18 @@ function folderState(folder) {
   return st;
 }
 
+// The last listener for a folder left: drop the watcher and the cached
+// content so an idle project costs nothing.
+function releaseFolder(folder, st) {
+  clearTimeout(st.timer);
+  if (st.watcher) st.watcher.close();
+  states.delete(folder);
+}
+
 function startWatch(folder, st) {
   if (!fs.existsSync(folder)) return;
+  // A drive root fires on every write on that disk — never watch it.
+  if (path.parse(folder).root === folder) return;
   try {
     st.watcher = fs.watch(folder, (_event, filename) => {
       if (filename && !FILE_NAMES.includes(filename.toString())) return;
@@ -344,6 +358,7 @@ function startWatch(folder, st) {
 }
 
 function notifyIfChanged(folder, st) {
+  if (states.get(folder) !== st) return; // released while the event was queued
   let content = null;
   try {
     content = readTodo(folder);
@@ -408,10 +423,14 @@ function mutate(folder, body) {
   const text = serialize(doc);
   if (readTodo(folder) !== content) throw new HttpError(409, 'stale board');
   writeAtomic(filePath, text);
-  const st = folderState(folder);
-  st.lastContent = text;
+  // Only attached listeners hold state; without them there is no watcher to
+  // refresh and no one to broadcast to.
   const board = buildBoard(folder, text);
-  broadcast(st, board);
+  const st = states.get(folder);
+  if (st) {
+    st.lastContent = text;
+    broadcast(st, board);
+  }
   return board;
 }
 
@@ -574,6 +593,9 @@ function serveStatic(pathname, res) {
 
 function sse(req, res, url) {
   const folder = resolveFolder(url.searchParams.get('folder'));
+  if (sseClients >= MAX_SSE_CLIENTS) {
+    throw new HttpError(503, 'too many live connections');
+  }
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache',
@@ -583,8 +605,13 @@ function sse(req, res, url) {
   res.write(': connected\n\n');
   const st = folderState(folder);
   st.clients.add(res);
+  sseClients++;
   sendEvent(res, { type: 'board', board: readBoard(folder) });
-  req.on('close', () => st.clients.delete(res));
+  req.on('close', () => {
+    sseClients--;
+    st.clients.delete(res);
+    if (st.clients.size === 0) releaseFolder(folder, st);
+  });
 }
 
 // DNS rebinding: a hostile domain re-resolved to 127.0.0.1 would make these
@@ -650,6 +677,21 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, board);
       }
       throw new HttpError(405, 'method not allowed');
+    }
+    // Diagnostic (loopback + Host-checked): live resources, so tests can
+    // observe the watcher and connection lifecycle.
+    if (url.pathname === '/api/state') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        throw new HttpError(405, 'method not allowed');
+      }
+      return sendJson(res, 200, {
+        sse: sseClients,
+        folders: [...states.entries()].map(([folder, st]) => ({
+          folder,
+          watcher: !!st.watcher,
+          clients: st.clients.size,
+        })),
+      });
     }
     if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(url.pathname, res);
     throw new HttpError(405, 'method not allowed');
