@@ -63,6 +63,7 @@
   let lastDragEnd = 0;
   let mutationInFlight = 0;  // posts awaiting a response: rendered indices are stale until they clear
   let lastMutationClick = 0; // cooldown so a double-click cannot fire a card mutation twice
+  let boardRev = '';         // rev of the board currently on screen; echoed with every mutation
   let loadSeq = 0;       // guards against stale fetches when switching tabs
   let pickerParent = '';
   let pendingBoard = null; // external SSE update deferred while an input is open
@@ -91,12 +92,19 @@
 
   function post(body) {
     body.folder = folder;
+    body.rev = boardRev;
     mutationInFlight++;
     return fetch('/api/board', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }).then((r) => r.json().then((j) => {
+      if (r.status === 409 && j.board) {
+        // someone else (agent, editor, other tab) changed the file since this
+        // board was rendered: reload their version instead of writing blind
+        render(j.board);
+        return;
+      }
       if (!r.ok) throw new Error(j.error || 'request failed');
       render(j);
     })).catch((err) => {
@@ -305,6 +313,7 @@
 
   function render(board) {
     pendingBoard = null;
+    boardRev = board.rev || '';
     renderStats(board);
     const names = CANONICAL.slice();
     for (const s of board.sections) if (!names.includes(s.name)) names.push(s.name);

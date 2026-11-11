@@ -7,6 +7,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT) || 3000;
 const FILE_NAMES = ['TODO.md', 'todo.md']; // canonical first, todo.md = legacy fallback
@@ -148,12 +149,20 @@ function serialize(doc) {
   return text;
 }
 
+// Content hash of the file as the client last saw it. A mutation carrying a
+// rev that no longer matches means the client acted on a stale board (the
+// agent, an editor or another tab wrote in between) and must reload instead.
+function revOf(content) {
+  return crypto.createHash('sha1').update(content === null ? '' : content).digest('hex');
+}
+
 function buildBoard(folder, content) {
   const exists = content !== null;
   const doc = exists ? parseTodo(content) : { eol: '\n', preamble: [], sections: [] };
   return {
     folder,
     exists,
+    rev: revOf(content),
     sections: doc.sections.map((s) => ({
       name: s.name,
       tasks: tasksOf(s).map((t, i) => ({
@@ -166,14 +175,18 @@ function buildBoard(folder, content) {
   };
 }
 
-function readBoard(folder) {
-  let content = null;
+// Read the board file; null on ENOENT (no file yet), other errors propagate.
+function readTodo(folder) {
   try {
-    content = fs.readFileSync(path.join(folder, resolveFile(folder)), 'utf8');
+    return fs.readFileSync(path.join(folder, resolveFile(folder)), 'utf8');
   } catch (err) {
-    if (err.code !== 'ENOENT') throw err;
+    if (err.code === 'ENOENT') return null;
+    throw err;
   }
-  return buildBoard(folder, content);
+}
+
+function readBoard(folder) {
+  return buildBoard(folder, readTodo(folder));
 }
 
 // ---------- mutations ----------
@@ -277,7 +290,6 @@ function applyAction(doc, body) {
 // ---------- live state ----------
 
 const states = new Map(); // folder -> { clients:Set, watcher, lastContent, timer }
-const queues = new Map(); // folder -> promise chain for serialized writes
 
 function folderState(folder) {
   let st = states.get(folder);
@@ -306,9 +318,9 @@ function startWatch(folder, st) {
 function notifyIfChanged(folder, st) {
   let content = null;
   try {
-    content = fs.readFileSync(path.join(folder, resolveFile(folder)), 'utf8');
+    content = readTodo(folder);
   } catch (err) {
-    if (err.code !== 'ENOENT') console.error(err.message);
+    console.error(err.message);
   }
   if (content === st.lastContent) return;
   st.lastContent = content;
@@ -323,34 +335,56 @@ function broadcast(st, board) {
   for (const client of st.clients) sendEvent(client, { type: 'board', board });
 }
 
-function withQueue(folder, fn) {
-  const prev = queues.get(folder) || Promise.resolve();
-  const run = prev.catch(() => {}).then(fn);
-  queues.set(folder, run.catch(() => {}));
-  return run;
+// Write through a temp file + rename so a concurrent reader never sees a
+// half-written file (the temp name is filtered out by the folder watcher).
+// On Windows a reader holding the file briefly blocks the swap — retry for a
+// moment instead of failing the whole action.
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-function mutate(folder, body) {
-  return withQueue(folder, () => {
-    const filePath = path.join(folder, resolveFile(folder));
-    let content = null;
+function writeAtomic(filePath, text) {
+  const tmp = filePath + '.tmp' + process.pid + '-' + Date.now();
+  fs.writeFileSync(tmp, text, 'utf8');
+  for (let i = 0; ; i++) {
     try {
-      content = fs.readFileSync(filePath, 'utf8');
+      fs.renameSync(tmp, filePath);
+      return;
     } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
+      if ((err.code === 'EPERM' || err.code === 'EACCES') && i < 30) {
+        sleepSync(10);
+        continue;
+      }
+      try { fs.unlinkSync(tmp); } catch {}
+      throw err;
     }
-    const doc = content === null
-      ? { eol: os.EOL, preamble: ['# Tasks', ''], sections: CANONICAL_SECTIONS.map((name) => ({ name, lines: [''] })) }
-      : parseTodo(content);
-    applyAction(doc, body);
-    const text = serialize(doc);
-    fs.writeFileSync(filePath, text, 'utf8');
-    const st = folderState(folder);
-    st.lastContent = text;
-    const board = buildBoard(folder, text);
-    broadcast(st, board);
-    return board;
-  });
+  }
+}
+
+// Single-threaded, fully synchronous read-modify-write: no interleaving is
+// possible inside this process, so no queue is needed. Writers in OTHER
+// processes (board.py, an editor) are guarded two ways: the client's rev must
+// match the file it rendered, and the file is re-read right before the write
+// so a change landing in the window aborts with 409 instead of being
+// silently overwritten.
+function mutate(folder, body) {
+  const filePath = path.join(folder, resolveFile(folder));
+  const content = readTodo(folder);
+  if (body.rev !== undefined && revOf(content) !== body.rev) {
+    throw new HttpError(409, 'stale board');
+  }
+  const doc = content === null
+    ? { eol: os.EOL, preamble: ['# Tasks', ''], sections: CANONICAL_SECTIONS.map((name) => ({ name, lines: [''] })) }
+    : parseTodo(content);
+  applyAction(doc, body);
+  const text = serialize(doc);
+  if (readTodo(folder) !== content) throw new HttpError(409, 'stale board');
+  writeAtomic(filePath, text);
+  const st = folderState(folder);
+  st.lastContent = text;
+  const board = buildBoard(folder, text);
+  broadcast(st, board);
+  return board;
 }
 
 // ---------- http ----------
@@ -546,7 +580,15 @@ const server = http.createServer(async (req, res) => {
           throw new HttpError(400, 'invalid JSON body');
         }
         const folder = resolveFolder(body.folder);
-        const board = await mutate(folder, body);
+        let board;
+        try {
+          board = mutate(folder, body);
+        } catch (err) {
+          if (err instanceof HttpError && err.message === 'stale board') {
+            return sendJson(res, 409, { error: 'stale board', board: readBoard(folder) });
+          }
+          throw err;
+        }
         return sendJson(res, 200, board);
       }
       throw new HttpError(405, 'method not allowed');

@@ -79,17 +79,39 @@ def check(name, cond, detail=""):
     print(("PASS " if cond else "FAIL ") + name + ((" | " + str(detail)) if detail and not cond else ""))
 
 
+def read_todo():
+    """Read the board file; retry while an atomic rename swap locks it."""
+    for _ in range(100):
+        try:
+            return (FOLDER / "todo.md").read_text(encoding="utf-8")
+        except PermissionError:
+            time.sleep(0.02)
+    raise AssertionError("todo.md stayed locked for reading")
+
+
+def write_todo(text):
+    """Write the board file; retry while an atomic rename swap locks it."""
+    for _ in range(100):
+        try:
+            (FOLDER / "todo.md").write_text(
+                text, encoding="utf-8", newline="\n")
+            return
+        except PermissionError:
+            time.sleep(0.02)
+    raise AssertionError("todo.md stayed locked for writing")
+
+
 def wait_file(marker, timeout=5.0):
     end = time.time() + timeout
     while time.time() < end:
-        if marker in (FOLDER / "todo.md").read_text(encoding="utf-8"):
+        if marker in read_todo():
             return True
         time.sleep(0.1)
     return False
 
 
 def section_text(name):
-    txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
+    txt = read_todo()
     if "## " + name + "\n" not in txt:
         return ""
     return txt.split("## " + name + "\n")[1].split("## ")[0]
@@ -124,7 +146,7 @@ def wait_line(section, needle, expected, timeout=4.0):
 
 def main():
     FOLDER.mkdir(parents=True, exist_ok=True)
-    (FOLDER / "todo.md").write_text(CANON, encoding="utf-8", newline="\n")
+    write_todo(CANON)
     # clean leftovers of previous runs
     if (FOLDER / "created-in-test").exists():
         shutil.rmtree(FOLDER / "created-in-test")
@@ -171,7 +193,7 @@ def main():
             time.sleep(0.3)
             page.locator(".task", has_text="Alpha").first.click()
             cycled_back = wait_line("Backlog", "Alpha", "- Alpha")
-            txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
+            txt = read_todo()
             bl = section_text("Backlog")
             alpha_line = next((l for l in bl.splitlines() if "Alpha" in l), "")
             check("full cycle returns to none, no checkbox anywhere",
@@ -221,7 +243,7 @@ def main():
             end = time.time() + 4
             while time.time() < end and section_text("Done").strip():
                 time.sleep(0.1)
-            txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
+            txt = read_todo()
             check("clear removes every completed task, section stays",
                   "## Done" in txt and section_text("Done").strip() == "",
                   section_text("Done"))
@@ -247,7 +269,7 @@ def main():
             res = page.evaluate(DRAG_JS, ["Gamma", "Done", 0.0])
             check("drop into Done moves task into Done section",
                   res == "ok" and wait_section("Done", "- Gamma")
-                  and "[x]" not in (FOLDER / "todo.md").read_text(encoding="utf-8"),
+                  and "[x]" not in read_todo(),
                   res)
             time.sleep(0.3)
 
@@ -291,7 +313,7 @@ def main():
             check("delete button removes task from board", gone_ui)
             check("delete removes task from file",
                   "Doomed to die"
-                  not in (FOLDER / "todo.md").read_text(encoding="utf-8"))
+                  not in read_todo())
 
             # 6b2. a double-click on x must delete exactly one task, not two;
             #      the bystander sits after the victim so a stale second
@@ -313,12 +335,33 @@ def main():
             page.mouse.dblclick(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
             time.sleep(1.0)
             cnt_after = page.locator('.list[data-section="Backlog"] .task').count()
-            txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
+            txt = read_todo()
             check("double-click deletes exactly one task",
                   cnt_after == cnt_before - 1
                   and "Double click victim" not in txt
                   and "Double click bystander" in txt,
                   "%d -> %d" % (cnt_before, cnt_after))
+
+            # 6b3. a mutation carrying a stale rev must be refused with 409
+            #      plus the current board, leaving the file untouched
+            stale = page.evaluate("""async (f) => {
+              const r = await fetch('/api/board', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ folder: f, rev: 'stale-rev',
+                  action: 'add', section: 'Backlog', text: 'Must not appear' })
+              });
+              const j = await r.json();
+              return { status: r.status, error: j.error,
+                       hasBoard: !!(j.board && j.board.sections),
+                       rev: j.board && j.board.rev };
+            }""", str(FOLDER))
+            check("stale rev refused with 409 and current board",
+                  stale["status"] == 409 and stale["hasBoard"] and stale["rev"],
+                  stale)
+            check("stale rev leaves the file untouched",
+                  "Must not appear"
+                  not in read_todo())
 
             # 6c. inline edit: pencil opens textarea, Escape cancels, Enter saves
             fresh = page.locator(".task", has_text="Fresh task from UI")
@@ -364,10 +407,9 @@ def main():
             long_ta.press("Escape")
 
             # 7. SSE: file change made externally appears without reload
-            txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
-            (FOLDER / "todo.md").write_text(
-                txt.replace("## Backlog\n", "## Backlog\n- External push @high\n", 1),
-                encoding="utf-8", newline="\n")
+            txt = read_todo()
+            write_todo(txt.replace(
+                "## Backlog\n", "## Backlog\n- External push @high\n", 1))
             try:
                 page.locator(".task", has_text="External push").wait_for(timeout=4000)
                 check("SSE pushes external edit to browser", True)
@@ -381,10 +423,9 @@ def main():
             ta = page.locator("textarea.edit")
             ta.wait_for(timeout=3000)
             ta.fill("набранный текст не должен исчезнуть")
-            txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
-            (FOLDER / "todo.md").write_text(
-                txt.replace("## Backlog\n", "## Backlog\n- during edit @low\n", 1),
-                encoding="utf-8", newline="\n")
+            txt = read_todo()
+            write_todo(txt.replace(
+                "## Backlog\n", "## Backlog\n- during edit @low\n", 1))
             time.sleep(1.0)
             still_there = (page.locator("textarea.edit").count() == 1
                            and page.locator("textarea.edit").input_value()
