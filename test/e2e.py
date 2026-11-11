@@ -7,6 +7,7 @@ import os
 import pathlib
 import json
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -102,6 +103,16 @@ def write_todo(text):
         except PermissionError:
             time.sleep(0.02)
     raise AssertionError("todo.md stayed locked for writing")
+
+
+def probe_host(host_header, path="/"):
+    """Send a raw HTTP request with an arbitrary Host header (to forge a
+    rebound domain) and return the response status as a string."""
+    with socket.create_connection(("127.0.0.1", PORT), timeout=5) as s:
+        s.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n"
+                   % (path, host_header)).encode("ascii"))
+        head = s.recv(128).decode("ascii", "replace")
+    return head.split(" ")[1] if head.startswith("HTTP/") else "?"
 
 
 def post_raw(payload, origin=None, ctype="application/json"):
@@ -392,6 +403,13 @@ def main():
             check("well-formed local POST passes the CSRF guards",
                   post_raw(json.dumps(
                       {"folder": str(FOLDER), "action": "nope"})) == 400)
+
+            # 6b5. Host must be loopback: a rebound domain cannot read
+            #      anything through the API
+            check("foreign Host header refused with 400",
+                  probe_host("evil.example") == "400")
+            check("loopback Host header accepted",
+                  probe_host("localhost:%d" % PORT) == "200")
 
             # 6c. inline edit: pencil opens textarea, Escape cancels, Enter saves
             fresh = page.locator(".task", has_text="Fresh task from UI")

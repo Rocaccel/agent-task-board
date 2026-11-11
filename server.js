@@ -565,8 +565,20 @@ function sse(req, res, url) {
   req.on('close', () => st.clients.delete(res));
 }
 
+// DNS rebinding: a hostile domain re-resolved to 127.0.0.1 would make these
+// requests same-origin in the victim's browser and bypass CORS entirely —
+// refuse any Host that is not loopback with this port.
+function assertLocalHost(req) {
+  const host = (req.headers.host || '').toLowerCase();
+  const ok = host === 'localhost:' + PORT ||
+    host === '127.0.0.1:' + PORT ||
+    host === '[::1]:' + PORT;
+  if (!ok) throw new HttpError(400, 'invalid host');
+}
+
 const server = http.createServer(async (req, res) => {
   try {
+    assertLocalHost(req);
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/events') {
       if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');

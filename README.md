@@ -102,7 +102,7 @@ node server.js
 ## Тесты
 
 ```bash
-python test/e2e.py          # Playwright: 73 проверки интерфейса, сервер поднимается сам на :3011
+python test/e2e.py          # Playwright: 75 проверок интерфейса, сервер поднимается сам на :3011
 python test/skill.py        # 42 проверки скрипта board.py
 node test/sse.js <проект>   # SSE: начальное состояние и пуш при правке файла
 python test/reconnect.py    # переподключение SSE после рестарта сервера (:3010)
