@@ -295,5 +295,21 @@ check('requireInt demands a non-negative integer', () => {
   throwsHttp(() => lib.requireInt(1.5, 'index'), 400, 'index must be');
 });
 
+// ---------- golden grammar fixtures ----------
+
+// The same manifest drives test/skill.py: one grammar contract for the
+// server and the skill script.
+const grammar = require('./fixtures/grammar.json');
+
+for (const c of grammar.cases) {
+  check('grammar fixture: ' + c.name, () => {
+    const got = lib.buildBoard('C:/p', c.md).sections.map((s) => ({
+      name: s.name,
+      tasks: s.tasks.map((t) => ({ text: t.text, done: t.done, tags: t.tags })),
+    }));
+    eq(got, c.sections);
+  });
+}
+
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);

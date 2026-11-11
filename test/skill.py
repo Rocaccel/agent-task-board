@@ -2,6 +2,7 @@
 # The script lives outside the repo: ~/.config/opencode/skills/task-board/scripts/board.py
 # (override with env SKILL_BOARD_PY). Self-contained, no server needed.
 # Run: python test/skill.py
+import json
 import os
 import pathlib
 import subprocess
@@ -216,6 +217,37 @@ def main():
     check("legacy line rewritten plain when moved",
           code == 0 and "- old style task" in text.split("## Done")[1]
           and "- [ ]" not in text, text)
+
+    # ---- golden grammar fixtures: the same manifest unit.js asserts ----
+    grammar = json.loads(
+        (pathlib.Path(__file__).resolve().parent / "fixtures" / "grammar.json")
+        .read_text(encoding="utf-8"))
+    for case in grammar["cases"]:
+        gdir = tmp / ("gold-" + case["name"])
+        gdir.mkdir()
+        (gdir / "TODO.md").write_text(case["md"], encoding="utf-8", newline="")
+        code, out = run("stats", folder=gdir)
+        secs = case["sections"]
+
+        def count(name):
+            return sum(len(s["tasks"]) for s in secs
+                       if s["name"].lower() == name)
+
+        total = sum(len(s["tasks"]) for s in secs
+                    if s["name"].lower() != "blocked")
+        want = ["Tasks: %d total" % total,
+                "Done: %d" % count("done"),
+                "In Progress: %d" % count("in progress"),
+                "Backlog: %d" % count("backlog")]
+        if count("blocked"):
+            want.append("Blocked: %d" % count("blocked"))
+        for s in secs:
+            n = s["name"].lower()
+            if n not in ("done", "in progress", "backlog", "blocked"):
+                want.append("%s: %d" % (s["name"], len(s["tasks"])))
+        check("grammar stats: " + case["name"],
+              code == 0 and all(w in out for w in want),
+              out)
 
     print("\n%d/%d passed" % (passed, passed + failed))
     return 1 if failed else 0
