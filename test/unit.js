@@ -1,0 +1,299 @@
+'use strict';
+// Unit tests for the domain library (lib.js): parsing, task actions,
+// priority rules, board building. No server, no browser.
+// Run: node test/unit.js
+const crypto = require('crypto');
+const lib = require('../lib');
+
+let passed = 0;
+let failed = 0;
+
+function check(name, fn) {
+  try {
+    fn();
+    passed++;
+    console.log('PASS ' + name);
+  } catch (err) {
+    failed++;
+    console.log('FAIL ' + name + ' | ' + err.message);
+  }
+}
+
+function eq(actual, expected, msg) {
+  const a = JSON.stringify(actual);
+  const e = JSON.stringify(expected);
+  if (a !== e) {
+    throw new Error((msg ? msg + ': ' : '') + 'expected ' + e + ', got ' + a);
+  }
+}
+
+function throwsHttp(fn, status, msgPart) {
+  let err = null;
+  try {
+    fn();
+  } catch (e) {
+    err = e;
+  }
+  if (!err) throw new Error('expected HttpError ' + status + ', nothing thrown');
+  if (!(err instanceof lib.HttpError)) throw new Error('expected HttpError, got ' + err);
+  if (err.status !== status) {
+    throw new Error('expected status ' + status + ', got ' + err.status + ' (' + err.message + ')');
+  }
+  if (msgPart && !String(err.message).includes(msgPart)) {
+    throw new Error('message without "' + msgPart + '": ' + err.message);
+  }
+}
+
+const CANON = '# Tasks\n\n## Backlog\n- Alpha @high\n- Beta\n\n## done\n- Gamma @low\n';
+
+// ---------- parsing ----------
+
+check('parseTodo splits preamble and sections', () => {
+  const doc = lib.parseTodo(CANON);
+  eq(doc.eol, '\n');
+  eq(doc.preamble, ['# Tasks', '']);
+  eq(doc.sections.map((s) => s.name), ['Backlog', 'done']);
+  eq(doc.sections[0].lines, ['- Alpha @high', '- Beta', '']);
+});
+
+check('parseTodo folds a repeated heading into the first section', () => {
+  const doc = lib.parseTodo('# T\n\n## Backlog\n- a\n\n## backlog\n- b\n');
+  eq(doc.sections.length, 1);
+  eq(doc.sections[0].lines.filter((l) => l.startsWith('- ')), ['- a', '- b']);
+});
+
+check('parseTodo keeps CRLF as the document eol', () => {
+  const doc = lib.parseTodo('# T\r\n\r\n## Backlog\r\n- a\r\n');
+  eq(doc.eol, '\r\n');
+  eq(doc.sections[0].lines, ['- a', '']);
+});
+
+check('findSection matches names case-insensitively', () => {
+  const doc = lib.parseTodo(CANON);
+  eq(lib.findSection(doc, 'done').name, 'done');
+  eq(lib.findSection(doc, 'DONE').name, 'done');
+  eq(lib.findSection(doc, '  backlog  ').name, 'Backlog');
+  eq(lib.findSection(doc, 'missing'), null);
+  eq(lib.findSection(doc, null), null);
+  eq(lib.findSection(doc, '   '), null);
+});
+
+check('tasksOf and taskText read plain and legacy checkbox lines', () => {
+  const doc = lib.parseTodo('# T\n\n## S\n- plain\n- [x] checked\n');
+  const tasks = lib.tasksOf(doc.sections[0]);
+  eq(tasks.length, 2);
+  eq(lib.taskText(doc.sections[0].lines[tasks[0].line]), 'plain');
+  eq(lib.taskText(doc.sections[0].lines[tasks[1].line]), 'checked');
+});
+
+check('plainTask drops a legacy checkbox and trailing spaces', () => {
+  eq(lib.plainTask('- [ ] keep me'), '- keep me');
+  eq(lib.plainTask('- [x] done thing   '), '- done thing');
+  eq(lib.plainTask('- already plain'), '- already plain');
+});
+
+check('extractTags finds tags or returns an empty list', () => {
+  eq(lib.extractTags('do it @a @b:1'), ['@a', '@b:1']);
+  eq(lib.extractTags('no tags here'), []);
+});
+
+// ---------- priorities ----------
+
+check('prioRank ranks tags and ignores lookalikes', () => {
+  eq(lib.prioRank('x @high'), 0);
+  eq(lib.prioRank('x @MID'), 1);
+  eq(lib.prioRank('x @medium'), 1);
+  eq(lib.prioRank('x @low'), 2);
+  eq(lib.prioRank('no tag'), 3);
+  eq(lib.prioRank('x @higher'), 3);
+  eq(lib.prioRank('x @mid.'), 3);
+});
+
+check('cyclePrio walks none -> low -> mid -> high -> none', () => {
+  eq(lib.cyclePrio('Alpha'), 'Alpha @low');
+  eq(lib.cyclePrio('Alpha @low'), 'Alpha @mid');
+  eq(lib.cyclePrio('Alpha @mid'), 'Alpha @high');
+  eq(lib.cyclePrio('Alpha @high'), 'Alpha');
+  eq(lib.cyclePrio('@high'), '');
+});
+
+check('cyclePrio treats legacy @medium as @mid', () => {
+  eq(lib.cyclePrio('Alpha @medium'), 'Alpha @high');
+});
+
+check('sortSectionByPriority orders tasks high to none, stable within a rank', () => {
+  const sec = {
+    lines: ['- none1', '- l1 @low', '- h1 @high', '- m1 @mid', '- l2 @low', 'note'],
+  };
+  lib.sortSectionByPriority(sec);
+  eq(sec.lines, [
+    '- h1 @high', '- m1 @mid', '- l1 @low', '- l2 @low', '- none1', 'note',
+  ]);
+});
+
+// ---------- document structure ----------
+
+check('addSection appends with a blank line after the previous section', () => {
+  const doc = lib.parseTodo(CANON);
+  const sec = lib.addSection(doc, 'Fresh');
+  eq(sec.lines, ['']);
+  eq(doc.sections.length, 3);
+  eq(doc.sections[1].lines[doc.sections[1].lines.length - 1], '');
+});
+
+check('insertLineFor places tasks by ordinal, then after the last task', () => {
+  const section = { lines: ['- a', '', '- b'] };
+  const tasks = [{ line: 0 }, { line: 2 }];
+  eq(lib.insertLineFor(section, 0, tasks), 0);
+  eq(lib.insertLineFor(section, 1, tasks), 2);
+  eq(lib.insertLineFor(section, 2, tasks), 3);
+});
+
+check('insertLineFor in a task-less section follows the last note', () => {
+  eq(lib.insertLineFor({ lines: ['note', ''] }, 0, []), 1);
+  eq(lib.insertLineFor({ lines: ['', ''] }, 0, []), 0);
+});
+
+check('serialize round-trips a parsed document', () => {
+  eq(lib.serialize(lib.parseTodo(CANON)), CANON);
+});
+
+check('serialize keeps the CRLF line endings', () => {
+  const text = lib.serialize(lib.parseTodo('# T\r\n\r\n## S\r\n- a\r\n'));
+  eq(text, '# T\r\n\r\n## S\r\n- a\r\n');
+  if (text.replace(/\r\n/g, '').includes('\n')) throw new Error('bare LF survived');
+});
+
+check('revOf hashes content, null as empty string', () => {
+  const sha1 = (s) => crypto.createHash('sha1').update(s).digest('hex');
+  eq(lib.revOf(null), sha1(''));
+  eq(lib.revOf('body'), sha1('body'));
+  if (lib.revOf('a') === lib.revOf('b')) throw new Error('distinct content, same rev');
+});
+
+check('buildBoard exposes tasks with done state from the section', () => {
+  const b = lib.buildBoard('C:/p', CANON);
+  eq(b.exists, true);
+  eq(b.sections.map((s) => s.name), ['Backlog', 'done']);
+  eq(b.sections[0].tasks, [
+    { index: 0, text: 'Alpha @high', done: false, tags: ['@high'] },
+    { index: 1, text: 'Beta', done: false, tags: [] },
+  ]);
+  eq(b.sections[1].tasks, [
+    { index: 0, text: 'Gamma @low', done: true, tags: ['@low'] },
+  ]);
+});
+
+check('buildBoard for a missing file has no sections', () => {
+  const b = lib.buildBoard('C:/p', null);
+  eq(b.exists, false);
+  eq(b.sections, []);
+});
+
+// ---------- actions ----------
+
+check('add appends to the named section, creating it when missing', () => {
+  const doc = lib.parseTodo(CANON);
+  lib.applyAction(doc, { action: 'add', section: 'Backlog', text: 'New one' });
+  eq(doc.sections[0].lines, ['- Alpha @high', '- Beta', '- New one', '']);
+  lib.applyAction(doc, { action: 'add', section: 'Fresh', text: 'Brand new' });
+  eq(doc.sections[2].name, 'Fresh');
+  eq(doc.sections[2].lines, ['- Brand new', '']);
+  lib.applyAction(doc, { action: 'add', section: 'DONE', text: 'To done' });
+  eq(doc.sections[1].lines, ['- Gamma @low', '- To done', '']);
+});
+
+check('add refuses a newline or an empty section name', () => {
+  const doc = lib.parseTodo(CANON);
+  throwsHttp(() => lib.applyAction(
+    doc, { action: 'add', section: 'X\n## Injected', text: 't' }), 400, 'single line');
+  throwsHttp(() => lib.applyAction(
+    doc, { action: 'add', section: '', text: 't' }), 400, 'required');
+  throwsHttp(() => lib.applyAction(
+    doc, { action: 'add', section: 'Backlog', text: '  ' }), 400, 'text required');
+});
+
+check('edit rewrites the task line and drops a legacy checkbox', () => {
+  const doc = lib.parseTodo('# T\n\n## S\n- [x] old\n- keep\n');
+  lib.applyAction(doc, { action: 'edit', section: 'S', index: 0, text: 'new' });
+  eq(doc.sections[0].lines[0], '- new');
+  lib.applyAction(doc, { action: 'edit', section: 'S', index: 1, text: 'renamed' });
+  eq(doc.sections[0].lines[1], '- renamed');
+  throwsHttp(() => lib.applyAction(
+    doc, { action: 'edit', section: 'S', index: 0, text: 'a\nb' }), 400, 'single line');
+  throwsHttp(() => lib.applyAction(
+    doc, { action: 'edit', section: 'S', index: 9, text: 'x' }), 400, 'task not found');
+});
+
+check('delete removes exactly the indexed task', () => {
+  const doc = lib.parseTodo(CANON);
+  lib.applyAction(doc, { action: 'delete', section: 'Backlog', index: 1 });
+  eq(doc.sections[0].lines, ['- Alpha @high', '']);
+  throwsHttp(() => lib.applyAction(
+    doc, { action: 'delete', section: 'Backlog', index: 5 }), 400, 'task not found');
+  throwsHttp(() => lib.applyAction(
+    doc, { action: 'delete', section: 'Nope', index: 0 }), 400, 'section not found');
+});
+
+check('move transfers a task across sections and plainifies it', () => {
+  const bad = lib.parseTodo('# T\n\n## A\n- x\n\n## B\n- keep\n');
+  throwsHttp(() => lib.applyAction(bad, {
+    action: 'move',
+    from: { section: 'A', index: 0 },
+    to: { section: 'B', index: 99 },
+  }), 400, 'to.index out of range');
+  const doc = lib.parseTodo('# T\n\n## A\n- [x] done thing\n\n## B\n- keep\n');
+  lib.applyAction(doc, {
+    action: 'move',
+    from: { section: 'A', index: 0 },
+    to: { section: 'B', index: 1 },
+  });
+  eq(doc.sections[1].lines, ['- keep', '- done thing', '']);
+});
+
+check('priority cycles the clicked task in place', () => {
+  const doc = lib.parseTodo(CANON);
+  lib.applyAction(doc, { action: 'priority', section: 'Backlog', index: 1 });
+  eq(doc.sections[0].lines[1], '- Beta @low');
+  lib.applyAction(doc, { action: 'priority', section: 'Backlog', index: 0 });
+  eq(doc.sections[0].lines[0], '- Alpha');
+});
+
+check('sort orders the section by priority rank', () => {
+  const doc = lib.parseTodo('# T\n\n## S\n- plain\n- x @high\n');
+  lib.applyAction(doc, { action: 'sort', section: 'S' });
+  eq(doc.sections[0].lines, ['- x @high', '- plain', '']);
+});
+
+check('clear drops task lines but keeps notes and the section', () => {
+  const doc = lib.parseTodo('# T\n\n## S\n- a\nnote\n- b\n');
+  lib.applyAction(doc, { action: 'clear', section: 'S' });
+  eq(doc.sections[0].lines, ['note', '']);
+  const empty = lib.parseTodo('# T\n\n## S\n- a\n');
+  lib.applyAction(empty, { action: 'clear', section: 'S' });
+  eq(empty.sections[0].lines, ['']);
+});
+
+check('unknown action is rejected', () => {
+  const doc = lib.parseTodo(CANON);
+  throwsHttp(() => lib.applyAction(doc, { action: 'nope' }), 400, 'unknown action');
+});
+
+// ---------- input guards ----------
+
+check('requireSectionName rejects newlines and non-strings', () => {
+  eq(lib.requireSectionName('Fine', 'section'), 'Fine');
+  throwsHttp(() => lib.requireSectionName('X\n## Y', 'section'), 400, 'single line');
+  throwsHttp(() => lib.requireSectionName(undefined, 'section'), 400, 'required');
+});
+
+check('requireInt demands a non-negative integer', () => {
+  eq(lib.requireInt('2', 'index'), 2);
+  eq(lib.requireInt(0, 'index'), 0);
+  throwsHttp(() => lib.requireInt('x', 'index'), 400, 'index must be');
+  throwsHttp(() => lib.requireInt(-1, 'index'), 400, 'index must be');
+  throwsHttp(() => lib.requireInt(1.5, 'index'), 400, 'index must be');
+});
+
+console.log('\n%d/%d passed', passed, passed + failed);
+process.exit(failed ? 1 : 0);
