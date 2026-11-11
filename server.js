@@ -10,6 +10,12 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT) || 3000;
+// The UI is served from loopback only; state-changing calls must come from it.
+const ALLOWED_ORIGINS = new Set([
+  `http://localhost:${PORT}`,
+  `http://127.0.0.1:${PORT}`,
+  `http://[::1]:${PORT}`,
+]);
 const FILE_NAMES = ['TODO.md', 'todo.md']; // canonical first, todo.md = legacy fallback
 const CANONICAL_SECTIONS = ['Backlog', 'In Progress', 'Done', 'Blocked'];
 // Task line: "- text". Legacy checkbox ("- [ ] text" / "- [x] text") still
@@ -418,6 +424,22 @@ function sendJson(res, status, obj) {
   res.end(body);
 }
 
+// CSRF guards for mutations: the Origin must be our own page (a foreign site
+// posting from the user's browser is refused) and the body must be real JSON
+// — application/json forces a CORS preflight a hostile page cannot send
+// as a "simple request". Requests without an Origin (curl, tests) pass the
+// first check; the server binds to loopback anyway.
+function assertMutationRequest(req) {
+  const origin = req.headers.origin;
+  if (origin !== undefined && !ALLOWED_ORIGINS.has(origin)) {
+    throw new HttpError(403, 'cross-origin requests are not allowed');
+  }
+  const type = req.headers['content-type'] || '';
+  if (!type.startsWith('application/json')) {
+    throw new HttpError(415, 'Content-Type: application/json required');
+  }
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -555,6 +577,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, listFolders(url.searchParams.get('path') || ''));
       }
       if (req.method === 'POST') {
+        assertMutationRequest(req);
         let body;
         try {
           body = JSON.parse((await readBody(req)) || '{}');
@@ -572,6 +595,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, readBoard(folder));
       }
       if (req.method === 'POST') {
+        assertMutationRequest(req);
         let body;
         try {
           body = JSON.parse((await readBody(req)) || '{}');

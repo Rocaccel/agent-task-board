@@ -5,12 +5,15 @@
 # Run: python test/e2e.py   (requires playwright + chromium or Edge)
 import os
 import pathlib
+import json
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 
 from playwright.sync_api import sync_playwright
 
@@ -99,6 +102,21 @@ def write_todo(text):
         except PermissionError:
             time.sleep(0.02)
     raise AssertionError("todo.md stayed locked for writing")
+
+
+def post_raw(payload, origin=None, ctype="application/json"):
+    """POST to the board API bypassing the browser, to probe request guards."""
+    headers = {"Content-Type": ctype}
+    if origin:
+        headers["Origin"] = origin
+    req = urllib.request.Request(
+        "http://localhost:%d/api/board" % PORT,
+        data=payload.encode("utf-8"), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
 
 
 def wait_file(marker, timeout=5.0):
@@ -362,6 +380,18 @@ def main():
             check("stale rev leaves the file untouched",
                   "Must not appear"
                   not in read_todo())
+
+            # 6b4. CSRF guards: a foreign Origin and a non-JSON content type
+            #      are refused before the router; a well-formed local request
+            #      passes the guards and reaches it (unknown action -> 400)
+            check("cross-origin POST refused with 403",
+                  post_raw('{"action":"nope"}',
+                           origin="https://evil.example") == 403)
+            check("non-JSON content type refused with 415",
+                  post_raw('{"action":"nope"}', ctype="text/plain") == 415)
+            check("well-formed local POST passes the CSRF guards",
+                  post_raw(json.dumps(
+                      {"folder": str(FOLDER), "action": "nope"})) == 400)
 
             # 6c. inline edit: pencil opens textarea, Escape cancels, Enter saves
             fresh = page.locator(".task", has_text="Fresh task from UI")
