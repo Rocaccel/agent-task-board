@@ -147,22 +147,28 @@ def main():
             # 1. click cycles the priority tag smallest -> largest and wraps;
             #    no auto-sort any more
             #    (Alpha @high -> none -> @low -> @mid -> @high -> none)
+            #    pause after each update: the board swallows card clicks for
+            #    250 ms after a mutation (double-click protection)
             page.locator(".task", has_text="Alpha").first.click()
             check("click cycles @high -> none",
                   wait_line("Backlog", "Alpha", "- Alpha"),
                   section_line("Backlog", "Alpha"))
+            time.sleep(0.3)
             page.locator(".task", has_text="Alpha").first.click()
             check("click cycles none -> @low",
                   wait_line("Backlog", "Alpha", "- Alpha @low"),
                   section_line("Backlog", "Alpha"))
+            time.sleep(0.3)
             page.locator(".task", has_text="Alpha").first.click()
             check("click cycles @low -> @mid",
                   wait_line("Backlog", "Alpha", "- Alpha @mid"),
                   section_line("Backlog", "Alpha"))
+            time.sleep(0.3)
             page.locator(".task", has_text="Alpha").first.click()
             check("click cycles @mid -> @high",
                   wait_line("Backlog", "Alpha", "- Alpha @high"),
                   section_line("Backlog", "Alpha"))
+            time.sleep(0.3)
             page.locator(".task", has_text="Alpha").first.click()
             cycled_back = wait_line("Backlog", "Alpha", "- Alpha")
             txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
@@ -286,6 +292,33 @@ def main():
             check("delete removes task from file",
                   "Doomed to die"
                   not in (FOLDER / "todo.md").read_text(encoding="utf-8"))
+
+            # 6b2. a double-click on x must delete exactly one task, not two;
+            #      the bystander sits after the victim so a stale second
+            #      delete would silently remove it too
+            add_btn.click()
+            form.fill("Double click victim")
+            form.press("Enter")
+            check("pre-dblclick: task added", wait_file("- Double click victim"))
+            add_btn.click()
+            form.fill("Double click bystander")
+            form.press("Enter")
+            check("pre-dblclick: bystander added",
+                  wait_file("- Double click bystander"))
+            time.sleep(0.3)
+            victim = page.locator(".task", has_text="Double click victim")
+            victim.hover()
+            box = victim.locator(".del").bounding_box()
+            cnt_before = page.locator('.list[data-section="Backlog"] .task').count()
+            page.mouse.dblclick(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            time.sleep(1.0)
+            cnt_after = page.locator('.list[data-section="Backlog"] .task').count()
+            txt = (FOLDER / "todo.md").read_text(encoding="utf-8")
+            check("double-click deletes exactly one task",
+                  cnt_after == cnt_before - 1
+                  and "Double click victim" not in txt
+                  and "Double click bystander" in txt,
+                  "%d -> %d" % (cnt_before, cnt_after))
 
             # 6c. inline edit: pencil opens textarea, Escape cancels, Enter saves
             fresh = page.locator(".task", has_text="Fresh task from UI")

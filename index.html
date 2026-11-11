@@ -61,6 +61,8 @@
   let es = null;
   let drag = null;
   let lastDragEnd = 0;
+  let mutationInFlight = 0;  // posts awaiting a response: rendered indices are stale until they clear
+  let lastMutationClick = 0; // cooldown so a double-click cannot fire a card mutation twice
   let loadSeq = 0;       // guards against stale fetches when switching tabs
   let pickerParent = '';
   let pendingBoard = null; // external SSE update deferred while an input is open
@@ -80,8 +82,16 @@
     return /^[A-Za-z]:$/.test(p) ? p + '\\' : p;
   };
 
+  // A double-click would send the same delete/priority twice against stale
+  // indices: block while any request is open and for a short cooldown after
+  // the previous card mutation.
+  function cardMutationBlocked() {
+    return mutationInFlight > 0 || Date.now() - lastMutationClick < 250;
+  }
+
   function post(body) {
     body.folder = folder;
+    mutationInFlight++;
     return fetch('/api/board', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -92,7 +102,7 @@
     })).catch((err) => {
       notice(err.message, true);
       throw err;
-    });
+    }).finally(() => { mutationInFlight--; });
   }
 
   function notice(text, isError) {
@@ -490,13 +500,17 @@
     }
     if (e.target.closest('.del')) {
       const t = e.target.closest('.task');
-      if (t) post({ action: 'delete', section: t.dataset.section, index: Number(t.dataset.index) })
-        .catch(() => {});
+      if (t && !cardMutationBlocked()) {
+        lastMutationClick = Date.now();
+        post({ action: 'delete', section: t.dataset.section, index: Number(t.dataset.index) })
+          .catch(() => {});
+      }
       return;
     }
     if (e.target.closest('.handle')) return;
     const task = e.target.closest('.task');
-    if (!task) return;
+    if (!task || cardMutationBlocked()) return;
+    lastMutationClick = Date.now();
     // click cycles the priority tag (none -> @high -> @mid -> @low -> none);
     // ordering of the column does not change on click
     post({ action: 'priority', section: task.dataset.section, index: Number(task.dataset.index) })
