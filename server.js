@@ -84,8 +84,13 @@ function extractTags(text) {
   return text.match(/@[\w:-]+/g) || [];
 }
 
+// Sections match by name case-insensitively: "Done" and "done" name the same
+// column, so every caller (API, skill script, UI) resolves them identically.
 function findSection(doc, name) {
-  return doc.sections.find((s) => s.name === name) || null;
+  if (typeof name !== 'string') return null;
+  const want = name.trim().toLowerCase();
+  if (!want) return null;
+  return doc.sections.find((s) => s.name.trim().toLowerCase() === want) || null;
 }
 
 // Priority cycling on click: none -> @high -> @mid -> @low -> none.

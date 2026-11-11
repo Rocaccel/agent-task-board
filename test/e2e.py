@@ -507,10 +507,12 @@ def main():
 
             # ---------- tabs & folder picker ----------
 
-            # a second project to open
+            # a second project to open; it has only two sections, one of them
+            # named "done" in lowercase, to exercise section-name matching
             (FOLDER / "sub").mkdir(exist_ok=True)
             (FOLDER / "sub" / "todo.md").write_text(
-                "# Tasks\n\n## Backlog\n- Sub task @medium\n",
+                "# Tasks\n\n## Backlog\n- Sub task @medium\n\n"
+                "## done\n- Finished earlier @low\n",
                 encoding="utf-8", newline="\n")
 
             # 9. "+" opens the picker, it lists drives and folders
@@ -540,6 +542,27 @@ def main():
             check("two tabs, new one active",
                   page.locator("#tab-list .tab").count() == 2
                   and page.locator(".tab.active .name").inner_text() == "sub")
+
+            # 10b. this project has only Backlog + lowercase "done": the board
+            #      draws those two and no phantom canonical columns, stats and
+            #      clear button treat "done" as the Done column
+            check("project renders only its own sections",
+                  page.locator("#board .col").count() == 2,
+                  page.locator("#board .col").count())
+            stats_sub = page.locator("#stats").inner_text()
+            check("stats count lowercase done section as Done",
+                  "Done 1" in stats_sub, stats_sub)
+            check("clear button on the lowercase done column",
+                  page.locator('.col[data-section="done"] .clear-btn').count() == 1
+                  and page.locator('.col[data-section="Done"]').count() == 0)
+            r = post_raw(json.dumps({"folder": str(FOLDER / "sub"),
+                                     "action": "add", "section": "Done",
+                                     "text": "Lands in lowercase section"}))
+            sub_txt = (FOLDER / "sub" / "todo.md").read_text(encoding="utf-8")
+            check("API resolves Done to the lowercase done section",
+                  r == 200 and "## Done" not in sub_txt
+                  and "Lands in lowercase section" in sub_txt.split("## done")[1],
+                  sub_txt)
 
             # 11. tabs and active tab survive reload
             page.reload()

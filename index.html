@@ -270,13 +270,13 @@
     const counts = {};
     let total = 0;
     for (const s of board.sections) {
-      counts[s.name] = s.tasks.length;
+      counts[s.name.trim().toLowerCase()] = s.tasks.length;
       total += s.tasks.length;
     }
     const chips = ['<span class="chip">Total ' + total + '</span>']
       .concat(CANONICAL.map((n) =>
         '<span class="chip ' + n.toLowerCase().replace(/\s+/g, '-') + '">' +
-        esc(n) + ' ' + (counts[n] || 0) + '</span>'));
+        esc(n) + ' ' + (counts[n.toLowerCase()] || 0) + '</span>'));
     statsEl.innerHTML = chips.join('');
   }
 
@@ -315,8 +315,12 @@
     pendingBoard = null;
     boardRev = board.rev || '';
     renderStats(board);
-    const names = CANONICAL.slice();
-    for (const s of board.sections) if (!names.includes(s.name)) names.push(s.name);
+    // Only the sections the file actually has — no phantom canonical columns;
+    // a board without any section (new project) starts with the canonical four
+    // so the first task has somewhere to go.
+    const names = board.sections.length
+      ? [...new Set(board.sections.map((s) => s.name))]
+      : CANONICAL.slice();
     boardEl.innerHTML = names.map((name) => {
       const sec = board.sections.find((s) => s.name === name) || { name, tasks: [] };
       return '<section class="col" data-section="' + esc(name) + '">' +
