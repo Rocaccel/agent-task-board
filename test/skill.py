@@ -35,14 +35,14 @@ CANON = """# Tasks
 passed = failed = 0
 
 
-def check(name, cond, extra=""):
+def check(name, cond, detail=""):
     global passed, failed
     if cond:
         passed += 1
-        print("PASS", name)
+        print("PASS " + name)
     else:
         failed += 1
-        print("FAIL", name, extra)
+        print("FAIL " + name + ((" | " + str(detail)) if detail else ""))
 
 
 def run(*args, folder=None):

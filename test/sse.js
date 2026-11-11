@@ -21,22 +21,23 @@ const req = http.get(
   { host: 'localhost', port: 3000, path: '/events?folder=' + encodeURIComponent(folder) },
   (res) => {
     if (res.statusCode !== 200) {
-      console.log('FAIL: status', res.statusCode);
+      console.log('FAIL connect | status ' + res.statusCode);
       process.exit(1);
     }
     res.on('data', (d) => {
       const s = d.toString();
       if (s.includes('"type":"board"') && !gotInitial) {
         gotInitial = true;
-        console.log('OK: initial board event');
+        console.log('PASS initial board event');
         setTimeout(() => {
           fs.writeFileSync(file, original + '\n- Added externally @high\n', 'utf8');
         }, 200);
       }
       if (s.includes('Added externally')) {
         gotUpdate = true;
-        console.log('OK: update event on external file change');
+        console.log('PASS update event on external file change');
         restore();
+        console.log('\n2/2 passed');
         process.exit(0);
       }
     });
@@ -44,11 +45,13 @@ const req = http.get(
 );
 req.on('error', (e) => {
   restore();
-  console.log('FAIL:', e.message);
+  console.log('FAIL connect | ' + e.message);
   process.exit(1);
 });
 setTimeout(() => {
   restore();
-  console.log('FAIL: timeout', { gotInitial, gotUpdate });
+  const step = gotInitial ? 'update event on external file change'
+    : 'initial board event';
+  console.log('FAIL ' + step + ' | timeout ' + JSON.stringify({ gotInitial, gotUpdate }));
   process.exit(1);
 }, 5000);

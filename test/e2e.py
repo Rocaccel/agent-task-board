@@ -259,7 +259,7 @@ def main():
             check("no auto-sort: column order stays as-is",
                   bl.index("Alpha") < bl.index("Beta"), bl)
 
-            # 1b. manual sort button sits right of + and re-orders the column
+            # 2. manual sort button sits right of + and re-orders the column
             head = page.evaluate(
                 """() => [...document.querySelectorAll(
                     '.col[data-section="Backlog"] .h2-right > *')]
@@ -272,12 +272,12 @@ def main():
             check("sort button re-orders the column by priority",
                   bl.index("Beta") < bl.index("Alpha"), bl)
 
-            # 1e. dropping a card back on its own spot is a no-op: without a
+            # 3. dropping a card back on its own spot is a no-op: without a
             #     re-render the card must not stay dimmed as if still dragged
             res = page.evaluate(DRAG_SAME_JS, "Beta")
             check("same-spot drop leaves the card undimmed", res == "ok", res)
 
-            # 1c. clear button on Done sits between + and ⇅; nowhere else
+            # 4. clear button on Done sits between + and ⇅; nowhere else
             head = page.evaluate(
                 """() => [...document.querySelectorAll(
                     '.col[data-section="Done"] .h2-right > *')]
@@ -287,7 +287,7 @@ def main():
             check("clear button only on Done",
                   page.locator('.col[data-section="Backlog"] .clear-btn').count() == 0)
 
-            # 1d. the confirm cancels the clear; accepting empties Done,
+            # 5. the confirm cancels the clear; accepting empties Done,
             #     the section header must stay for later moves into Done
             dialogs = {"accept": False}
             page.on("dialog", lambda d: d.accept() if dialogs["accept"] else d.dismiss())
@@ -308,7 +308,7 @@ def main():
             check("Done column empty on the board",
                   page.locator('.list[data-section="Done"] .task').count() == 0)
 
-            # 2. drag Backlog/Alpha to the top of In Progress
+            # 6. drag Backlog/Alpha to the top of In Progress
             res = page.evaluate(DRAG_JS, ["Alpha", "In Progress", 0.0])
             check("drag across columns",
                   res == "ok" and wait_section("In Progress", "- Alpha"), res)
@@ -316,13 +316,13 @@ def main():
             ip = section_text("In Progress")
             check("dropped task is first in target column", ip.index("Alpha") < ip.index("Gamma"), ip)
 
-            # 3. reorder within In Progress: move Alpha (now first) to the end
+            # 7. reorder within In Progress: move Alpha (now first) to the end
             res = page.evaluate(DRAG_JS, ["Alpha", "In Progress", 0.99])
             time.sleep(0.4)
             ip = section_text("In Progress")
             check("reorder within column", res == "ok" and ip.index("Gamma") < ip.index("Alpha"), ip)
 
-            # 4. drag to Done: state follows the column, line stays plain
+            # 8. drag to Done: state follows the column, line stays plain
             res = page.evaluate(DRAG_JS, ["Gamma", "Done", 0.0])
             check("drop into Done moves task into Done section",
                   res == "ok" and wait_section("Done", "- Gamma")
@@ -330,7 +330,7 @@ def main():
                   res)
             time.sleep(0.3)
 
-            # 5. drag out of Blocked into Backlog, then into Blocked
+            # 9. drag out of Blocked into Backlog, then into Blocked
             res = page.evaluate(DRAG_JS, ["Epsilon", "Backlog", 0.0])
             time.sleep(0.4)
             check("drag out of Blocked", res == "ok" and "Epsilon" in section_text("Backlog"), res)
@@ -338,7 +338,7 @@ def main():
             time.sleep(0.4)
             check("drop into Blocked", res == "ok" and "Beta" in section_text("Blocked"), res)
 
-            # 6. add task: the form is hidden, "+" next to the counter opens it
+            # 10. add task: the form is hidden, "+" next to the counter opens it
             add_btn = page.locator('.add-btn[data-section="Backlog"]')
             form = page.locator('.add[data-section="Backlog"] input')
             check("add form hidden until + is clicked",
@@ -352,7 +352,7 @@ def main():
             check("added task visible on board",
                   page.locator(".task", has_text="Fresh task from UI").count() == 1)
 
-            # 6b. delete button removes the task from file and board
+            # 11. delete button removes the task from file and board
             add_btn.click()
             form.fill("Doomed to die")
             form.press("Enter")
@@ -372,7 +372,7 @@ def main():
                   "Doomed to die"
                   not in read_todo())
 
-            # 6b2. a double-click on x must delete exactly one task, not two;
+            # 12. a double-click on x must delete exactly one task, not two;
             #      the bystander sits after the victim so a stale second
             #      delete would silently remove it too
             add_btn.click()
@@ -399,7 +399,7 @@ def main():
                   and "Double click bystander" in txt,
                   "%d -> %d" % (cnt_before, cnt_after))
 
-            # 6b3. a mutation carrying a stale rev must be refused with 409
+            # 13. a mutation carrying a stale rev must be refused with 409
             #      plus the current board, leaving the file untouched
             stale = page.evaluate("""async (f) => {
               const r = await fetch('/api/board', {
@@ -420,7 +420,7 @@ def main():
                   "Must not appear"
                   not in read_todo())
 
-            # 6b4. CSRF guards: a foreign Origin and a non-JSON content type
+            # 14. CSRF guards: a foreign Origin and a non-JSON content type
             #      are refused before the router; a well-formed local request
             #      passes the guards and reaches it (unknown action -> 400)
             check("cross-origin POST refused with 403",
@@ -436,14 +436,14 @@ def main():
             check("oversized body refused with 413",
                   post_raw('{"x": "' + 'y' * 1100000 + '"}') == 413)
 
-            # 6b5. Host must be loopback: a rebound domain cannot read
+            # 15. Host must be loopback: a rebound domain cannot read
             #      anything through the API
             check("foreign Host header refused with 400",
                   probe_host("evil.example") == "400")
             check("loopback Host header accepted",
                   probe_host("localhost:%d" % PORT) == "200")
 
-            # 6b6. a newline inside a section name would split the file into
+            # 16. a newline inside a section name would split the file into
             #      headings the caller never named: refused, file untouched
             nl_add = post_raw(json.dumps(
                 {"folder": str(FOLDER), "action": "add",
@@ -460,7 +460,7 @@ def main():
             check("move into newline section name refused with 400",
                   nl_move == 400)
 
-            # 6c. inline edit: pencil opens textarea, Escape cancels, Enter saves
+            # 17. inline edit: pencil opens textarea, Escape cancels, Enter saves
             fresh = page.locator(".task", has_text="Fresh task from UI")
             fresh.hover()
             fresh.locator(".edit-btn").click()
@@ -486,7 +486,7 @@ def main():
                 edited_ui = False
             check("edited task visible on board", edited_ui)
 
-            # 6d. edit field grows to fit a long text (wraps, no single line)
+            # 18. edit field grows to fit a long text (wraps, no single line)
             long_text = ("очень длинная задача для проверки переноса " * 6).strip()
             add_btn.click()
             form.fill(long_text)
@@ -503,7 +503,7 @@ def main():
                   box and box["height"] > 40, box and box["height"])
             long_ta.press("Escape")
 
-            # 7. SSE: file change made externally appears without reload
+            # 19. SSE: file change made externally appears without reload
             txt = read_todo()
             write_todo(txt.replace(
                 "## Backlog\n", "## Backlog\n- External push @high\n", 1))
@@ -513,7 +513,7 @@ def main():
             except Exception as e:
                 check("SSE pushes external edit to browser", False, e)
 
-            # 7b. an external update must not wipe an open editor
+            # 20. an external update must not wipe an open editor
             edit_card = page.locator(".task", has_text="Fresh task from UI").first
             edit_card.hover()
             edit_card.locator(".edit-btn").click()
@@ -533,7 +533,7 @@ def main():
             check("queued update applies after editor closes",
                   page.locator(".task", has_text="during edit").count() == 1)
 
-            # 8. stats chips reflect counts
+            # 21. stats chips reflect counts
             stats = page.locator("#stats").inner_text()
             check("stats chips rendered", "Total" in stats and "Blocked" in stats, stats)
 
@@ -549,7 +549,7 @@ def main():
                 "## Backlog\n- Also in backlog @high\n",
                 encoding="utf-8", newline="\n")
 
-            # 9. "+" opens the picker, it lists drives and folders
+            # 22. "+" opens the picker, it lists drives and folders
             page.click("#add-tab")
             page.wait_for_selector("#picker .prow")
             check("picker opens with drive chips", page.locator("#drives .drive").count() >= 1)
@@ -557,7 +557,7 @@ def main():
                   page.input_value("#picker-path").lower() == str(FOLDER.parent).lower(),
                   page.input_value("#picker-path"))
 
-            # 10. navigate into folder -> select it -> second tab opens
+            # 23. navigate into folder -> select it -> second tab opens
             page.locator(".prow", has_text="task-board-e2e").first.click()
             page.wait_for_function(
                 "document.querySelector('#picker-path').value.toLowerCase().endsWith('task-board-e2e')")
@@ -577,7 +577,7 @@ def main():
                   page.locator("#tab-list .tab").count() == 2
                   and page.locator(".tab.active .name").inner_text() == "sub")
 
-            # 10b. this project has only Backlog + lowercase "done": the board
+            # 24. this project has only Backlog + lowercase "done": the board
             #      draws those two and no phantom canonical columns, stats and
             #      clear button treat "done" as the Done column
             check("project renders only its own sections",
@@ -598,7 +598,7 @@ def main():
                   and "Lands in lowercase section" in sub_txt.split("## done")[1],
                   sub_txt)
 
-            # 10c. the file repeats "## Backlog": its second batch of tasks
+            # 25. the file repeats "## Backlog": its second batch of tasks
             #      must show up in the one Backlog column, and the next
             #      rewrite must leave a single heading behind
             check("tasks from a duplicate section stay on the board",
@@ -614,7 +614,7 @@ def main():
                   and "Also in backlog" in sub_txt and "After the merge" in sub_txt,
                   sub_txt)
 
-            # 11. tabs and active tab survive reload
+            # 26. tabs and active tab survive reload
             page.reload()
             page.wait_for_selector(".task")
             check("tabs persist after reload", page.locator("#tab-list .tab").count() == 2)
@@ -622,7 +622,7 @@ def main():
                   page.locator(".tab.active .name").inner_text() == "sub"
                   and page.locator(".task", has_text="Sub task").count() == 1)
 
-            # 11b. the URL is the single source of the active project: a
+            # 27. the URL is the single source of the active project: a
             #      stale tb-active must neither steer a bare reload nor be
             #      written back by the app
             page.evaluate(
@@ -643,7 +643,7 @@ def main():
                   page.evaluate("localStorage.getItem('tb-active')") is None,
                   page.evaluate("localStorage.getItem('tb-active')"))
 
-            # 12. switching tabs changes board and URL
+            # 28. switching tabs changes board and URL
             page.locator('.tab[data-i="0"]').click()
             try:
                 page.locator(".task", has_text="Fresh task from UI").wait_for(timeout=4000)
@@ -654,7 +654,7 @@ def main():
             active_url = parse_qs(urlparse(page.url).query).get("folder", [""])[0]
             check("URL follows active tab", active_url == str(FOLDER), active_url)
 
-            # 12b. Phase 3: skill script edits TODO.md -> browser updates over SSE
+            # 29. Phase 3: skill script edits TODO.md -> browser updates over SSE
             if not os.path.isfile(BOARD_PY):
                 print("SKIP skill script not installed:", BOARD_PY)
             else:
@@ -681,7 +681,7 @@ def main():
                       and "not processed" in r.stdout,
                       r.stdout)
 
-            # 13. manual path input: duplicate folder activates existing tab
+            # 30. manual path input: duplicate folder activates existing tab
             page.click("#add-tab")
             page.wait_for_selector("#picker-path")
             page.fill("#picker-path", str(FOLDER))
@@ -693,7 +693,7 @@ def main():
                   and page.locator(".tab.active .name").inner_text() == "task-board-e2e",
                   page.locator(".tab.active .name").inner_text())
 
-            # 14. closing tabs
+            # 31. closing tabs
             page.locator(".tab.active .x").click()
             try:
                 page.locator(".task", has_text="Sub task").wait_for(timeout=4000)
@@ -707,7 +707,7 @@ def main():
                   page.locator("#empty-add").count() == 1)
             check("SSE dot hidden without project", page.locator("#conn").is_hidden())
 
-            # 15. empty state button opens the picker, Escape closes it
+            # 32. empty state button opens the picker, Escape closes it
             page.click("#empty-add")
             page.wait_for_selector("#picker .prow", state="attached")
             opened = not page.locator("#picker").is_hidden()
@@ -716,7 +716,7 @@ def main():
             check("empty-state button opens picker, Escape closes",
                   opened and page.locator("#picker").is_hidden())
 
-            # 15b. F5 after closing the last tab must stay empty —
+            # 33. F5 after closing the last tab must stay empty —
             # stale pre-tabs keys used to resurrect a closed project
             page.evaluate("""() => {
                 localStorage.setItem('tb-folder', 'C:/legacy/tb2');
@@ -728,7 +728,7 @@ def main():
                   page.locator("#empty-add").count() == 1,
                   page.locator("#tab-list .tab").count())
 
-            # 15c. a stale ?folder= left in the URL must NOT resurrect a
+            # 34. a stale ?folder= left in the URL must NOT resurrect a
             # closed project on reload (another board tab's F5 used to)
             page.evaluate(
                 """() => {
@@ -743,7 +743,7 @@ def main():
                   and page.locator("#tab-list .tab").count() == 0,
                   page.locator("#tab-list .tab").count())
 
-            # 16. create a new folder from the picker, open it as project
+            # 35. create a new folder from the picker, open it as project
             page.click("#empty-add")
             page.wait_for_selector("#picker-path")
             page.fill("#picker-path", str(FOLDER))
@@ -797,7 +797,7 @@ def main():
                   r.status == 200 and "image/svg+xml" in (r.headers.get("content-type") or ""),
                   (r.status, r.headers.get("content-type")))
 
-            # 17. resource limits: no watcher on a drive root, folder state
+            # 36. resource limits: no watcher on a drive root, folder state
             #     released after the last client leaves, SSE connection cap.
             #     The open tab holds one stream (created-in-test).
             root = str(pathlib.Path(str(FOLDER)).anchor)
@@ -859,7 +859,7 @@ def main():
             for r in raw:
                 r.close()
 
-            # 18. the open project's folder disappears: reloading the page
+            # 37. the open project's folder disappears: reloading the page
             #     fails to load it and the board must not keep the previous
             #     project's cards on screen
             shutil.rmtree(FOLDER / "created-in-test", ignore_errors=True)
