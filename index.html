@@ -71,6 +71,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const tagsOf = (text) => text.match(/@[\w:-]+/g) || [];
+  const PRIO_TAG = /^@(high|mid|medium|low)$/;
   const stripTags = (text) => text.replace(/@[\w:-]+/g, '').replace(/\s+/g, ' ').trim();
   const tabName = (f) => {
     const parts = f.split(/[\\/]+/).filter(Boolean);
@@ -292,12 +293,12 @@
 
   function taskHtml(task, section) {
     const tags = tagsOf(task.text);
-    const prio = tags.find((t) => /^@(high|mid|medium|low)$/.test(t));
+    const prio = tags.find((t) => PRIO_TAG.test(t));
     const cls = ['task'];
     if (prio) cls.push('prio-' + prio.slice(1));
     const tagsHtml = tags.length
       ? '<span class="tags">' + tags.map((t) =>
-          '<i class="tag ' + (/^@(high|mid|medium|low)$/.test(t) ? 'prio ' + t.slice(1) : 'agent') +
+          '<i class="tag ' + (PRIO_TAG.test(t) ? 'prio ' + t.slice(1) : 'agent') +
           '">' + esc(t) + '</i>').join('') + '</span>'
       : '';
     return '<div class="' + cls.join(' ') + '" draggable="true" data-section="' +
@@ -461,8 +462,10 @@
       .catch(() => {});
   });
 
-  // header buttons: "+" opens the add form, "⇅" sorts the column by priority,
-  // "✕" on Done clears every completed task (confirm first — it deletes lines)
+  // One click handler for the board: header buttons first ("+" opens the add
+  // form, "⇅" sorts the column by priority, "✕" on Done clears every completed
+  // task — confirm first, it deletes lines), then card controls (edit, delete,
+  // drag handle) and finally the priority cycle on the card body itself.
   boardEl.addEventListener('click', (e) => {
     const sort = e.target.closest('.sort-btn');
     if (sort) {
@@ -478,39 +481,13 @@
       return;
     }
     const btn = e.target.closest('.add-btn');
-    if (!btn) return;
-    const col = btn.closest('.col');
-    const form = col.querySelector('.add');
-    form.hidden = false;
-    form.querySelector('input').focus();
-  });
-
-  boardEl.addEventListener('keydown', (e) => {
-    const input = e.target.closest('.add input');
-    if (!input) return;
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      input.value = '';
-      input.closest('.add').hidden = true;
-      flushPending();
+    if (btn) {
+      const col = btn.closest('.col');
+      const form = col.querySelector('.add');
+      form.hidden = false;
+      form.querySelector('input').focus();
+      return;
     }
-  });
-
-  boardEl.addEventListener('focusout', (e) => {
-    const input = e.target.closest('.add input');
-    if (!input) return;
-    // hide once focus really left the form (not into its own DOM)
-    setTimeout(() => {
-      const form = input.closest('.add');
-      if (form && !form.contains(document.activeElement)) {
-        form.hidden = true;
-        input.value = '';
-        flushPending();
-      }
-    }, 0);
-  });
-
-  boardEl.addEventListener('click', (e) => {
     if (e.target.id === 'empty-add') {
       openPicker();
       return;
@@ -538,6 +515,31 @@
     // ordering of the column does not change on click
     post({ action: 'priority', section: task.dataset.section, index: Number(task.dataset.index) })
       .catch(() => {});
+  });
+
+  boardEl.addEventListener('keydown', (e) => {
+    const input = e.target.closest('.add input');
+    if (!input) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      input.value = '';
+      input.closest('.add').hidden = true;
+      flushPending();
+    }
+  });
+
+  boardEl.addEventListener('focusout', (e) => {
+    const input = e.target.closest('.add input');
+    if (!input) return;
+    // hide once focus really left the form (not into its own DOM)
+    setTimeout(() => {
+      const form = input.closest('.add');
+      if (form && !form.contains(document.activeElement)) {
+        form.hidden = true;
+        input.value = '';
+        flushPending();
+      }
+    }, 0);
   });
 
   boardEl.addEventListener('dragstart', (e) => {
