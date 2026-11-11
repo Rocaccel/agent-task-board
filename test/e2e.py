@@ -508,11 +508,13 @@ def main():
             # ---------- tabs & folder picker ----------
 
             # a second project to open; it has only two sections, one of them
-            # named "done" in lowercase, to exercise section-name matching
+            # named "done" in lowercase, to exercise section-name matching —
+            # and a repeated "## Backlog" heading whose tasks must not vanish
             (FOLDER / "sub").mkdir(exist_ok=True)
             (FOLDER / "sub" / "todo.md").write_text(
                 "# Tasks\n\n## Backlog\n- Sub task @medium\n\n"
-                "## done\n- Finished earlier @low\n",
+                "## done\n- Finished earlier @low\n\n"
+                "## Backlog\n- Also in backlog @high\n",
                 encoding="utf-8", newline="\n")
 
             # 9. "+" opens the picker, it lists drives and folders
@@ -562,6 +564,22 @@ def main():
             check("API resolves Done to the lowercase done section",
                   r == 200 and "## Done" not in sub_txt
                   and "Lands in lowercase section" in sub_txt.split("## done")[1],
+                  sub_txt)
+
+            # 10c. the file repeats "## Backlog": its second batch of tasks
+            #      must show up in the one Backlog column, and the next
+            #      rewrite must leave a single heading behind
+            check("tasks from a duplicate section stay on the board",
+                  page.locator('.list[data-section="Backlog"] .task').count() == 2
+                  and page.locator(".task", has_text="Also in backlog").count() == 1,
+                  page.locator('.list[data-section="Backlog"] .task').count())
+            r = post_raw(json.dumps({"folder": str(FOLDER / "sub"),
+                                     "action": "add", "section": "Backlog",
+                                     "text": "After the merge"}))
+            sub_txt = (FOLDER / "sub" / "todo.md").read_text(encoding="utf-8")
+            check("rewrite collapses the duplicate heading",
+                  r == 200 and sub_txt.count("## Backlog") == 1
+                  and "Also in backlog" in sub_txt and "After the merge" in sub_txt,
                   sub_txt)
 
             # 11. tabs and active tab survive reload

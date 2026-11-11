@@ -52,7 +52,17 @@ function parseTodo(content) {
   for (const line of lines) {
     const m = /^##\s+(.+?)\s*$/.exec(line);
     if (m) {
-      current = { name: m[1], lines: [] };
+      const name = m[1];
+      const want = name.trim().toLowerCase();
+      // A repeated heading names the same column: fold its lines into the
+      // first occurrence so its tasks stay on the board instead of hiding
+      // behind a duplicate section only findSection() would ever see.
+      const dup = sections.find((s) => s.name.trim().toLowerCase() === want);
+      if (dup) {
+        current = dup;
+        continue;
+      }
+      current = { name, lines: [] };
       sections.push(current);
       continue;
     }
