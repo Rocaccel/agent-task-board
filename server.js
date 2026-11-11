@@ -209,6 +209,14 @@ function requireSection(doc, name) {
   return sec;
 }
 
+// A section name becomes a "## name" heading line; a newline inside it would
+// split the file into sections the caller never named.
+function requireSectionName(name, field) {
+  if (typeof name !== 'string' || !name) throw new HttpError(400, field + ' required');
+  if (/[\r\n]/.test(name)) throw new HttpError(400, field + ' must be a single line');
+  return name;
+}
+
 function applyAction(doc, body) {
   switch (body.action) {
     case 'delete': {
@@ -239,8 +247,7 @@ function applyAction(doc, body) {
       if (!srcTask) throw new HttpError(400, 'task not found');
       const line = src.lines.splice(srcTask.line, 1)[0];
 
-      const toName = body.to && body.to.section;
-      if (typeof toName !== 'string' || !toName) throw new HttpError(400, 'to.section required');
+      const toName = requireSectionName(body.to && body.to.section, 'to.section');
       const dst = findSection(doc, toName) || addSection(doc, toName);
       const dstTasks = tasksOf(dst);
       const toOrdinal = requireInt(body.to && body.to.index, 'to.index');
@@ -279,11 +286,11 @@ function applyAction(doc, body) {
       break;
     }
     case 'add': {
-      if (typeof body.section !== 'string' || !body.section) throw new HttpError(400, 'section required');
+      const section = requireSectionName(body.section, 'section');
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (!text) throw new HttpError(400, 'text required');
       if (text.includes('\n')) throw new HttpError(400, 'text must be a single line');
-      const sec = findSection(doc, body.section) || addSection(doc, body.section);
+      const sec = findSection(doc, section) || addSection(doc, section);
       const tasks = tasksOf(sec);
       sec.lines.splice(insertLineFor(sec, tasks.length, tasks), 0, '- ' + text);
       break;

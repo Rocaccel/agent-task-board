@@ -411,6 +411,23 @@ def main():
             check("loopback Host header accepted",
                   probe_host("localhost:%d" % PORT) == "200")
 
+            # 6b6. a newline inside a section name would split the file into
+            #      headings the caller never named: refused, file untouched
+            nl_add = post_raw(json.dumps(
+                {"folder": str(FOLDER), "action": "add",
+                 "section": "X\n## Injected", "text": "Sneaky task"}))
+            check("add with newline in section name refused with 400",
+                  nl_add == 400)
+            check("newline section name leaves the file untouched",
+                  "## Injected" not in read_todo()
+                  and "Sneaky task" not in read_todo())
+            nl_move = post_raw(json.dumps(
+                {"folder": str(FOLDER), "action": "move",
+                 "from": {"section": "Backlog", "index": 0},
+                 "to": {"section": "Y\n## Smuggled", "index": 0}}))
+            check("move into newline section name refused with 400",
+                  nl_move == 400)
+
             # 6c. inline edit: pencil opens textarea, Escape cancels, Enter saves
             fresh = page.locator(".task", has_text="Fresh task from UI")
             fresh.hover()
