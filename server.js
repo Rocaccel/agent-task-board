@@ -8,8 +8,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {
-  HttpError, FILE_NAMES, CANONICAL_SECTIONS, resolveFile, parseTodo,
-  applyAction, serialize, revOf, readTodo, buildBoard, readBoard,
+  HttpError, FILE_NAMES, CANONICAL_SECTIONS, parseTodo,
+  applyAction, serialize, revOf, readTodo, buildBoard, readBoard, todoPath,
 } = require('./lib');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -117,7 +117,7 @@ function writeAtomic(filePath, text) {
 // so a change landing in the window aborts with 409 instead of being
 // silently overwritten.
 function mutate(folder, body) {
-  const filePath = path.join(folder, resolveFile(folder));
+  const filePath = todoPath(folder);
   const content = readTodo(folder);
   if (body.rev !== undefined && revOf(content) !== body.rev) {
     throw new HttpError(409, 'stale board');
@@ -203,6 +203,17 @@ function readBody(req) {
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
+}
+
+// Read the request body as JSON; empty body is an empty object, anything
+// unparseable is a 400 (a pass-through HttpError keeps its own status).
+async function readJsonBody(req) {
+  try {
+    return JSON.parse((await readBody(req)) || '{}');
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(400, 'invalid JSON body');
+  }
 }
 
 const STATIC = new Map([
@@ -345,13 +356,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'POST') {
         assertMutationRequest(req);
-        let body;
-        try {
-          body = JSON.parse((await readBody(req)) || '{}');
-        } catch (err) {
-          if (err instanceof HttpError) throw err;
-          throw new HttpError(400, 'invalid JSON body');
-        }
+        const body = await readJsonBody(req);
         return sendJson(res, 200, createFolder(body));
       }
       throw new HttpError(405, 'method not allowed');
@@ -363,13 +368,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'POST') {
         assertMutationRequest(req);
-        let body;
-        try {
-          body = JSON.parse((await readBody(req)) || '{}');
-        } catch (err) {
-          if (err instanceof HttpError) throw err;
-          throw new HttpError(400, 'invalid JSON body');
-        }
+        const body = await readJsonBody(req);
         const folder = resolveFolder(body.folder);
         let board;
         try {

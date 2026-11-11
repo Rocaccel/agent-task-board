@@ -187,10 +187,15 @@ function buildBoard(folder, content) {
   };
 }
 
+// The board file inside a folder (first existing FILE_NAMES, else the first).
+function todoPath(folder) {
+  return path.join(folder, resolveFile(folder));
+}
+
 // Read the board file; null on ENOENT (no file yet), other errors propagate.
 function readTodo(folder) {
   try {
-    return fs.readFileSync(path.join(folder, resolveFile(folder)), 'utf8');
+    return fs.readFileSync(todoPath(folder), 'utf8');
   } catch (err) {
     if (err.code === 'ENOENT') return null;
     throw err;
@@ -207,6 +212,14 @@ function requireInt(value, field) {
   const n = Number(value);
   if (!Number.isInteger(n) || n < 0) throw new HttpError(400, field + ' must be a non-negative integer');
   return n;
+}
+
+// Task at `index` of `tasks`, or 400: every mutation case looks one up the
+// same way and reports a missing task identically.
+function requireTask(tasks, index, field) {
+  const t = tasks[requireInt(index, field || 'index')];
+  if (!t) throw new HttpError(400, 'task not found');
+  return t;
 }
 
 function requireSection(doc, name) {
@@ -227,17 +240,13 @@ function applyAction(doc, body) {
   switch (body.action) {
     case 'delete': {
       const sec = requireSection(doc, body.section);
-      const tasks = tasksOf(sec);
-      const t = tasks[requireInt(body.index, 'index')];
-      if (!t) throw new HttpError(400, 'task not found');
+      const t = requireTask(tasksOf(sec), body.index);
       sec.lines.splice(t.line, 1);
       break;
     }
     case 'edit': {
       const sec = requireSection(doc, body.section);
-      const tasks = tasksOf(sec);
-      const t = tasks[requireInt(body.index, 'index')];
-      if (!t) throw new HttpError(400, 'task not found');
+      const t = requireTask(tasksOf(sec), body.index);
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (!text) throw new HttpError(400, 'text required');
       if (text.includes('\n')) throw new HttpError(400, 'text must be a single line');
@@ -248,9 +257,7 @@ function applyAction(doc, body) {
     case 'move': {
       const fromName = body.from && body.from.section;
       const src = requireSection(doc, fromName);
-      const srcTasks = tasksOf(src);
-      const srcTask = srcTasks[requireInt(body.from && body.from.index, 'from.index')];
-      if (!srcTask) throw new HttpError(400, 'task not found');
+      const srcTask = requireTask(tasksOf(src), body.from && body.from.index, 'from.index');
       const line = src.lines.splice(srcTask.line, 1)[0];
 
       const toName = requireSectionName(body.to && body.to.section, 'to.section');
@@ -265,9 +272,7 @@ function applyAction(doc, body) {
     case 'priority': {
       // cycles the tag only; ordering changes only via the sort button
       const sec = requireSection(doc, body.section);
-      const tasks = tasksOf(sec);
-      const t = tasks[requireInt(body.index, 'index')];
-      if (!t) throw new HttpError(400, 'task not found');
+      const t = requireTask(tasksOf(sec), body.index);
       const m = TASK_RE.exec(sec.lines[t.line]);
       if (!m) throw new HttpError(400, 'task not found');
       sec.lines[t.line] = m[1] + cyclePrio(m[3]);
@@ -311,5 +316,6 @@ module.exports = {
   resolveFile, parseTodo, tasksOf, taskText, plainTask, extractTags,
   findSection, PRIO_RE, prioRank, cyclePrio, sortSectionByPriority,
   addSection, insertLineFor, serialize, revOf, buildBoard, readTodo, readBoard,
-  requireInt, requireSection, requireSectionName, applyAction,
+  todoPath, requireInt, requireSection, requireSectionName, requireTask,
+  applyAction,
 };

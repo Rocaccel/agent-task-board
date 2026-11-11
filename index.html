@@ -90,24 +90,36 @@
     return mutationInFlight > 0 || Date.now() - lastMutationClick < 250;
   }
 
+  // Shared fetch: parse the JSON body and, when the response is not ok,
+  // throw an Error carrying the server message plus status/body so callers
+  // can special-case (post handles 409 this way).
+  function api(url, opts, failMsg) {
+    return fetch(url, opts).then((r) => r.json().then((body) => {
+      if (!r.ok) {
+        const err = new Error(body.error || failMsg);
+        err.status = r.status;
+        err.body = body;
+        throw err;
+      }
+      return body;
+    }));
+  }
+
   function post(body) {
     body.folder = folder;
     body.rev = boardRev;
     mutationInFlight++;
-    return fetch('/api/board', {
+    return api('/api/board', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-    }).then((r) => r.json().then((j) => {
-      if (r.status === 409 && j.board) {
+    }, 'request failed').then((j) => render(j)).catch((err) => {
+      if (err.status === 409 && err.body && err.body.board) {
         // someone else (agent, editor, other tab) changed the file since this
         // board was rendered: reload their version instead of writing blind
-        render(j.board);
+        render(err.body.board);
         return;
       }
-      if (!r.ok) throw new Error(j.error || 'request failed');
-      render(j);
-    })).catch((err) => {
       notice(err.message, true);
       throw err;
     }).finally(() => { mutationInFlight--; });
@@ -153,13 +165,13 @@
     u.searchParams.set('folder', folder);
     history.replaceState(null, '', u);
 
-    fetch('/api/board?folder=' + encodeURIComponent(folder))
-      .then((r) => r.json().then((j) => {
+    api('/api/board?folder=' + encodeURIComponent(folder),
+      undefined, 'request failed')
+      .then((j) => {
         if (seq !== loadSeq) return;
-        if (!r.ok) throw new Error(j.error || 'request failed');
         render(j);
         connect();
-      }))
+      })
       .catch((err) => {
         if (seq === loadSeq) notice(err.message, true);
       });
@@ -214,9 +226,9 @@
   }
 
   function loadFolders(path) {
-    fetch('/api/folders?path=' + encodeURIComponent(path || ''))
-      .then((r) => r.json().then((j) => {
-        if (!r.ok) throw new Error(j.error || 'cannot list folder');
+    api('/api/folders?path=' + encodeURIComponent(path || ''),
+      undefined, 'cannot list folder')
+      .then((j) => {
         pickerParent = j.parent || '';
         pickerPathInput.value = j.path;
         $('#picker-up').disabled = !j.parent;
@@ -228,7 +240,7 @@
           '<div class="prow muted-row">No subfolders</div>') + j.dirs.map((d) =>
           '<button class="prow" data-path="' + esc(d.path) + '">' + esc(d.name) + '</button>').join('');
         pickerErrorShow('');
-      }))
+      })
       .catch((err) => pickerErrorShow(err.message));
   }
 
@@ -250,16 +262,15 @@
       pickerErrorShow('Enter a folder name');
       return;
     }
-    fetch('/api/folders', {
+    api('/api/folders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ parent: pickerPathInput.value, name }),
-    })
-      .then((r) => r.json().then((j) => {
-        if (!r.ok) throw new Error(j.error || 'cannot create folder');
+    }, 'cannot create folder')
+      .then((j) => {
         input.value = '';
         loadFolders(j.path); // navigate into the fresh folder
-      }))
+      })
       .catch((err) => pickerErrorShow(err.message));
   }
 
