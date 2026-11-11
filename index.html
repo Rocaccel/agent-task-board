@@ -362,8 +362,8 @@
   }
 
   // Inline edit: pencil swaps the card body for an auto-growing textarea
-  // that shows the whole text. Enter or blur saves, Escape cancels;
-  // the server keeps the checkbox state.
+  // that shows the whole text. Enter or blur saves, Escape cancels; the
+  // saved line is plain markdown, a legacy checkbox is dropped.
   function startEdit(task) {
     if (task.querySelector('.edit')) return;
     const body = task.querySelector('.body');
@@ -523,7 +523,7 @@
     const task = e.target.closest('.task');
     if (!task || cardMutationBlocked()) return;
     lastMutationClick = Date.now();
-    // click cycles the priority tag (none -> @high -> @mid -> @low -> none);
+    // click cycles the priority tag (none -> @low -> @mid -> @high -> none);
     // ordering of the column does not change on click
     post({ action: 'priority', section: task.dataset.section, index: Number(task.dataset.index) })
       .catch(() => {});

@@ -94,7 +94,7 @@ function findSection(doc, name) {
   return doc.sections.find((s) => s.name.trim().toLowerCase() === want) || null;
 }
 
-// Priority cycling on click: none -> @high -> @mid -> @low -> none.
+// Priority cycling on click: none -> @low -> @mid -> @high -> none.
 // @medium (legacy) counts as @mid.
 const PRIO_RE = /(^|\s)@(high|mid|medium|low)(?=\s|$)/i;
 
