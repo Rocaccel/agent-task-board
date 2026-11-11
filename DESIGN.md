@@ -40,6 +40,8 @@ Four fixed columns:
 - Tags `@agent:name` optional for assignee tracking
 - Legacy `- [ ]` / `- [x]` lines still parse; the checkbox is dropped the next
   time the line is rewritten
+- A task exists only inside a `## ` section: a `- ` line before the first
+  heading is preamble — neither the board nor the skill script counts it
 
 ### Column Behavior
 - **Backlog** → **In Progress**: Move task into work

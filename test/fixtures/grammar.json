@@ -84,6 +84,15 @@
           {"text": "task after a note", "done": false, "tags": []}
         ]}
       ]
+    },
+    {
+      "name": "preamble-task",
+      "md": "# Tasks\n\n- orphan task before any section\n\n## Backlog\n- real task\n",
+      "sections": [
+        {"name": "Backlog", "tasks": [
+          {"text": "real task", "done": false, "tags": []}
+        ]}
+      ]
     }
   ]
 }
