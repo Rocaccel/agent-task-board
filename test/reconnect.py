@@ -1,17 +1,29 @@
 # SSE reconnect test: server restart -> EventSource reconnects, board reloads.
-# Starts its own server instance on PORT 3010. Run: python tb-reconnect.py
+# Starts its own server instance on PORT 3010. Run: python test/reconnect.py
 import os
 import pathlib
+import shutil
 import subprocess
+import tempfile
 import time
 import urllib.parse
 
 from playwright.sync_api import sync_playwright
 
 PROJECT = str(pathlib.Path(__file__).resolve().parents[1])
-FOLDER = r"C:\Users\ser\AppData\Local\Temp\opencode\tb-test"
 PORT = 3010
-URL = "http://localhost:%d/?folder=%s" % (PORT, urllib.parse.quote(FOLDER))
+FIXTURE = "# Tasks\n\n## Backlog\n- Reconnect probe @low\n"
+
+results = []
+
+
+def check(name, ok, detail=""):
+    """Record one PASS/FAIL line, same shape as e2e.py."""
+    results.append(bool(ok))
+    line = ("PASS " if ok else "FAIL ") + name
+    if not ok and detail:
+        line += " | " + str(detail)
+    print(line)
 
 
 def start_server():
@@ -32,43 +44,45 @@ def wait_conn(page, want, timeout=15):
 
 
 def main():
+    folder = tempfile.mkdtemp(prefix="tb-reconnect-")
+    pathlib.Path(folder, "TODO.md").write_text(
+        FIXTURE, encoding="utf-8", newline="\n")
+    url = "http://localhost:%d/?folder=%s" % (PORT, urllib.parse.quote(folder))
     srv = start_server()
     time.sleep(1.0)
-    failed = False
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(channel="msedge")
             page = browser.new_page(viewport={"width": 1440, "height": 900})
-            page.goto(URL)
+            page.goto(url)
             page.wait_for_selector(".task")
-            ok1 = wait_conn(page, True)
-            print(("PASS " if ok1 else "FAIL ") + "initial SSE connect")
+            check("initial SSE connect", wait_conn(page, True))
 
             srv.terminate()
             srv.wait(timeout=5)
-            ok2 = wait_conn(page, False)
-            print(("PASS " if ok2 else "FAIL ") + "connection loss detected")
-            failed |= not (ok1 and ok2)
+            check("connection loss detected", wait_conn(page, False))
 
             srv = start_server()
             time.sleep(1.0)
-            ok3 = wait_conn(page, True)
-            print(("PASS " if ok3 else "FAIL ") + "auto-reconnect after restart")
-            failed |= not ok3
+            check("auto-reconnect after restart", wait_conn(page, True))
 
-            # board still interactive after reconnect
-            task = page.locator(".task").first
+            # board still interactive after reconnect: a click on the card
+            # must cycle the priority tag through the restarted server
             n_before = page.locator(".task").count()
-            task.click()
+            page.locator(".task").first.click()
             time.sleep(1.0)
-            ok4 = page.locator(".task").count() == n_before
-            print(("PASS " if ok4 else "FAIL ") + "board still interactive after reconnect")
-            failed |= not ok4
+            after = page.locator(".task").first.inner_text()
+            check("board still interactive after reconnect",
+                  page.locator(".task").count() == n_before and "@mid" in after,
+                  after)
             browser.close()
     finally:
         if srv.poll() is None:
             srv.terminate()
-    return 1 if failed else 0
+        shutil.rmtree(folder, ignore_errors=True)
+
+    print("\n%d/%d passed" % (sum(results), len(results)))
+    return 0 if all(results) else 1
 
 
 if __name__ == "__main__":
