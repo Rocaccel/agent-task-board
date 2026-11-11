@@ -59,7 +59,7 @@ def main():
         return 1
 
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="tb-skill-"))
-    todo = tmp / "todo.md"
+    todo = tmp / "TODO.md"
     todo.write_text(CANON, encoding="utf-8", newline="\n")
 
     # ---- stats ----
@@ -161,7 +161,7 @@ def main():
     empty = tmp / "empty"
     empty.mkdir()
     code, out = run("done", "x", folder=empty)
-    check("missing todo.md exits 1", code == 1, out)
+    check("missing TODO.md exits 1", code == 1, out)
     code, out = run("stats", folder=empty)
     check("stats on missing file stays friendly",
           code == 0 and "not found" in out, out)
@@ -169,7 +169,7 @@ def main():
     # ---- CRLF preservation ----
     crlf = tmp / "crlf"
     crlf.mkdir()
-    crlf_todo = crlf / "todo.md"
+    crlf_todo = crlf / "TODO.md"
     crlf_todo.write_bytes(b"# Tasks\r\n\r\n## Backlog\r\n- crlf task\r\n")
     code, out = run("done", "crlf task", folder=crlf)
     raw = crlf_todo.read_bytes()
@@ -181,7 +181,6 @@ def main():
           and b"[ ]" not in raw and b"[x]" not in raw, raw)
 
     # ---- Cyrillic matching (regression: normalize used to strip non-ASCII) ----
-    # Also uses the canonical TODO.md name (other fixtures cover todo.md fallback).
     ru = tmp / "ru"
     ru.mkdir()
     ru_todo = ru / "TODO.md"

@@ -8,21 +8,15 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const FILE_NAMES = ['TODO.md', 'todo.md']; // canonical first, todo.md = legacy fallback
+const FILE_NAMES = ['TODO.md']; // the only board file name
 const CANONICAL_SECTIONS = ['Backlog', 'In Progress', 'Done', 'Blocked'];
 // Task line: "- text". Legacy checkbox ("- [ ] text" / "- [x] text") still
 // parses, but state comes from the section alone and any rewrite drops it.
 const TASK_RE = /^(\s*-\s+)(?:\[([ xX])\]\s+)?(.*)$/;
 
-// Existing file wins (TODO.md preferred); the default name is used when
-// creating a missing file, so new projects get TODO.md.
-function resolveFile(folder) {
-  for (const name of FILE_NAMES) {
-    try {
-      if (fs.statSync(path.join(folder, name)).isFile()) return name;
-    } catch {}
-  }
-  return FILE_NAMES[0];
+// The board file of a project: one fixed name, no legacy fallback.
+function todoPath(folder) {
+  return path.join(folder, FILE_NAMES[0]);
 }
 
 class HttpError extends Error {
@@ -196,11 +190,6 @@ function buildBoard(folder, content) {
   };
 }
 
-// The board file inside a folder (first existing FILE_NAMES, else the first).
-function todoPath(folder) {
-  return path.join(folder, resolveFile(folder));
-}
-
 // Read the board file; null on ENOENT (no file yet), other errors propagate.
 function readTodo(folder) {
   try {
@@ -259,8 +248,9 @@ function applyAction(doc, body) {
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (!text) throw new HttpError(400, 'text required');
       if (/[\r\n]/.test(text)) throw new HttpError(400, 'text must be a single line');
+      // the line came from tasksOf: TASK_RE always matches here
       const m = TASK_RE.exec(sec.lines[t.line]);
-      sec.lines[t.line] = (m ? m[1] : '- ') + text;
+      sec.lines[t.line] = m[1] + text;
       break;
     }
     case 'move': {
@@ -282,8 +272,8 @@ function applyAction(doc, body) {
       // cycles the tag only; ordering changes only via the sort button
       const sec = requireSection(doc, body.section);
       const t = requireTask(tasksOf(sec), body.index);
+      // the line came from tasksOf: TASK_RE always matches here
       const m = TASK_RE.exec(sec.lines[t.line]);
-      if (!m) throw new HttpError(400, 'task not found');
       sec.lines[t.line] = m[1] + cyclePrio(m[3]);
       break;
     }
@@ -322,7 +312,7 @@ function applyAction(doc, body) {
 
 module.exports = {
   HttpError, FILE_NAMES, CANONICAL_SECTIONS, TASK_RE,
-  resolveFile, parseTodo, tasksOf, taskText, plainTask, extractTags,
+  parseTodo, tasksOf, taskText, plainTask, extractTags,
   findSection, PRIO_RE, prioRank, cyclePrio, sortSectionByPriority,
   addSection, insertLineFor, serialize, revOf, buildBoard, readTodo, readBoard,
   todoPath, requireInt, requireSection, requireSectionName, requireTask,

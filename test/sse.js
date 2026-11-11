@@ -5,10 +5,8 @@ const fs = require('fs');
 const path = require('path');
 
 const folder = process.argv[2];
-// same rule as the server: TODO.md first, legacy todo.md as fallback
-const file = ['TODO.md', 'todo.md']
-  .map((n) => path.join(folder, n))
-  .find((p) => fs.existsSync(p)) || path.join(folder, 'TODO.md');
+// same rule as the server: the one board file name
+const file = path.join(folder, 'TODO.md');
 const original = fs.readFileSync(file, 'utf8');
 let gotInitial = false;
 let gotUpdate = false;

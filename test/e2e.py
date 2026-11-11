@@ -87,22 +87,22 @@ def read_todo():
     """Read the board file; retry while an atomic rename swap locks it."""
     for _ in range(100):
         try:
-            return (FOLDER / "todo.md").read_text(encoding="utf-8")
+            return (FOLDER / "TODO.md").read_text(encoding="utf-8")
         except PermissionError:
             time.sleep(0.02)
-    raise AssertionError("todo.md stayed locked for reading")
+    raise AssertionError("TODO.md stayed locked for reading")
 
 
 def write_todo(text):
     """Write the board file; retry while an atomic rename swap locks it."""
     for _ in range(100):
         try:
-            (FOLDER / "todo.md").write_text(
+            (FOLDER / "TODO.md").write_text(
                 text, encoding="utf-8", newline="\n")
             return
         except PermissionError:
             time.sleep(0.02)
-    raise AssertionError("todo.md stayed locked for writing")
+    raise AssertionError("TODO.md stayed locked for writing")
 
 
 def probe_host(host_header, path="/"):
@@ -543,7 +543,7 @@ def main():
             # named "done" in lowercase, to exercise section-name matching —
             # and a repeated "## Backlog" heading whose tasks must not vanish
             (FOLDER / "sub").mkdir(exist_ok=True)
-            (FOLDER / "sub" / "todo.md").write_text(
+            (FOLDER / "sub" / "TODO.md").write_text(
                 "# Tasks\n\n## Backlog\n- Sub task @medium\n\n"
                 "## done\n- Finished earlier @low\n\n"
                 "## Backlog\n- Also in backlog @high\n",
@@ -592,7 +592,7 @@ def main():
             r = post_raw(json.dumps({"folder": str(FOLDER / "sub"),
                                      "action": "add", "section": "Done",
                                      "text": "Lands in lowercase section"}))
-            sub_txt = (FOLDER / "sub" / "todo.md").read_text(encoding="utf-8")
+            sub_txt = (FOLDER / "sub" / "TODO.md").read_text(encoding="utf-8")
             check("API resolves Done to the lowercase done section",
                   r == 200 and "## Done" not in sub_txt
                   and "Lands in lowercase section" in sub_txt.split("## done")[1],
@@ -608,7 +608,7 @@ def main():
             r = post_raw(json.dumps({"folder": str(FOLDER / "sub"),
                                      "action": "add", "section": "Backlog",
                                      "text": "After the merge"}))
-            sub_txt = (FOLDER / "sub" / "todo.md").read_text(encoding="utf-8")
+            sub_txt = (FOLDER / "sub" / "TODO.md").read_text(encoding="utf-8")
             check("rewrite collapses the duplicate heading",
                   r == 200 and sub_txt.count("## Backlog") == 1
                   and "Also in backlog" in sub_txt and "After the merge" in sub_txt,
@@ -654,7 +654,7 @@ def main():
             active_url = parse_qs(urlparse(page.url).query).get("folder", [""])[0]
             check("URL follows active tab", active_url == str(FOLDER), active_url)
 
-            # 12b. Phase 3: skill script edits todo.md -> browser updates over SSE
+            # 12b. Phase 3: skill script edits TODO.md -> browser updates over SSE
             if not os.path.isfile(BOARD_PY):
                 print("SKIP skill script not installed:", BOARD_PY)
             else:
