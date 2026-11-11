@@ -113,7 +113,9 @@ python test/reconnect.py    # переподключение SSE после ре
 
 ## Интеграция с агентом
 
-Скилл `task-board` для OpenCode ведёт доску синхронно с реальной работой. Его скрипт `scripts/board.py` умеет четыре команды:
+Скилл `task-board` для OpenCode ведёт доску синхронно с реальной работой. Его исходники лежат в репозитории: [`skill/task-board/`](skill/task-board/) (`SKILL.md` + `scripts/board.py`). Установка — скопировать папку `skill/task-board` в `~/.config/opencode/skills/`.
+
+Скрипт `board.py` умеет четыре команды:
 
 ```bash
 python board.py stats              # статистика проекта

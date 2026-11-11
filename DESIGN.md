@@ -62,7 +62,7 @@ Four fixed columns:
 
 > Rule (2026-11-09): anything in the `## Blocked` section is **not processed by the agent** — excluded from stats, `/done` matching, and Dream Cycle suggestions. Moving a task out of Blocked is the user's call.
 
-Skill location: `~/.config/opencode/skills/task-board/` (`SKILL.md` + `scripts/board.py`). All file edits go through the script; the board server's `fs.watch` pushes them to the browser over SSE.
+Skill location: `skill/task-board/` in this repo (`SKILL.md` + `scripts/board.py`); install by copying the folder into `~/.config/opencode/skills/`. All file edits go through the script; the board server's `fs.watch` pushes them to the browser over SSE.
 
 Script: `python scripts/board.py stats|done|undone|start [text] [--folder <path>]`
 - `start` moves a task from Backlog into `## In Progress` (creates the section if missing)

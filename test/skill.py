@@ -1,6 +1,6 @@
-# Tests for the task-board skill script (Phase 3, OpenCode integration).
-# The script lives outside the repo: ~/.config/opencode/skills/task-board/scripts/board.py
-# (override with env SKILL_BOARD_PY). Self-contained, no server needed.
+# Tests for the task-board skill script (OpenCode integration). The script
+# ships in the repo: skill/task-board/scripts/board.py (override with env
+# SKILL_BOARD_PY to test the installed copy). Self-contained, no server.
 # Run: python test/skill.py
 import json
 import os
@@ -9,9 +9,9 @@ import subprocess
 import sys
 import tempfile
 
-BOARD_PY = os.environ.get("SKILL_BOARD_PY") or os.path.join(
-    os.path.expanduser("~"), ".config", "opencode", "skills",
-    "task-board", "scripts", "board.py")
+BOARD_PY = os.environ.get("SKILL_BOARD_PY") or str(
+    pathlib.Path(__file__).resolve().parents[1] /
+    "skill" / "task-board" / "scripts" / "board.py")
 
 CANON = """# Tasks
 

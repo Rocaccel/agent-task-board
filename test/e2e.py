@@ -22,10 +22,11 @@ PROJECT = pathlib.Path(__file__).resolve().parents[1]
 FOLDER = pathlib.Path(tempfile.gettempdir()) / "task-board-e2e"
 PORT = 3011
 URL = "http://localhost:%d/?folder=%s" % (PORT, urllib.parse.quote(str(FOLDER)))
-# Phase 3: skill script lives outside the repo (override with env SKILL_BOARD_PY)
-BOARD_PY = os.environ.get("SKILL_BOARD_PY") or os.path.join(
-    os.path.expanduser("~"), ".config", "opencode", "skills",
-    "task-board", "scripts", "board.py")
+# skill script ships in the repo (override with env SKILL_BOARD_PY to test
+# the installed copy)
+BOARD_PY = os.environ.get("SKILL_BOARD_PY") or str(
+    pathlib.Path(__file__).resolve().parents[1] /
+    "skill" / "task-board" / "scripts" / "board.py")
 
 CANON = """# Tasks
 
