@@ -2,6 +2,9 @@
 # ships in the repo: skill/task-board/scripts/board.py (override with env
 # SKILL_BOARD_PY to test the installed copy). Self-contained, no server.
 # Run: python test/skill.py
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import pathlib
@@ -216,6 +219,65 @@ def main():
     check("legacy line rewritten plain when moved",
           code == 0 and "- old style task" in text.split("## Done")[1]
           and "- [ ]" not in text, text)
+
+    # ---- atomic write and the re-read race with the browser ----
+    spec = importlib.util.spec_from_file_location("board_under_test", BOARD_PY)
+    bm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bm)
+
+    # content goes to a temp file that is swapped in with os.replace
+    spy_dir = tmp / "atomic"
+    spy_dir.mkdir()
+    spy_todo = spy_dir / "TODO.md"
+    spy_todo.write_text("# Tasks\n\n## Backlog\n- atomic task\n",
+                        encoding="utf-8", newline="\n")
+    swapped = []
+    real_replace = os.replace
+
+    def spy_replace(src, dst):
+        swapped.append((src, dst))
+        return real_replace(src, dst)
+
+    os.replace = spy_replace
+    try:
+        bm.write_lines(str(spy_todo),
+                       ["# Tasks", "", "## Backlog", "- swapped"], "\n")
+    finally:
+        os.replace = real_replace
+    check("write swaps in a temp file via os.replace",
+          len(swapped) == 1 and swapped[0][1] == str(spy_todo)
+          and pathlib.Path(swapped[0][0]).name.startswith("TODO.md.tmp"),
+          swapped)
+    leftovers = [p.name for p in spy_dir.iterdir() if p.name != "TODO.md"]
+    check("atomic write leaves no temp file and full content",
+          not leftovers
+          and spy_todo.read_text(encoding="utf-8")
+          == "# Tasks\n\n## Backlog\n- swapped",
+          leftovers)
+
+    # a save landing between our read and our write must not be lost
+    race = tmp / "race"
+    race.mkdir()
+    race_todo = race / "TODO.md"
+    race_todo.write_text("# Tasks\n\n## Backlog\n- my task\n",
+                         encoding="utf-8", newline="\n")
+    appended = []
+
+    def racing_plan(lines):
+        if not appended:  # the browser saves while we plan (once)
+            appended.append(True)
+            with open(race_todo, "a", encoding="utf-8", newline="") as f:
+                f.write("- browser save @low\n")
+        return bm.plan_done(lines, "my task", True)
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = bm.edit_board(str(race), racing_plan)
+    text = race_todo.read_text(encoding="utf-8")
+    check("file saved while planning is re-read, not lost",
+          rc == 0 and "- browser save @low" in text
+          and "- my task" in text.split("## Done")[1],
+          (rc, text, buf.getvalue()))
 
     # ---- golden grammar fixtures: the same manifest unit.js asserts ----
     grammar = json.loads(

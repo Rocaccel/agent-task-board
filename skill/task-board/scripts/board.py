@@ -12,8 +12,10 @@ sits in is its state. Legacy checkbox lines still parse and are rewritten as
 plain lines when moved.
 
 All commands take an optional --folder PATH (default: current directory).
-The file is edited in place, preserving line endings; the board server's
-fs.watch picks the change up and pushes it to the browser over SSE.
+The file is rewritten atomically (temp file + swap), preserving line
+endings, and re-read right before the write — a browser save landing in
+between is picked up instead of lost. The board server's fs.watch sees
+the swap and pushes it to the browser over SSE.
 
 Exit codes: 0 = ok, 1 = error (bad input / no match), 2 = ambiguous match
 (candidates are printed to stdout).
@@ -23,6 +25,7 @@ import difflib
 import os
 import re
 import sys
+import time
 
 BLOCKED = "blocked"  # section name (case-insensitive) the agent must never touch
 DONE = "Done"
@@ -46,9 +49,60 @@ def read_lines(path):
     return raw.split(newline), newline
 
 
+def read_raw(path):
+    with open(path, "r", encoding="utf-8", newline="") as f:
+        return f.read()
+
+
 def write_lines(path, lines, newline):
-    with open(path, "w", encoding="utf-8", newline="") as f:
+    """Write atomically: full content to a temp file, then swap it in.
+
+    Opening the board file directly would truncate it first — a browser
+    reading at that moment would see a half-written file, and a failed
+    write would lose the board. The temp name is filtered out by the
+    server's folder watcher; the swap itself fires the update.
+    """
+    tmp = path + ".tmp" + str(os.getpid())
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
         f.write(newline.join(lines))
+    for attempt in range(30):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == 29:  # a reader held the file too long
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
+            time.sleep(0.01)
+
+
+def edit_board(folder, plan):
+    """Read the file, let `plan` compute the new lines, re-read before
+    writing: when the board changed in between (the browser saves at the
+    same time), redo the whole plan on fresh lines instead of losing
+    that edit.
+
+    plan(lines) -> (rc, new_lines, out); new_lines is None when nothing
+    is written (no match / no-op).
+    """
+    path = find_file(folder)
+    for _ in range(5):
+        lines, newline = read_lines(path)
+        raw = newline.join(lines)
+        rc, new_lines, out = plan(lines)
+        if new_lines is None:
+            print(out)
+            return rc
+        if read_raw(path) != raw:
+            continue  # changed while we planned: start over on fresh lines
+        write_lines(path, new_lines, newline)
+        print(out)
+        return 0
+    print("error: TODO.md kept changing during the update, run it again")
+    return 1
 
 
 def parse(lines):
@@ -173,46 +227,45 @@ def cmd_stats(args):
     return 0
 
 
-def set_done(args, done):
-    folder = args.folder
-    path = find_file(folder)
-    lines, newline = read_lines(path)
+def plan_done(lines, text, done):
+    """Compute the done/undone move; returns (rc, new_lines, out)."""
     tasks = parse(lines)
     active = active_tasks(tasks)
-    best, scored = match(active, args.text)
+    best, scored = match(active, text)
     if best is None:
         if not scored:
-            print("no tasks to match (TODO.md has no active tasks)")
-            return 1
-        print("ambiguous or no match for: %s" % args.text)
+            return 1, None, "no tasks to match (TODO.md has no active tasks)"
+        out = ["ambiguous or no match for: %s" % text]
         for score, t in scored[:5]:
-            print("  %.2f  %s (%s)" % (score, t["text"], t["section"]))
-        b_best, _ = match(blocked_tasks(tasks), args.text)
+            out.append("  %.2f  %s (%s)" % (score, t["text"], t["section"]))
+        b_best, _ = match(blocked_tasks(tasks), text)
         if b_best is not None:
-            print("note: '%s' matches a Blocked task, which the agent "
-                  "does not process (rule 2026-11-09)" % b_best["text"])
-        return 2
+            out.append("note: '%s' matches a Blocked task, which the agent "
+                       "does not process (rule 2026-11-09)" % b_best["text"])
+        return 2, None, "\n".join(out)
     in_done = best["section"].strip().lower() == DONE.lower()
     if done and in_done:
-        print("already done: %s" % best["text"])
-        return 0
+        return 0, None, "already done: %s" % best["text"]
     if not done and not in_done:
-        print("already not done (in '%s'): %s"
-              % (best["section"], best["text"]))
-        return 0
+        return 0, None, ("already not done (in '%s'): %s"
+                         % (best["section"], best["text"]))
 
     # state = section: move the line, rewriting it as plain "- text"
     task_line = plain(lines[best["line"]])
     remove_line(lines, best["line"])
     if done:
         insert_task(lines, task_line, DONE, (BLOCKED,))
-        print("moved to Done: %s" % best["text"])
+        out = "moved to Done: %s" % best["text"]
     else:
         insert_task(lines, task_line, BACKLOG,
                     (IN_PROGRESS.lower(), DONE.lower(), BLOCKED))
-        print("moved back to Backlog: %s" % best["text"])
-    write_lines(path, lines, newline)
-    return 0
+        out = "moved back to Backlog: %s" % best["text"]
+    return 0, lines, out
+
+
+def set_done(args, done):
+    return edit_board(args.folder,
+                      lambda lines: plan_done(lines, args.text, done))
 
 
 def remove_line(lines, idx):
@@ -267,35 +320,33 @@ def insert_task(lines, task_line, section, create_before):
         lines[ip + 1:ip + 1] = ["", task_line, ""]
 
 
-def cmd_start(args):
-    path = find_file(args.folder)
-    lines, newline = read_lines(path)
+def plan_start(lines, text):
+    """Compute the move into In Progress; returns (rc, new_lines, out)."""
     tasks = parse(lines)
     active = active_tasks(tasks)
-    best, scored = match(active, args.text)
+    best, scored = match(active, text)
     if best is None:
         if not scored:
-            print("no tasks to match (TODO.md has no active tasks)")
-            return 1
-        print("ambiguous or no match for: %s" % args.text)
+            return 1, None, "no tasks to match (TODO.md has no active tasks)"
+        out = ["ambiguous or no match for: %s" % text]
         for score, t in scored[:5]:
-            print("  %.2f  %s (%s)" % (score, t["text"], t["section"]))
-        b_best, _ = match(blocked_tasks(tasks), args.text)
+            out.append("  %.2f  %s (%s)" % (score, t["text"], t["section"]))
+        b_best, _ = match(blocked_tasks(tasks), text)
         if b_best is not None:
-            print("note: '%s' matches a Blocked task, which the agent "
-                  "does not process (rule 2026-11-09)" % b_best["text"])
-        return 2
+            out.append("note: '%s' matches a Blocked task, which the agent "
+                       "does not process (rule 2026-11-09)" % b_best["text"])
+        return 2, None, "\n".join(out)
     if best["section"].lower() == "in progress":
-        print("already in In Progress: %s" % best["text"])
-        return 0
+        return 0, None, "already in In Progress: %s" % best["text"]
 
     task_line = plain(lines[best["line"]])
     remove_line(lines, best["line"])
     insert_task(lines, task_line, IN_PROGRESS, (DONE.lower(), BLOCKED))
+    return 0, lines, "moved to In Progress: %s" % best["text"]
 
-    write_lines(path, lines, newline)
-    print("moved to In Progress: %s" % best["text"])
-    return 0
+
+def cmd_start(args):
+    return edit_board(args.folder, lambda lines: plan_start(lines, args.text))
 
 
 def main(argv=None):
