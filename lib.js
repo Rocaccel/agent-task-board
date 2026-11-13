@@ -134,14 +134,25 @@ function sortSectionByPriority(sec) {
   order.forEach((src, k) => { sec.lines[positions[k]] = texts[src]; });
 }
 
-// Create a missing section, keeping markdown separation tidy.
+// Create a missing section, keeping markdown separation tidy. Placement
+// matches the skill script: a canonical section goes before the first
+// section ordered after it (Done lands before Blocked), anything custom
+// goes at the end.
 function addSection(doc, name) {
-  const prev = doc.sections[doc.sections.length - 1];
+  const canon = CANONICAL_SECTIONS.map((s) => s.toLowerCase());
+  const rank = canon.indexOf(name.trim().toLowerCase());
+  let at = doc.sections.length;
+  if (rank >= 0) {
+    const next = doc.sections.findIndex(
+      (s) => canon.indexOf(s.name.trim().toLowerCase()) > rank);
+    if (next >= 0) at = next;
+  }
+  const prev = doc.sections[at - 1];
   if (prev && prev.lines.length && prev.lines[prev.lines.length - 1].trim() !== '') {
     prev.lines.push('');
   }
   const sec = { name, lines: [''] };
-  doc.sections.push(sec);
+  doc.sections.splice(at, 0, sec);
   return sec;
 }
 

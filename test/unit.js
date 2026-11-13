@@ -149,6 +149,23 @@ check('addSection appends with a blank line after the previous section', () => {
   eq(doc.sections[1].lines[doc.sections[1].lines.length - 1], '');
 });
 
+check('addSection puts a canonical section before the next canonical one', () => {
+  const doc = lib.parseTodo(
+    '# T\n\n## Backlog\n- a\n\n## Blocked\n- b\n');
+  lib.addSection(doc, 'Done');
+  const names = doc.sections.map((s) => s.name);
+  eq(names, ['Backlog', 'Done', 'Blocked']);
+  const out = lib.serialize(doc);
+  eq(out.indexOf('## Done') < out.indexOf('## Blocked'), true);
+});
+
+check('addSection appends a custom section after Blocked', () => {
+  const doc = lib.parseTodo(
+    '# T\n\n## Backlog\n- a\n\n## Blocked\n- b\n');
+  lib.addSection(doc, 'Review');
+  eq(doc.sections.map((s) => s.name), ['Backlog', 'Blocked', 'Review']);
+});
+
 check('insertLineFor places tasks by ordinal, then after the last task', () => {
   const section = { lines: ['- a', '', '- b'] };
   const tasks = [{ line: 0 }, { line: 2 }];
