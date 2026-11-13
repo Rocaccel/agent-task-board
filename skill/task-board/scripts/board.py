@@ -34,6 +34,10 @@ IN_PROGRESS = "In Progress"
 # Plain "- text"; legacy "- [ ] text" / "- [x] text" still parses (groups:
 # indent+dash, optional checkbox, text).
 TASK_RE = re.compile(r"^(\s*-\s+)(?:\[([ xX])\]\s+)?(.*)$")
+# Section heading: "##" + whitespace + a non-blank name. A bare "## " line
+# is inert content — the same rule as the board server (lib.js); both
+# parsers must see the same tasks.
+HEAD_RE = re.compile(r"^##\s+(\S.*?)\s*$")
 TODO_FILE = "TODO.md"
 
 
@@ -117,7 +121,7 @@ def parse(lines):
     tasks = []
     section = ""
     for i, line in enumerate(lines):
-        m = re.match(r"^##\s+(.*)$", line)
+        m = HEAD_RE.match(line)
         if m:
             section = m.group(1).strip()
             continue
@@ -285,14 +289,14 @@ def insert_task(lines, task_line, section, create_before):
     """
     ip = None
     for i, line in enumerate(lines):
-        m = re.match(r"^##\s+(.*)$", line)
+        m = HEAD_RE.match(line)
         if m and m.group(1).strip().lower() == section.lower():
             ip = i
             break
     if ip is None:
         insert = len(lines)
         for i, line in enumerate(lines):
-            m = re.match(r"^##\s+(.*)$", line)
+            m = HEAD_RE.match(line)
             if m and m.group(1).strip().lower() in create_before:
                 insert = i
                 break
@@ -303,7 +307,7 @@ def insert_task(lines, task_line, section, create_before):
         return
     end = len(lines)
     for j in range(ip + 1, len(lines)):
-        if re.match(r"^##\s+", lines[j]):
+        if HEAD_RE.match(lines[j]):
             end = j
             break
     last_task = None

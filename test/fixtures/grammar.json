@@ -93,6 +93,20 @@
           {"text": "real task", "done": false, "tags": []}
         ]}
       ]
+    },
+    {
+      "name": "bare-heading",
+      "md": "# Tasks\n\n## Backlog\n- keep me\n\n## \n- orphan one\n\n##  \n- orphan two\n\n## Done\n- finished\n",
+      "sections": [
+        {"name": "Backlog", "tasks": [
+          {"text": "keep me", "done": false, "tags": []},
+          {"text": "orphan one", "done": false, "tags": []},
+          {"text": "orphan two", "done": false, "tags": []}
+        ]},
+        {"name": "Done", "tasks": [
+          {"text": "finished", "done": true, "tags": []}
+        ]}
+      ]
     }
   ]
 }

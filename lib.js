@@ -35,7 +35,10 @@ function parseTodo(content) {
   const sections = [];
   let current = null;
   for (const line of lines) {
-    const m = /^##\s+(.+?)\s*$/.exec(line);
+    // Heading: "##" + whitespace + a non-blank name. A bare "## " line is
+    // inert content — the same rule as the skill script (board.py), so both
+    // parsers always see the same tasks.
+    const m = /^##\s+(\S.*?)\s*$/.exec(line);
     if (m) {
       const name = m[1];
       const want = name.trim().toLowerCase();
