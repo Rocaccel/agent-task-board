@@ -1,8 +1,11 @@
 'use strict';
 // Unit tests for the domain library (lib.js): parsing, task actions,
-// priority rules, board building. No server, no browser.
+// priority rules, board building — plus structural rules for server.js.
+// No server, no browser.
 // Run: node test/unit.js
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const lib = require('../lib');
 
 let passed = 0;
@@ -323,6 +326,17 @@ for (const c of grammar.cases) {
     eq(got, c.sections);
   });
 }
+
+// ---------- structural rule: no blocking fs on request paths ----------
+
+// statSync/readdirSync/existsSync on a request path would freeze the whole
+// event loop for as long as one slow share takes — folder and drive probes
+// must stay async (fs.promises).
+check('server request paths use no sync directory fs', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const bad = src.match(/\b(stat|readdir|exists)Sync\s*\(/g);
+  eq(bad, null, 'blocking fs calls in server.js');
+});
 
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);

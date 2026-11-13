@@ -48,7 +48,6 @@ function releaseFolder(folder, st) {
 }
 
 function startWatch(folder, st) {
-  if (!fs.existsSync(folder)) return;
   // A drive root fires on every write on that disk — never watch it.
   if (path.parse(folder).root === folder) return;
   try {
@@ -150,13 +149,15 @@ function assertLocalFolder(p) {
   if (p.startsWith('\\\\')) throw new HttpError(400, 'remote network paths are not allowed');
 }
 
-function resolveFolder(raw) {
+// Folder paths and the drive walk must never touch the fs synchronously:
+// one slow share would freeze the whole event loop (SSE, API, everything).
+async function resolveFolder(raw) {
   if (!raw || typeof raw !== 'string') throw new HttpError(400, 'folder parameter required');
   const folder = path.resolve(raw);
   assertLocalFolder(folder);
   let stat = null;
   try {
-    stat = fs.statSync(folder);
+    stat = await fs.promises.stat(folder);
   } catch (err) {
     console.error('resolveFolder:', folder, err.code);
     throw new HttpError(400, 'folder not found');
@@ -237,25 +238,24 @@ const STATIC = new Map([
   ['/favicon.svg', { file: 'favicon.svg', type: 'image/svg+xml' }],
 ]);
 
-function listDrives() {
+// All 26 letters are probed in parallel: a dead mapped drive only delays
+// this one promise, the event loop keeps serving other requests.
+async function listDrives() {
   if (process.platform !== 'win32') return [];
-  const drives = [];
+  const probes = [];
   for (let c = 65; c <= 90; c++) {
     const drive = String.fromCharCode(c) + ':\\';
-    try {
-      fs.statSync(drive);
-      drives.push(drive);
-    } catch {}
+    probes.push(fs.promises.stat(drive).then(() => drive, () => null));
   }
-  return drives;
+  return (await Promise.all(probes)).filter(Boolean);
 }
 
-function listFolders(rawPath) {
+async function listFolders(rawPath) {
   const target = rawPath ? path.resolve(rawPath) : os.homedir();
   assertLocalFolder(target);
   let stat;
   try {
-    stat = fs.statSync(target);
+    stat = await fs.promises.stat(target);
   } catch (err) {
     console.error('listFolders:', target, err.code);
     throw new HttpError(400, 'folder not found');
@@ -263,7 +263,7 @@ function listFolders(rawPath) {
   if (!stat.isDirectory()) throw new HttpError(400, 'not a folder');
   let entries;
   try {
-    entries = fs.readdirSync(target, { withFileTypes: true });
+    entries = await fs.promises.readdir(target, { withFileTypes: true });
   } catch (err) {
     console.error('listFolders:', target, err.code);
     throw new HttpError(403, 'cannot read folder (' + err.code + ')');
@@ -277,12 +277,12 @@ function listFolders(rawPath) {
     path: target,
     parent: parent === target ? null : parent,
     home: os.homedir(),
-    drives: listDrives(),
+    drives: await listDrives(),
     dirs,
   };
 }
 
-function createFolder(body) {
+async function createFolder(body) {
   const parent = body.parent ? path.resolve(String(body.parent)) : os.homedir();
   assertLocalFolder(parent);
   const name = typeof body.name === 'string' ? body.name.trim() : '';
@@ -292,7 +292,7 @@ function createFolder(body) {
   }
   let stat;
   try {
-    stat = fs.statSync(parent);
+    stat = await fs.promises.stat(parent);
   } catch (err) {
     console.error('createFolder:', parent, err.code);
     throw new HttpError(400, 'parent folder not found');
@@ -300,7 +300,7 @@ function createFolder(body) {
   if (!stat.isDirectory()) throw new HttpError(400, 'parent is not a folder');
   const target = path.join(parent, name);
   try {
-    fs.mkdirSync(target);
+    await fs.promises.mkdir(target);
   } catch (err) {
     console.error('createFolder:', target, err.code);
     throw new HttpError(
@@ -322,8 +322,8 @@ function serveStatic(pathname, res) {
   res.end(buf);
 }
 
-function sse(req, res, url) {
-  const folder = resolveFolder(url.searchParams.get('folder'));
+async function sse(req, res, url) {
+  const folder = await resolveFolder(url.searchParams.get('folder'));
   if (sseClients >= MAX_SSE_CLIENTS) {
     throw new HttpError(503, 'too many live connections');
   }
@@ -366,28 +366,28 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/events') {
       if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
-      return sse(req, res, url);
+      return await sse(req, res, url);
     }
     if (url.pathname === '/api/folders') {
       if (req.method === 'GET') {
-        return sendJson(res, 200, listFolders(url.searchParams.get('path') || ''));
+        return sendJson(res, 200, await listFolders(url.searchParams.get('path') || ''));
       }
       if (req.method === 'POST') {
         assertMutationRequest(req);
         const body = await readJsonBody(req);
-        return sendJson(res, 200, createFolder(body));
+        return sendJson(res, 200, await createFolder(body));
       }
       throw new HttpError(405, 'method not allowed');
     }
     if (url.pathname === '/api/board') {
       if (req.method === 'GET') {
-        const folder = resolveFolder(url.searchParams.get('folder'));
+        const folder = await resolveFolder(url.searchParams.get('folder'));
         return sendJson(res, 200, readBoard(folder));
       }
       if (req.method === 'POST') {
         assertMutationRequest(req);
         const body = await readJsonBody(req);
-        const folder = resolveFolder(body.folder);
+        const folder = await resolveFolder(body.folder);
         let board;
         try {
           board = mutate(folder, body);
