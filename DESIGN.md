@@ -100,8 +100,9 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
 
 ## HTTP API (implemented)
 
-- `GET /api/board?folder=...` → `{ folder, exists, sections: [{ name, tasks: [{ index, text, done, tags }] }] }` — `done` is true only for tasks in the `Done` section
-- `POST /api/board` with JSON `{ folder, action, ... }`:
+- Loopback only: the server listens on `127.0.0.1`; every request must carry a loopback `Host` with the server port, otherwise `400 invalid host` (DNS rebinding). Mutations additionally require `Content-Type: application/json` (`415` otherwise) and a same-origin or absent `Origin` (`403` otherwise); a body over 1 MB → `413`.
+- `GET /api/board?folder=...` → `{ folder, exists, rev, sections: [{ name, tasks: [{ index, text, done, tags }] }] }` — `done` is true only for tasks in the `Done` section; `rev` fingerprints the file content
+- `POST /api/board` with JSON `{ folder, rev, action, ... }` — `rev` comes from the last rendered board; on mismatch (the file changed outside) the answer is `409 { error: "stale board", board }` with the current board:
   - `{ action: "move", from: {section, index}, to: {section, index} }` — same section = reorder; target index is counted after removal
   - `{ action: "priority", section, index }` — cycles the tag on the task line `none → @low → @mid → @high → none` (legacy `@medium` counts as `@mid`); no re-ordering happens (auto-sort removed 2026-11-10)
   - `{ action: "sort", section }` — manually re-orders the section's task lines by priority rank (stable within a rank); wired to the `⇅` button
@@ -111,8 +112,9 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
   - `{ action: "clear", section }` — removes every task line of the section, keeps notes and the heading (the `✕` button on Done)
 - `GET /api/folders?path=...` → `{ path, parent, home, drives: [...], dirs: [{ name, path }] }` — empty `path` starts at the home directory
 - `POST /api/folders` with JSON `{ parent, name }` → `{ path }` of the created folder; `409` if it already exists
-- `GET /events?folder=...` → SSE stream, each message `{ type: "board", board }`
-- Invalid input → `400 { error }`
+- `GET /events?folder=...` → SSE stream, each message `{ type: "board", board }`; once `MAX_SSE_CLIENTS` (default 64) streams are open the next one gets `503`
+- `GET /api/state` → `{ sse, folders: [{ folder, watcher, clients }] }` — diagnostics for tests and operators
+- Errors: `400` invalid input or unknown folder, `403` cross-origin or unreadable folder, `405` wrong method, `409` folder exists or stale `rev`, `413` body too large, `415` wrong content type, `503` SSE cap
 
 ## Real-time Update Flow
 
