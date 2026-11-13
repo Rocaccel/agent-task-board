@@ -16,24 +16,13 @@ BOARD_PY = os.environ.get("SKILL_BOARD_PY") or str(
     pathlib.Path(__file__).resolve().parents[1] /
     "skill" / "task-board" / "scripts" / "board.py")
 
-CANON = """# Tasks
-
-## Backlog
-- setup lint @medium
-- write README
-
-## In Progress
-- build kanban server
-
-## Done
-- init repo
-
-## Blocked
-- waiting for API keys @high
-
-## Review
-- check screenshots
-"""
+# One grammar manifest drives unit.js and this file: the canonical board
+# text below comes from it, and parse() is compared against it directly.
+GRAMMAR = json.loads(
+    (pathlib.Path(__file__).resolve().parent / "fixtures" / "grammar.json")
+    .read_text(encoding="utf-8"))
+CANON = next(c["md"] for c in GRAMMAR["cases"]
+             if c["name"] == "canonical-sections")
 
 passed = failed = 0
 
@@ -280,15 +269,35 @@ def main():
           (rc, text, buf.getvalue()))
 
     # ---- golden grammar fixtures: the same manifest unit.js asserts ----
-    grammar = json.loads(
-        (pathlib.Path(__file__).resolve().parent / "fixtures" / "grammar.json")
-        .read_text(encoding="utf-8"))
+    grammar = GRAMMAR
     for case in grammar["cases"]:
         gdir = tmp / ("gold-" + case["name"])
         gdir.mkdir()
         (gdir / "TODO.md").write_text(case["md"], encoding="utf-8", newline="")
         code, out = run("stats", folder=gdir)
         secs = case["sections"]
+
+        # parse() output itself must equal the manifest: section names,
+        # task texts and the done flag, not just the totals. A repeated
+        # heading folds into its first occurrence, as on the board.
+        newline = "\r\n" if "\r\n" in case["md"] else "\n"
+        parsed = bm.parse(case["md"].split(newline))
+        got = []
+        by_name = {}
+        for t in parsed:
+            key = t["section"].strip().lower()
+            if key not in by_name:
+                by_name[key] = {"name": t["section"], "tasks": []}
+                got.append(by_name[key])
+            by_name[key]["tasks"].append(t)
+        want = [{"name": s["name"],
+                 "tasks": [{"text": t["text"], "done": t["done"]}
+                           for t in s["tasks"]]} for s in secs]
+        check("grammar parse: " + case["name"],
+              [{"name": g["name"],
+                "tasks": [{"text": t["text"], "done": t["done"]}
+                          for t in g["tasks"]]} for g in got] == want,
+              (got, want))
 
         def count(name):
             return sum(len(s["tasks"]) for s in secs
