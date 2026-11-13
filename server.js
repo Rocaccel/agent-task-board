@@ -403,8 +403,10 @@ const server = http.createServer(async (req, res) => {
         try {
           board = mutate(folder, body);
         } catch (err) {
-          if (err instanceof HttpError && err.message === 'stale board') {
-            return sendJson(res, 409, { error: 'stale board', board: readBoard(folder) });
+          // Any 409 here is the rev check failing: match the status, not
+          // the wording — rephrasing the message must not lose the board.
+          if (err instanceof HttpError && err.status === 409) {
+            return sendJson(res, 409, { error: err.message, board: readBoard(folder) });
           }
           throw err;
         }
