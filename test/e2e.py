@@ -493,6 +493,36 @@ def main():
                   probe_host("evil.example") == "400")
             check("loopback Host header accepted",
                   probe_host("localhost:%d" % PORT) == "200")
+            # folder validation wording is part of the API contract: the
+            # shared directory check keeps each route's own messages
+            missing = str(FOLDER / "no-such-folder")
+            r = page.request.get("http://localhost:%d/api/board?folder=%s"
+                                 % (PORT, urllib.parse.quote(missing)))
+            check("missing folder answers folder not found",
+                  r.status == 400 and r.text().strip()
+                  == '{"error":"folder not found"}',
+                  (r.status, r.text()))
+            r = page.request.get("http://localhost:%d/api/board?folder=%s"
+                                 % (PORT, urllib.parse.quote(str(FOLDER / "TODO.md"))))
+            check("file as folder answers not a folder",
+                  r.status == 400 and r.text().strip()
+                  == '{"error":"not a folder"}',
+                  (r.status, r.text()))
+            r = page.request.post("http://localhost:%d/api/folders" % PORT,
+                                  data=json.dumps({"parent": missing, "name": "new"}),
+                                  headers={"Content-Type": "application/json"})
+            check("missing parent answers parent folder not found",
+                  r.status == 400 and r.text().strip()
+                  == '{"error":"parent folder not found"}',
+                  (r.status, r.text()))
+            r = page.request.post("http://localhost:%d/api/folders" % PORT,
+                                  data=json.dumps({"parent": str(FOLDER / "TODO.md"),
+                                                   "name": "new"}),
+                                  headers={"Content-Type": "application/json"})
+            check("file as parent answers parent is not a folder",
+                  r.status == 400 and r.text().strip()
+                  == '{"error":"parent is not a folder"}',
+                  (r.status, r.text()))
 
             # 16. a newline inside a section name would split the file into
             #      headings the caller never named: refused, file untouched

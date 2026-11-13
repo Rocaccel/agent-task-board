@@ -160,19 +160,26 @@ function assertLocalFolder(p) {
 
 // Folder paths and the drive walk must never touch the fs synchronously:
 // one slow share would freeze the whole event loop (SSE, API, everything).
+// Shared check for every folder parameter: refuse UNC before touching the
+// fs, then require an existing directory. `who` labels the log line; the
+// messages keep each route's own wording.
+async function requireDirectory(target, who,
+    notFound = 'folder not found', notDir = 'not a folder') {
+  assertLocalFolder(target);
+  let stat;
+  try {
+    stat = await fs.promises.stat(target);
+  } catch (err) {
+    console.error(who + ':', target, err.code);
+    throw new HttpError(400, notFound);
+  }
+  if (!stat.isDirectory()) throw new HttpError(400, notDir);
+  return target;
+}
+
 async function resolveFolder(raw) {
   if (!raw || typeof raw !== 'string') throw new HttpError(400, 'folder parameter required');
-  const folder = path.resolve(raw);
-  assertLocalFolder(folder);
-  let stat = null;
-  try {
-    stat = await fs.promises.stat(folder);
-  } catch (err) {
-    console.error('resolveFolder:', folder, err.code);
-    throw new HttpError(400, 'folder not found');
-  }
-  if (!stat.isDirectory()) throw new HttpError(400, 'not a folder');
-  return folder;
+  return requireDirectory(path.resolve(raw), 'resolveFolder');
 }
 
 function sendJson(res, status, obj) {
@@ -265,15 +272,7 @@ async function listDrives() {
 
 async function listFolders(rawPath) {
   const target = rawPath ? path.resolve(rawPath) : os.homedir();
-  assertLocalFolder(target);
-  let stat;
-  try {
-    stat = await fs.promises.stat(target);
-  } catch (err) {
-    console.error('listFolders:', target, err.code);
-    throw new HttpError(400, 'folder not found');
-  }
-  if (!stat.isDirectory()) throw new HttpError(400, 'not a folder');
+  await requireDirectory(target, 'listFolders');
   let entries;
   try {
     entries = await fs.promises.readdir(target, { withFileTypes: true });
@@ -297,20 +296,14 @@ async function listFolders(rawPath) {
 
 async function createFolder(body) {
   const parent = body.parent ? path.resolve(String(body.parent)) : os.homedir();
-  assertLocalFolder(parent);
+  assertLocalFolder(parent); // before the name checks, as the contract was
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!name) throw new HttpError(400, 'folder name required');
   if (name === '.' || name === '..' || /[\\/:*?"<>|]/.test(name)) {
     throw new HttpError(400, 'invalid folder name: ' + name);
   }
-  let stat;
-  try {
-    stat = await fs.promises.stat(parent);
-  } catch (err) {
-    console.error('createFolder:', parent, err.code);
-    throw new HttpError(400, 'parent folder not found');
-  }
-  if (!stat.isDirectory()) throw new HttpError(400, 'parent is not a folder');
+  await requireDirectory(parent, 'createFolder',
+    'parent folder not found', 'parent is not a folder');
   const target = path.join(parent, name);
   try {
     await fs.promises.mkdir(target);
