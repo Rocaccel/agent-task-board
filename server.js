@@ -327,6 +327,10 @@ function sse(req, res, url) {
   if (sseClients >= MAX_SSE_CLIENTS) {
     throw new HttpError(503, 'too many live connections');
   }
+  // Read before taking a slot: a read error must fail the request outright
+  // instead of leaking a cap entry and a folder watcher that only the close
+  // handler below would release.
+  const board = readBoard(folder);
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache',
@@ -337,12 +341,12 @@ function sse(req, res, url) {
   const st = folderState(folder);
   st.clients.add(res);
   sseClients++;
-  sendEvent(res, { type: 'board', board: readBoard(folder) });
   req.on('close', () => {
     sseClients--;
     st.clients.delete(res);
     if (st.clients.size === 0) releaseFolder(folder, st);
   });
+  sendEvent(res, { type: 'board', board });
 }
 
 // DNS rebinding: a hostile domain re-resolved to 127.0.0.1 would make these

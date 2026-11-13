@@ -860,6 +860,27 @@ def main():
             for r in raw:
                 r.close()
 
+            # a read error at connect time must fail the request instead of
+            # leaking a cap slot and a folder watcher: cleanup used to be
+            # registered only after the initial board read
+            broken = FOLDER / "brokentarget"
+            broken.mkdir(exist_ok=True)
+            (broken / "TODO.md").mkdir(exist_ok=True)  # a directory: EISDIR
+            end = time.time() + 4.0
+            while time.time() < end and api_state(PORT)["sse"] != 1:
+                time.sleep(0.1)  # let the closed streams above finish
+            for _ in range(3):
+                try:
+                    sse_open(PORT, broken).close()
+                except Exception:
+                    pass  # the failed connect is the expected outcome
+            st = api_state(PORT)
+            leak = next((f for f in st["folders"]
+                         if f["folder"].lower() == str(broken).lower()), None)
+            check("SSE read error leaks no slot and no watcher",
+                  st["sse"] == 1 and leak is None, (st["sse"], leak))
+            shutil.rmtree(broken, ignore_errors=True)
+
             # 37. the open project's folder disappears: reloading the page
             #     fails to load it and the board must not keep the previous
             #     project's cards on screen
