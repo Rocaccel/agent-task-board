@@ -106,7 +106,7 @@
     }));
   }
 
-  function post(body) {
+  function post(body, consumed) {
     body.folder = folder;
     body.rev = boardRev;
     mutationInFlight++;
@@ -114,11 +114,13 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-    }, 'request failed').then((j) => render(j)).catch((err) => {
+    }, 'request failed').then((j) => render(j, { consumed: consumed })).catch((err) => {
       if (err.status === 409 && err.body && err.body.board) {
         // someone else (agent, editor, other tab) changed the file since this
-        // board was rendered: reload their version instead of writing blind
-        render(err.body.board);
+        // board was rendered: show their version instead of writing blind,
+        // keep every open input (keep={}) and say the action was refused
+        render(err.body.board, {});
+        notice('Board changed elsewhere — your action was not applied', true);
         return;
       }
       notice(err.message, true);
@@ -326,7 +328,58 @@
     if (pendingBoard && !inputWindowOpen()) render(pendingBoard);
   }
 
-  function render(board) {
+  // A mutation response re-renders the board while the user may be typing.
+  // capture/restore rebuilds the DOM yet keeps every open add form and
+  // inline editor — minus the input whose submission just succeeded.
+  function captureInputs() {
+    const forms = [...document.querySelectorAll('.add:not([hidden])')].map((f) => ({
+      section: f.dataset.section,
+      value: f.querySelector('input').value,
+    }));
+    const editors = [...document.querySelectorAll('textarea.edit')].map((ta) => {
+      const task = ta.closest('.task');
+      return task && {
+        section: task.dataset.section,
+        raw: task.dataset.raw,
+        value: ta.value,
+        start: ta.selectionStart,
+        end: ta.selectionEnd,
+      };
+    }).filter(Boolean);
+    return { forms, editors };
+  }
+
+  function restoreInputs(saved, consumed) {
+    for (const f of saved.forms) {
+      if (consumed && consumed.kind === 'add' && consumed.section === f.section) continue;
+      const form = [...boardEl.querySelectorAll('.add')]
+        .find((el) => el.dataset.section === f.section);
+      if (!form) continue;
+      form.hidden = false;
+      const input = form.querySelector('input');
+      input.value = f.value;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+    for (const e of saved.editors) {
+      if (consumed && consumed.kind === 'edit' &&
+          consumed.section === e.section && consumed.raw === e.raw) continue;
+      const task = [...boardEl.querySelectorAll('.task')]
+        .find((t) => t.dataset.section === e.section && t.dataset.raw === e.raw);
+      if (!task) continue;
+      startEdit(task);
+      const ta = task.querySelector('textarea.edit');
+      ta.value = e.value;
+      ta.dispatchEvent(new Event('input')); // re-run autosize for the typed text
+      ta.setSelectionRange(e.start, e.end);
+    }
+  }
+
+  // keep: mutation responses pass an object so open inputs survive the
+  // rebuild (keep.consumed names the submitted one to drop); plain renders
+  // (project load, SSE flush) pass nothing and rebuild from scratch.
+  function render(board, keep) {
+    const saved = keep ? captureInputs() : null;
     pendingBoard = null;
     boardRev = board.rev || '';
     renderStats(board);
@@ -356,6 +409,7 @@
         sec.tasks.map((t) => taskHtml(t, name)).join('') + '</div>' +
         '</section>';
     }).join('');
+    if (saved) restoreInputs(saved, keep.consumed);
     if (!board.exists) {
       notice('TODO.md not found in ' + board.folder + ' — add a task to create it.');
     } else if (!noticeEl.classList.contains('error')) {
@@ -422,7 +476,8 @@
           section: task.dataset.section,
           index: Number(task.dataset.index),
           text,
-        }).catch(() => { body.innerHTML = saved; });
+        }, { kind: 'edit', section: task.dataset.section, raw: task.dataset.raw })
+          .catch(() => { body.innerHTML = saved; });
       });
     }
     input.addEventListener('click', (e) => e.stopPropagation());
@@ -461,7 +516,8 @@
     const input = form.querySelector('input');
     const text = input.value.trim();
     if (!text) return;
-    post({ action: 'add', section: form.dataset.section, text })
+    post({ action: 'add', section: form.dataset.section, text },
+      { kind: 'add', section: form.dataset.section })
       .then(() => { input.value = ''; })
       .catch(() => {});
   });
