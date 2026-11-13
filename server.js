@@ -32,7 +32,7 @@ let sseClients = 0; // live SSE connections across all folders
 function folderState(folder) {
   let st = states.get(folder);
   if (!st) {
-    st = { clients: new Set(), watcher: null, lastContent: null, timer: null };
+    st = { clients: new Set(), watcher: null, lastContent: null, timer: null, retries: 0 };
     states.set(folder, st);
     startWatch(folder, st);
   }
@@ -64,12 +64,21 @@ function startWatch(folder, st) {
 
 function notifyIfChanged(folder, st) {
   if (states.get(folder) !== st) return; // released while the event was queued
-  let content = null;
+  let content;
   try {
     content = readTodo(folder);
   } catch (err) {
-    console.error(err.message);
+    // A transient lock (rename swap, open handle) is not "file gone":
+    // keep the last good board on screen and retry a few times — a
+    // permanent failure stops instead of looping.
+    console.error('notifyIfChanged:', err.message);
+    if (st.retries < 5) {
+      st.retries++;
+      st.timer = setTimeout(() => notifyIfChanged(folder, st), 100);
+    }
+    return;
   }
+  st.retries = 0;
   if (content === st.lastContent) return;
   st.lastContent = content;
   broadcast(st, buildBoard(folder, content));

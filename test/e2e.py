@@ -3,6 +3,7 @@
 # folder picker, folder creation.
 # Self-contained: starts its own server instance on PORT 3011.
 # Run: python test/e2e.py   (requires playwright + chromium or Edge)
+import msvcrt
 import os
 import pathlib
 import json
@@ -535,6 +536,47 @@ def main():
                 check("SSE pushes external edit to browser", True)
             except Exception as e:
                 check("SSE pushes external edit to browser", False, e)
+
+            # a transient lock on the file must not blank the board: hold a
+            # byte-range lock on byte 0, change the file through a second
+            # handle so the watcher fires while every read fails, and require
+            # the last good board to stay on screen until the lock drops
+            locked = False
+            whole = (FOLDER / "TODO.md").read_bytes()
+            changed = whole.replace(
+                b"## Backlog\n", b"## Backlog\n- Changed under lock @low\n", 1)
+            with open(FOLDER / "TODO.md", "r+b") as lf:
+                lf.seek(0)
+                try:
+                    msvcrt.locking(lf.fileno(), msvcrt.LK_NBLCK, 1)
+                    locked = True
+                except OSError as e:
+                    check("locked file read keeps the board on screen", False, e)
+                if locked:
+                    # byte 0 stays locked, bytes 1.. are free to rewrite:
+                    # the closed second handle fires the folder watcher
+                    with open(FOLDER / "TODO.md", "r+b") as w:
+                        w.seek(1)
+                        w.write(changed[1:])
+                        w.flush()
+                    time.sleep(1.5)  # debounce 80ms + the retry window
+                    on_screen = page.locator(
+                        ".task", has_text="External push").count() == 1
+                    no_vanish = "not found" not in page.locator(
+                        "#notice").inner_text()
+                    check("locked file read keeps the board on screen",
+                          on_screen and no_vanish, (on_screen, no_vanish))
+                    lf.seek(0)
+                    msvcrt.locking(lf.fileno(), msvcrt.LK_UNLCK, 1)
+            # recovery: once the lock is gone the next external change lands
+            txt = read_todo()
+            write_todo(txt.replace(
+                "## Backlog\n", "## Backlog\n- Lock recovered @low\n", 1))
+            try:
+                page.locator(".task", has_text="Lock recovered").wait_for(timeout=4000)
+                check("board updates after the lock drops", True)
+            except Exception as e:
+                check("board updates after the lock drops", False, e)
 
             # 20. an external update must not wipe an open editor
             edit_card = page.locator(".task", has_text="Fresh task from UI").first
