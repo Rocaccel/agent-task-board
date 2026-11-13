@@ -186,11 +186,15 @@ function sendJson(res, status, obj) {
 // — application/json forces a CORS preflight a hostile page cannot send
 // as a "simple request". Requests without an Origin (curl, tests) pass the
 // first check; the server binds to loopback anyway.
-function assertMutationRequest(req) {
+function assertOrigin(req) {
   const origin = req.headers.origin;
   if (origin !== undefined && !ALLOWED_ORIGINS.has(origin)) {
     throw new HttpError(403, 'cross-origin requests are not allowed');
   }
+}
+
+function assertMutationRequest(req) {
+  assertOrigin(req);
   const type = req.headers['content-type'] || '';
   if (!type.startsWith('application/json')) {
     throw new HttpError(415, 'Content-Type: application/json required');
@@ -373,12 +377,16 @@ const server = http.createServer(async (req, res) => {
   try {
     assertLocalHost(req);
     const url = new URL(req.url, 'http://localhost');
+    // A foreign page can still fire these GETs (img tags, no-cors fetch):
+    // they open a watcher, pin a slot or read paths — same Origin rule.
     if (url.pathname === '/events') {
       if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
+      assertOrigin(req);
       return await sse(req, res, url);
     }
     if (url.pathname === '/api/folders') {
       if (req.method === 'GET') {
+        assertOrigin(req);
         return sendJson(res, 200, await listFolders(url.searchParams.get('path') || ''));
       }
       if (req.method === 'POST') {
@@ -390,6 +398,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/board') {
       if (req.method === 'GET') {
+        assertOrigin(req);
         const folder = await resolveFolder(url.searchParams.get('folder'));
         return sendJson(res, 200, readBoard(folder));
       }

@@ -135,6 +135,21 @@ def post_raw(payload, origin=None, ctype="application/json"):
         return 0
 
 
+def get_raw(path, origin=None, timeout=5):
+    """GET a raw URL, optionally carrying a foreign Origin, to probe the
+    same-origin guard on read routes that touch the fs or the watcher."""
+    headers = {"Origin": origin} if origin else {}
+    req = urllib.request.Request(
+        "http://localhost:%d%s" % (PORT, path), headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except OSError:
+        return 0
+
+
 def wait_file(marker, timeout=5.0):
     end = time.time() + timeout
     while time.time() < end:
@@ -450,6 +465,18 @@ def main():
             check("cross-origin POST refused with 403",
                   post_raw('{"action":"nope"}',
                            origin="https://evil.example") == 403)
+            # the same rule on reads with effects or path access: a foreign
+            # page must not open an SSE stream (watcher + slot), walk folders
+            # or pull a board by URL
+            check("cross-origin SSE refused with 403",
+                  get_raw("/events?folder=" + urllib.parse.quote(str(FOLDER)),
+                          origin="https://evil.example") == 403)
+            check("cross-origin board read refused with 403",
+                  get_raw("/api/board?folder=" + urllib.parse.quote(str(FOLDER)),
+                          origin="https://evil.example") == 403)
+            check("cross-origin folder list refused with 403",
+                  get_raw("/api/folders?path=" + urllib.parse.quote(str(FOLDER)),
+                          origin="https://evil.example") == 403)
             check("non-JSON content type refused with 415",
                   post_raw('{"action":"nope"}', ctype="text/plain") == 415)
             check("well-formed local POST passes the CSRF guards",
