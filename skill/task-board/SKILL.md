@@ -41,6 +41,10 @@ there and copy the folder over the installed copy to keep them in sync.
 > run `push` only when the user explicitly asks for it — a failed push with no
 > `origin` remote is expected and must not be "fixed" on its own.
 
+> **Rule (2026-11-14): commits that touch `TODO.md` get a fixed message.**
+> If the changes being committed concern `TODO.md`, the commit message is
+> exactly `изменение TODO.md` — nothing else, no extra words.
+
 > **Rule (2026-11-11): pick Backlog tasks by priority, highest first.**
 > When choosing the next task to work on, take `@high` cards first, then
 > `@mid`, then `@low`, then untagged cards — ties keep file order. If no
