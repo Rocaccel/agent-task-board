@@ -430,7 +430,7 @@
         '" title="Sort by priority" aria-label="sort by priority">⇅</button>' +
         '<span class="count">' + sec.tasks.length + '</span></span></h2>' +
         '<form class="add" data-section="' + esc(name) + '" hidden>' +
-        '<input placeholder="+ Add task" maxlength="300" spellcheck="false"></form>' +
+        '<input placeholder="+ Add task" maxlength="600" spellcheck="false"></form>' +
         '<div class="list" data-section="' + esc(name) + '">' +
         sec.tasks.map((t) => taskHtml(t, name)).join('') + '</div>' +
         '</section>';
@@ -467,7 +467,7 @@
     const input = document.createElement('textarea');
     input.className = 'edit';
     input.value = task.dataset.raw;
-    input.maxLength = 300;
+    input.maxLength = 600;
     input.spellcheck = false;
     body.innerHTML = '';
     body.appendChild(input);

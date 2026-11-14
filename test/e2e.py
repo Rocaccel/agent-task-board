@@ -336,6 +336,9 @@ def main():
                   page.locator('.add[data-section="Backlog"]').is_hidden())
             add_btn.click()
             check("+ button opens the add form", form.is_visible())
+            check("add input caps a card at 600 chars",
+                  form.get_attribute("maxlength") == "600",
+                  form.get_attribute("maxlength"))
             form.fill("Fresh task from UI")
             form.press("Enter")
             check("add task writes to file", wait_file("- Fresh task from UI"))
@@ -429,6 +432,9 @@ def main():
             check("pencil opens inline editor",
                   edit_input.input_value() == "Fresh task from UI",
                   edit_input.input_value())
+            check("edit textarea caps a card at 600 chars",
+                  edit_input.evaluate("el => el.maxLength") == 600,
+                  edit_input.evaluate("el => el.maxLength"))
             edit_input.press("Escape")
             check("Escape cancels edit",
                   page.locator(".task textarea.edit").count() == 0
