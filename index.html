@@ -621,12 +621,13 @@
   boardEl.addEventListener('focusout', (e) => {
     const input = e.target.closest('.add input');
     if (!input) return;
-    // hide once focus really left the form (not into its own DOM)
+    // A form with text in it stays open until the user presses Enter (save)
+    // or Escape (cancel) — clicking elsewhere must not silently drop the
+    // typed text. Empty forms hide as soon as focus leaves.
     setTimeout(() => {
       const form = input.closest('.add');
-      if (form && !form.contains(document.activeElement)) {
+      if (form && !form.contains(document.activeElement) && !input.value.trim()) {
         form.hidden = true;
-        input.value = '';
         flushPending();
       }
     }, 0);
