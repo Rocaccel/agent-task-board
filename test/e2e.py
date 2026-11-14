@@ -399,26 +399,19 @@ def main():
             #      side of it
             # the same staleness through the UI: type into the add form, let
             # the file change outside (the SSE update queues behind the open
-            # form), submit — the client must announce the refusal, keep the
-            # typed text and adopt the fresh board for a retry
+            # form), submit — the client auto-retries once on 409 for 'add',
+            # adopts the fresh board and saves the typed text
             add_btn.click()
             form.fill("Typed before the external change")
             write_todo(read_todo().replace(
                 "## Backlog\n", "## Backlog\n- External before 409\n", 1))
             time.sleep(1.0)  # the SSE update arrives and is queued
             form.press("Enter")
-            time.sleep(0.5)
-            check("UI 409 shows a notice, keeps typed text, refreshes the board",
-                  page.locator("#notice").is_visible()
-                  and "not applied" in page.locator("#notice").inner_text()
-                  and page.locator('.add[data-section="Backlog"]').is_visible()
-                  and form.input_value() == "Typed before the external change"
+            time.sleep(1.0)  # auto-retry happens here
+            check("UI 409 auto-retries add and saves typed text",
+                  wait_file("- Typed before the external change")
                   and page.locator(
-                      ".task", has_text="External before 409").count() == 1,
-                  (page.locator("#notice").inner_text(), form.input_value()))
-            form.press("Enter")
-            check("retry after 409 succeeds",
-                  wait_file("- Typed before the external change"))
+                      ".task", has_text="External before 409").count() == 1)
 
             # 14-16. request guards, Host rule, folder wording and newline
             #        section names moved to test/api.py (no browser needed)

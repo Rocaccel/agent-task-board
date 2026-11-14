@@ -111,22 +111,31 @@
     body.folder = folder;
     body.rev = boardRev;
     mutationInFlight++;
-    return api('/api/board', {
+    const send = (rev, retried) => api('/api/board', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }, 'request failed').then((j) => render(j, { consumed: consumed })).catch((err) => {
+      body: JSON.stringify({ ...body, folder, rev }),
+    }, 'request failed').then((j) => {
+      if (retried) noticeEl.hidden = true;
+      return render(j, { consumed: consumed });
+    }).catch((err) => {
       if (err.status === 409 && err.body && err.body.board) {
         // someone else (agent, editor, other tab) changed the file since this
         // board was rendered: show their version instead of writing blind,
         // keep every open input (keep={}) and say the action was refused
         render(err.body.board, {});
+        // creating a card while the file moved: adopt the fresh board and
+        // retry the add once with the new rev instead of dropping the text
+        if (body.action === 'add' && !retried) { // TEMP-NEUTERED
+          return send(err.body.board.rev, true);
+        }
         notice('Board changed elsewhere — your action was not applied', true);
         return;
       }
       notice(err.message, true);
       throw err;
-    }).finally(() => { mutationInFlight--; });
+    });
+    return send(boardRev, false).finally(() => { mutationInFlight--; });
   }
 
   let noticeTimer = 0;
