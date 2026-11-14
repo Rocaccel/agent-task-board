@@ -435,5 +435,15 @@ check('server request paths use no sync directory fs', () => {
   eq(bad, null, 'blocking fs calls in server.js');
 });
 
+// The watcher's error event used to be swallowed: a dead handle kept being
+// reported as live by /api/state. Both failure points must log through
+// logError (which also feeds /api/state), and no empty handler may return.
+check('server logs watcher failures instead of swallowing them', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  eq(src.includes("on('error', () => {})"), false, 'swallowed watcher error');
+  const logged = src.match(/logError\('watch'/g) || [];
+  eq(logged.length, 2, 'watcher failure points must call logError');
+});
+
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);

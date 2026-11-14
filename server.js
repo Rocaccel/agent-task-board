@@ -29,6 +29,20 @@ const MAX_SSE_CLIENTS = Number(process.env.MAX_SSE_CLIENTS) || 64;
 const states = new Map(); // folder -> { clients:Set, watcher, lastContent, timer }
 let sseClients = 0; // live SSE connections across all folders
 
+// Recent refusals and watcher failures: printed now and kept for /api/state,
+// so the diagnostic view shows what the server rejected instead of hiding it.
+const errors = [];
+const MAX_ERRORS = 20;
+function logError(kind, detail) {
+  const line = String(detail).replace(/[\r\n]+/g, ' ');
+  console.error(kind + ':', line);
+  errors.push({ kind, detail: line });
+  if (errors.length > MAX_ERRORS) errors.shift();
+}
+function logHttp(req, err) {
+  logError('http', err.status + ' ' + req.method + ' ' + req.url + ' ' + err.message);
+}
+
 function folderState(folder) {
   let st = states.get(folder);
   if (!st) {
@@ -56,9 +70,12 @@ function startWatch(folder, st) {
       clearTimeout(st.timer);
       st.timer = setTimeout(() => notifyIfChanged(folder, st), 80);
     });
-    st.watcher.on('error', () => {});
+    st.watcher.on('error', (err) => {
+      st.watcher = null; // the handle is dead: /api/state must not claim it
+      logError('watch', folder + ' ' + err.message);
+    });
   } catch (err) {
-    console.error('watch failed for', folder, err.message);
+    logError('watch', folder + ' ' + err.message);
   }
 }
 
@@ -180,7 +197,10 @@ function readBody(req) {
         if (!over) {
           over = true;
           chunks.length = 0; // discard: the limit exists to bound memory
-          stall = setTimeout(() => req.destroy(), 10000).unref();
+          stall = setTimeout(() => {
+            logError('stall', 'client stopped sending after the body limit: ' + req.url);
+            req.destroy();
+          }, 10000).unref();
           reject(new HttpError(413, 'body too large'));
         }
         return;
@@ -364,6 +384,9 @@ const server = http.createServer(async (req, res) => {
           // Any 409 here is the rev check failing: match the status, not
           // the wording — rephrasing the message must not lose the board.
           if (err instanceof HttpError && err.status === 409) {
+            // the branch answers inline, before the outer catch: log here or
+            // the most common refusal never reaches the log or /api/state
+            logHttp(req, err);
             return sendJson(res, 409, { error: err.message, board: readBoard(folder) });
           }
           throw err;
@@ -380,6 +403,7 @@ const server = http.createServer(async (req, res) => {
       }
       return sendJson(res, 200, {
         sse: sseClients,
+        errors: errors.slice(),
         folders: [...states.entries()].map(([folder, st]) => ({
           folder,
           watcher: !!st.watcher,
@@ -390,7 +414,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(url.pathname, res);
     throw new HttpError(405, 'method not allowed');
   } catch (err) {
-    if (err instanceof HttpError) return sendJson(res, err.status, { error: err.message });
+    if (err instanceof HttpError) {
+      logHttp(req, err);
+      return sendJson(res, err.status, { error: err.message });
+    }
     console.error(err);
     if (!res.headersSent) sendJson(res, 500, { error: 'internal error' });
     else res.end();

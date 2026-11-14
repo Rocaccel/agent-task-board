@@ -233,6 +233,49 @@ def main():
         check("move into newline section name refused with 400",
               code == 400, (code, body))
 
+        # 9. every refusal is visible where operators look: /api/state keeps
+        #    the recent refusals instead of hiding them (kinds: http, stall,
+        #    watch — the last 20 entries)
+        st = json.loads(get_raw("/api/state")[1])
+        kinds = [(e.get("kind"), e.get("detail", ""))
+                 for e in st.get("errors", [])]
+        check("refusals recorded on /api/state",
+              any(k == "http" and d.startswith("409") for k, d in kinds)
+              and any(k == "http" and d.startswith("413") for k, d in kinds),
+              kinds[-5:])
+
+        # a client that trips the body limit and keeps trickling bytes holds
+        # the connection open (an idle one would be reaped by keep-alive
+        # first) until the stall timer cuts it — the cut must be recorded too
+        s = socket.create_connection(("127.0.0.1", PORT), timeout=30)
+        try:
+            head = ("POST /api/board HTTP/1.1\r\nHost: localhost:%d\r\n"
+                    "Content-Type: application/json\r\n"
+                    "Content-Length: 2000000\r\n\r\n" % PORT)
+            s.sendall(head.encode("ascii") + b'{"x": "' + b"y" * 1050000)
+            s.settimeout(0.4)
+            cut = False
+            until = time.time() + 13
+            while time.time() < until:
+                try:
+                    if not s.recv(4096):
+                        cut = True
+                        break
+                except socket.timeout:
+                    # stay busy so keep-alive cannot close first: only the
+                    # stall timer may end this connection
+                    s.sendall(b".")
+                except OSError:
+                    cut = True
+                    break
+            check("trickling client is cut by the stall timer", cut, "still open")
+        finally:
+            s.close()
+        st = json.loads(get_raw("/api/state")[1])
+        check("stall cut recorded on /api/state",
+              any(e.get("kind") == "stall" for e in st.get("errors", [])),
+              st.get("errors", [])[-3:])
+
         print("\n%d/%d passed" % (passed, passed + failed))
         return 1 if failed else 0
     finally:

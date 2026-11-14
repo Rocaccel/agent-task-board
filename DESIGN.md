@@ -113,7 +113,7 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
 - `GET /api/folders?path=...` → `{ path, parent, home, drives: [...], dirs: [{ name, path }] }` — empty `path` starts at the home directory
 - `POST /api/folders` with JSON `{ parent, name }` → `{ path }` of the created folder; `409` if it already exists
 - `GET /events?folder=...` → SSE stream, each message `{ type: "board", board }`; once `MAX_SSE_CLIENTS` (default 64) streams are open the next one gets `503`
-- `GET /api/state` → `{ sse, folders: [{ folder, watcher, clients }] }` — diagnostics for tests and operators
+- `GET /api/state` → `{ sse, errors: [{ kind, detail }], folders: [{ folder, watcher, clients }] }` — diagnostics for tests and operators; `errors` keeps the last 20 refusals (`http`, `stall`, `watch`), and a watcher that failed reports `watcher: false`
 - Errors: `400` invalid input or unknown folder, `403` cross-origin or unreadable folder, `405` wrong method, `409` folder exists or stale `rev`, `413` body too large, `415` wrong content type, `503` SSE cap
 
 ## Real-time Update Flow

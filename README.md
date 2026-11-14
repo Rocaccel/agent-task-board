@@ -85,7 +85,7 @@ node server.js
 | `GET` | `/events?folder=…` | SSE-поток: начальное состояние и все изменения |
 | `GET` | `/api/folders?path=…` | папки, родитель, домашняя папка, диски |
 | `POST` | `/api/folders` | создать папку: `{"parent": "…", "name": "…"}` |
-| `GET` | `/api/state` | диагностика: живые SSE-подключения и watcher'ы папок |
+| `GET` | `/api/state` | диагностика: живые SSE-подключения, watcher'ы папок и последние отказы |
 
 Действия `POST /api/board`. Тело: `{"folder": "…", "rev": "…", "action": …}` — `rev` приходит из последней полученной доски:
 
@@ -116,9 +116,9 @@ node server.js
 ## Тесты
 
 ```bash
-node test/unit.js            # 48 проверок: доменная логика lib.js и правила структуры server.js
-python test/api.py           # 23 проверки HTTP-контракта без браузера, сервер поднимается сам на :3012
-python test/e2e.py          # Playwright: 92 проверок интерфейса, сервер поднимается сам на :3011
+node test/unit.js            # 49 проверок: доменная логика lib.js и правила структуры server.js
+python test/api.py           # 26 проверок HTTP-контракта без браузера, сервер поднимается сам на :3012
+python test/e2e.py          # Playwright: 93 проверки интерфейса, сервер поднимается сам на :3011
 python test/skill.py        # 61 проверка скрипта board.py
 node test/sse.js <проект>   # SSE: начальное состояние и пуш при правке файла
 python test/reconnect.py    # переподключение SSE после рестарта сервера (:3010)

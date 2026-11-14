@@ -863,6 +863,10 @@ def main():
                 refused = e.code == 503
             check("SSE connection cap refuses the extra client",
                   st["sse"] == 5 and refused, st["sse"])
+            errs = api_state(PORT).get("errors", [])
+            check("SSE cap refusal recorded on /api/state",
+                  any(e["kind"] == "http" and e["detail"].startswith("503")
+                      for e in errs), errs[-3:])
             for r in raw:
                 r.close()
 
