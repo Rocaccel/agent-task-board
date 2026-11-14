@@ -65,6 +65,7 @@
   let lastMutationClick = 0; // cooldown so a double-click cannot fire a card mutation twice
   let boardRev = '';         // rev of the board currently on screen; echoed with every mutation
   let loadSeq = 0;       // guards against stale fetches when switching tabs
+  let failedLoad = null; // copy of a failed load: { folder, message } for Retry
   let pickerParent = '';
   let pendingBoard = null; // external SSE update deferred while an input is open
 
@@ -128,11 +129,15 @@
     }).finally(() => { mutationInFlight--; });
   }
 
-  function notice(text, isError) {
+  let noticeTimer = 0;
+  function notice(text, isError, sticky) {
     noticeEl.hidden = false;
     noticeEl.textContent = text;
     noticeEl.classList.toggle('error', !!isError);
-    if (isError) setTimeout(() => { noticeEl.hidden = true; }, 4000);
+    clearTimeout(noticeTimer);
+    // an error fades after 4s — except a sticky one: after a failed load
+    // the board stays empty, so its reason must stay on screen too
+    if (isError && !sticky) noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 4000);
   }
 
   // ---------- tabs ----------
@@ -161,6 +166,14 @@
     connEl.hidden = false;
     document.title = tabName(folder) + ' — Task Board';
 
+    loadBoard();
+  }
+
+  // One load request for activate() and for the Retry button. A failure is
+  // its own state — folder, reason and Retry — because the generic empty
+  // state would claim "No project open" while a project is open, just
+  // unreachable, and it would drop the reason.
+  function loadBoard() {
     const seq = ++loadSeq;
     if (es) { es.close(); es = null; }
     connEl.classList.replace('on', 'off');
@@ -172,6 +185,10 @@
       undefined, 'request failed')
       .then((j) => {
         if (seq !== loadSeq) return;
+        failedLoad = null;
+        // a successful load clears the sticky error notice
+        noticeEl.hidden = true;
+        noticeEl.classList.remove('error');
         render(j);
         connect();
       })
@@ -179,9 +196,18 @@
         if (seq !== loadSeq) return;
         // the project failed to load (folder gone, server error): the board
         // must not keep showing the previous project's cards
-        renderEmpty();
-        notice(err.message, true);
+        failedLoad = { folder, message: err.message };
+        renderFailed();
+        notice(err.message, true, true);
       });
+  }
+
+  function renderFailed() {
+    statsEl.innerHTML = '';
+    boardEl.innerHTML =
+      '<div class="empty failed"><p>Failed to load ' + esc(failedLoad.folder) + '</p>' +
+      '<p class="reason">' + esc(failedLoad.message) + '</p>' +
+      '<button id="retry-load" type="button">Retry</button></div>';
   }
 
   function openFolder(raw) {
@@ -550,6 +576,10 @@
     }
     if (e.target.id === 'empty-add') {
       openPicker();
+      return;
+    }
+    if (e.target.id === 'retry-load') {
+      loadBoard(); // re-issue the load request for the same folder
       return;
     }
     if (Date.now() - lastDragEnd < 250) return;

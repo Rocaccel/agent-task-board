@@ -899,6 +899,45 @@ def main():
                   and "folder not found" in page.locator("#notice").inner_text(),
                   page.locator("#notice").inner_text())
 
+            # 37 (cont.) the failure is its own state: folder, reason and a
+            #      Retry button — not the generic "No project open" — and the
+            #      error notice must not fade out by itself
+            check("failed load shows its own state with a Retry button",
+                  page.locator("#retry-load").is_visible()
+                  and "created-in-test" in page.locator("#board .empty").inner_text(),
+                  page.locator("#board").inner_text()[:120])
+            time.sleep(4.5)  # every error notice used to hide after 4s
+            check("failed-load notice does not fade by itself",
+                  page.locator("#notice").is_visible()
+                  and "folder not found" in page.locator("#notice").inner_text(),
+                  page.locator("#notice").inner_text())
+
+            # 37 (cont.) Retry re-issues the load request for the same
+            #      folder: bring the folder back and the board loads without
+            #      a page reload
+            (FOLDER / "created-in-test").mkdir(exist_ok=True)
+            (FOLDER / "created-in-test" / "TODO.md").write_text(
+                "# Tasks\n\n## Backlog\n- Back after retry\n",
+                encoding="utf-8", newline="\n")
+            try:
+                page.click("#retry-load", timeout=2000)
+                clicked = True
+            except Exception:
+                clicked = False
+            loaded = False
+            end = time.time() + 5.0
+            while time.time() < end:
+                if page.locator(
+                        "#board .task", has_text="Back after retry").count() == 1:
+                    loaded = True
+                    break
+                time.sleep(0.2)
+            check("Retry re-issues the load request",
+                  clicked and loaded
+                  and page.locator("#retry-load").count() == 0
+                  and page.locator("#notice").is_hidden(),
+                  (clicked, loaded, page.locator("#board").inner_text()[:80]))
+
             browser.close()
     finally:
         if srv.poll() is None:

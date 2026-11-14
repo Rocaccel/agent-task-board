@@ -145,6 +145,7 @@ Task board re-renders instantly
 ### Project tabs (browser-style)
 - Tab strip in the header: one tab per open project, folder name as the label, full path in the tooltip
 - Click a tab → switch: board loads, SSE reconnects, `?folder=` in the URL follows the active tab
+- A failed load (folder gone, server error) is its own state: the folder, the reason and a `Retry` button that re-issues the request; the error notice stays until a load succeeds
 - `✕` closes a tab; the neighbour becomes active; closing the last tab shows an empty state with "+ Open a project folder"
 - Tabs and the active tab persist in `localStorage` across reloads
 - Duplicate folders are not added — the existing tab activates instead
