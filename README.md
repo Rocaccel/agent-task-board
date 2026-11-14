@@ -117,13 +117,14 @@ node server.js
 
 ```bash
 node test/unit.js            # 48 проверок: доменная логика lib.js и правила структуры server.js
-python test/e2e.py          # Playwright: 105 проверок интерфейса, сервер поднимается сам на :3011
+python test/api.py           # 23 проверки HTTP-контракта без браузера, сервер поднимается сам на :3012
+python test/e2e.py          # Playwright: 87 проверок интерфейса, сервер поднимается сам на :3011
 python test/skill.py        # 61 проверка скрипта board.py
 node test/sse.js <проект>   # SSE: начальное состояние и пуш при правке файла
 python test/reconnect.py    # переподключение SSE после рестарта сервера (:3010)
 ```
 
-Для `e2e.py` и `reconnect.py` нужны Python, Playwright и браузер Edge или Chromium.
+Для `e2e.py` и `reconnect.py` нужны Python, Playwright и браузер Edge или Chromium. `api.py` обходится без браузера.
 
 ## Интеграция с агентом
 

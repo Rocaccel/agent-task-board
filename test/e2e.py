@@ -8,7 +8,6 @@ import os
 import pathlib
 import json
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -107,16 +106,6 @@ def write_todo(text):
     raise AssertionError("TODO.md stayed locked for writing")
 
 
-def probe_host(host_header, path="/"):
-    """Send a raw HTTP request with an arbitrary Host header (to forge a
-    rebound domain) and return the response status as a string."""
-    with socket.create_connection(("127.0.0.1", PORT), timeout=5) as s:
-        s.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n"
-                   % (path, host_header)).encode("ascii"))
-        head = s.recv(128).decode("ascii", "replace")
-    return head.split(" ")[1] if head.startswith("HTTP/") else "?"
-
-
 def post_raw(payload, origin=None, ctype="application/json"):
     """POST to the board API bypassing the browser, to probe request guards."""
     headers = {"Content-Type": ctype}
@@ -132,21 +121,6 @@ def post_raw(payload, origin=None, ctype="application/json"):
         return e.code
     except OSError:
         # the connection died before any response: never a valid status
-        return 0
-
-
-def get_raw(path, origin=None, timeout=5):
-    """GET a raw URL, optionally carrying a foreign Origin, to probe the
-    same-origin guard on read routes that touch the fs or the watcher."""
-    headers = {"Origin": origin} if origin else {}
-    req = urllib.request.Request(
-        "http://localhost:%d%s" % (PORT, path), headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.status
-    except urllib.error.HTTPError as e:
-        return e.code
-    except OSError:
         return 0
 
 
@@ -417,25 +391,9 @@ def main():
                   "%d -> %d" % (cnt_before, cnt_after))
 
             # 13. a mutation carrying a stale rev must be refused with 409
-            #      plus the current board, leaving the file untouched
-            stale = page.evaluate("""async (f) => {
-              const r = await fetch('/api/board', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ folder: f, rev: 'stale-rev',
-                  action: 'add', section: 'Backlog', text: 'Must not appear' })
-              });
-              const j = await r.json();
-              return { status: r.status, error: j.error,
-                       hasBoard: !!(j.board && j.board.sections),
-                       rev: j.board && j.board.rev };
-            }""", str(FOLDER))
-            check("stale rev refused with 409 and current board",
-                  stale["status"] == 409 and stale["hasBoard"] and stale["rev"],
-                  stale)
-            check("stale rev leaves the file untouched",
-                  "Must not appear"
-                  not in read_todo())
+            #      plus the current board, leaving the file untouched —
+            #      the raw branch lives in test/api.py, here is the client
+            #      side of it
             # the same staleness through the UI: type into the add form, let
             # the file change outside (the SSE update queues behind the open
             # form), submit — the client must announce the refusal, keep the
@@ -459,87 +417,8 @@ def main():
             check("retry after 409 succeeds",
                   wait_file("- Typed before the external change"))
 
-            # 14. CSRF guards: a foreign Origin and a non-JSON content type
-            #      are refused before the router; a well-formed local request
-            #      passes the guards and reaches it (unknown action -> 400)
-            check("cross-origin POST refused with 403",
-                  post_raw('{"action":"nope"}',
-                           origin="https://evil.example") == 403)
-            # the same rule on reads with effects or path access: a foreign
-            # page must not open an SSE stream (watcher + slot), walk folders
-            # or pull a board by URL
-            check("cross-origin SSE refused with 403",
-                  get_raw("/events?folder=" + urllib.parse.quote(str(FOLDER)),
-                          origin="https://evil.example") == 403)
-            check("cross-origin board read refused with 403",
-                  get_raw("/api/board?folder=" + urllib.parse.quote(str(FOLDER)),
-                          origin="https://evil.example") == 403)
-            check("cross-origin folder list refused with 403",
-                  get_raw("/api/folders?path=" + urllib.parse.quote(str(FOLDER)),
-                          origin="https://evil.example") == 403)
-            check("non-JSON content type refused with 415",
-                  post_raw('{"action":"nope"}', ctype="text/plain") == 415)
-            check("well-formed local POST passes the CSRF guards",
-                  post_raw(json.dumps(
-                      {"folder": str(FOLDER), "action": "nope"})) == 400)
-            # a body over the limit is refused with 413, and the response
-            # still reaches the client (the socket is not cut first)
-            check("oversized body refused with 413",
-                  post_raw('{"x": "' + 'y' * 1100000 + '"}') == 413)
-
-            # 15. Host must be loopback: a rebound domain cannot read
-            #      anything through the API
-            check("foreign Host header refused with 400",
-                  probe_host("evil.example") == "400")
-            check("loopback Host header accepted",
-                  probe_host("localhost:%d" % PORT) == "200")
-            # folder validation wording is part of the API contract: the
-            # shared directory check keeps each route's own messages
-            missing = str(FOLDER / "no-such-folder")
-            r = page.request.get("http://localhost:%d/api/board?folder=%s"
-                                 % (PORT, urllib.parse.quote(missing)))
-            check("missing folder answers folder not found",
-                  r.status == 400 and r.text().strip()
-                  == '{"error":"folder not found"}',
-                  (r.status, r.text()))
-            r = page.request.get("http://localhost:%d/api/board?folder=%s"
-                                 % (PORT, urllib.parse.quote(str(FOLDER / "TODO.md"))))
-            check("file as folder answers not a folder",
-                  r.status == 400 and r.text().strip()
-                  == '{"error":"not a folder"}',
-                  (r.status, r.text()))
-            r = page.request.post("http://localhost:%d/api/folders" % PORT,
-                                  data=json.dumps({"parent": missing, "name": "new"}),
-                                  headers={"Content-Type": "application/json"})
-            check("missing parent answers parent folder not found",
-                  r.status == 400 and r.text().strip()
-                  == '{"error":"parent folder not found"}',
-                  (r.status, r.text()))
-            r = page.request.post("http://localhost:%d/api/folders" % PORT,
-                                  data=json.dumps({"parent": str(FOLDER / "TODO.md"),
-                                                   "name": "new"}),
-                                  headers={"Content-Type": "application/json"})
-            check("file as parent answers parent is not a folder",
-                  r.status == 400 and r.text().strip()
-                  == '{"error":"parent is not a folder"}',
-                  (r.status, r.text()))
-
-            # 16. a newline inside a section name would split the file into
-            #      headings the caller never named: refused, file untouched
-            nl_add = post_raw(json.dumps(
-                {"folder": str(FOLDER), "action": "add",
-                 "section": "X\n## Injected", "text": "Sneaky task"}))
-            check("add with newline in section name refused with 400",
-                  nl_add == 400)
-            check("newline section name leaves the file untouched",
-                  "## Injected" not in read_todo()
-                  and "Sneaky task" not in read_todo())
-            nl_move = post_raw(json.dumps(
-                {"folder": str(FOLDER), "action": "move",
-                 "from": {"section": "Backlog", "index": 0},
-                 "to": {"section": "Y\n## Smuggled", "index": 0}}))
-            check("move into newline section name refused with 400",
-                  nl_move == 400)
+            # 14-16. request guards, Host rule, folder wording and newline
+            #        section names moved to test/api.py (no browser needed)
 
             # 17. inline edit: pencil opens textarea, Escape cancels, Enter saves
             fresh = page.locator(".task", has_text="Fresh task from UI")
