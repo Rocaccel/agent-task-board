@@ -1,8 +1,10 @@
 # Tests for the task-board skill script (OpenCode integration). The script
 # ships in the repo: skill/task-board/scripts/board.py (override with env
-# SKILL_BOARD_PY to test the installed copy). Self-contained, no server.
+# SKILL_BOARD_PY to test the installed copy; SKILL_INSTALL_DIR points the
+# drift check at another install location). Self-contained, no server.
 # Run: python test/skill.py
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -12,9 +14,9 @@ import subprocess
 import sys
 import tempfile
 
+REPO_SKILL = pathlib.Path(__file__).resolve().parents[1] / "skill" / "task-board"
 BOARD_PY = os.environ.get("SKILL_BOARD_PY") or str(
-    pathlib.Path(__file__).resolve().parents[1] /
-    "skill" / "task-board" / "scripts" / "board.py")
+    REPO_SKILL / "scripts" / "board.py")
 
 # One grammar manifest drives unit.js and this file: the canonical board
 # text below comes from it, and parse() is compared against it directly.
@@ -43,6 +45,20 @@ def run(*args, folder=None):
         cmd += ["--folder", str(folder)]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
     return r.returncode, r.stdout + r.stderr
+
+
+def tree_hashes(root):
+    """sha256 per skill file under root, keyed by its relative posix path.
+    Generated __pycache__ artifacts are not part of the skill and differ
+    between machines by embed path and timestamp."""
+    out = {}
+    if root.is_dir():
+        for p in sorted(root.rglob("*")):
+            if not p.is_file() or "__pycache__" in p.parts or p.suffix == ".pyc":
+                continue
+            out[p.relative_to(root).as_posix()] = hashlib.sha256(
+                p.read_bytes()).hexdigest()
+    return out
 
 
 def main():
@@ -318,6 +334,25 @@ def main():
         check("grammar stats: " + case["name"],
               code == 0 and all(w in out for w in want),
               out)
+
+    # ---- the installed skill copy must not drift from the repo version ----
+    # The agent runs the installed copy, so a stale one silently breaks the
+    # board commands. SKILL_INSTALL_DIR overrides the default location.
+    install = pathlib.Path(os.environ.get("SKILL_INSTALL_DIR") or
+                           pathlib.Path.home() / ".config" / "opencode" /
+                           "skills" / "task-board")
+    if install.is_dir():
+        inst = tree_hashes(install)
+        rep = tree_hashes(REPO_SKILL)
+        extra = sorted(set(inst) - set(rep))
+        missing = sorted(set(rep) - set(inst))
+        changed = sorted(f for f in set(inst) & set(rep) if inst[f] != rep[f])
+        check("installed skill copy matches the repo (no drift)",
+              not extra and not missing and not changed,
+              {"extra": extra, "missing": missing, "changed": changed})
+    else:
+        check("installed skill copy matches the repo (no drift)", False,
+              "not installed at " + str(install))
 
     print("\n%d/%d passed" % (passed, passed + failed))
     return 1 if failed else 0

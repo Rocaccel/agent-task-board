@@ -119,12 +119,12 @@ node server.js
 node test/unit.js            # 49 проверок: доменная логика lib.js и правила структуры server.js
 python test/api.py           # 26 проверок HTTP-контракта без браузера, сервер поднимается сам на :3012
 python test/e2e.py          # Playwright: 93 проверки интерфейса, сервер поднимается сам на :3011
-python test/skill.py        # 61 проверка скрипта board.py
+python test/skill.py        # 62 проверки скрипта board.py и отсутствия дрейфа установленной копии
 node test/sse.js <проект>   # SSE: начальное состояние и пуш при правке файла
 python test/reconnect.py    # переподключение SSE после рестарта сервера (:3010)
 ```
 
-Для `e2e.py` и `reconnect.py` нужны Python, Playwright и браузер Edge или Chromium. `api.py` обходится без браузера.
+Для `e2e.py` и `reconnect.py` нужны Python, Playwright и браузер Edge или Chromium. `api.py` обходится без браузера. `skill.py` сверяет установленный скилл с репозиторной копией, путь к установке задаётся `SKILL_INSTALL_DIR`.
 
 ## Интеграция с агентом
 
