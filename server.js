@@ -8,8 +8,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {
-  HttpError, FILE_NAMES, CANONICAL_SECTIONS, parseTodo,
-  applyAction, serialize, revOf, readTodo, buildBoard, readBoard, todoPath,
+  HttpError, FILE_NAMES, readTodo, buildBoard, readBoard,
+  mutate: libMutate,
 } = require('./lib');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -92,54 +92,12 @@ function broadcast(st, board) {
   for (const client of st.clients) sendEvent(client, { type: 'board', board });
 }
 
-// Write through a temp file + rename so a concurrent reader never sees a
-// half-written file (the temp name is filtered out by the folder watcher).
-// On Windows a reader holding the file briefly blocks the swap — retry for a
-// moment instead of failing the whole action.
-function sleepSync(ms) {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
-function writeAtomic(filePath, text) {
-  const tmp = filePath + '.tmp' + process.pid + '-' + Date.now();
-  fs.writeFileSync(tmp, text, 'utf8');
-  for (let i = 0; ; i++) {
-    try {
-      fs.renameSync(tmp, filePath);
-      return;
-    } catch (err) {
-      if ((err.code === 'EPERM' || err.code === 'EACCES') && i < 30) {
-        sleepSync(10);
-        continue;
-      }
-      try { fs.unlinkSync(tmp); } catch {}
-      throw err;
-    }
-  }
-}
-
-// Single-threaded, fully synchronous read-modify-write: no interleaving is
-// possible inside this process, so no queue is needed. Writers in OTHER
-// processes (board.py, an editor) are guarded two ways: the client's rev must
-// match the file it rendered, and the file is re-read right before the write
-// so a change landing in the window aborts with 409 instead of being
-// silently overwritten.
+// The transaction itself lives in lib.js (covered by unit tests); this
+// wrapper only adds the live part — push the new board to attached listeners.
 function mutate(folder, body) {
-  const filePath = todoPath(folder);
-  const content = readTodo(folder);
-  if (body.rev !== undefined && revOf(content) !== body.rev) {
-    throw new HttpError(409, 'stale board');
-  }
-  const doc = content === null
-    ? { eol: os.EOL, preamble: ['# Tasks', ''], sections: CANONICAL_SECTIONS.map((name) => ({ name, lines: [''] })) }
-    : parseTodo(content);
-  applyAction(doc, body);
-  const text = serialize(doc);
-  if (readTodo(folder) !== content) throw new HttpError(409, 'stale board');
-  writeAtomic(filePath, text);
+  const { text, board } = libMutate(folder, body);
   // Only attached listeners hold state; without them there is no watcher to
   // refresh and no one to broadcast to.
-  const board = buildBoard(folder, text);
   const st = states.get(folder);
   if (st) {
     st.lastContent = text;

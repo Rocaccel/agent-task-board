@@ -116,7 +116,7 @@ node server.js
 ## Тесты
 
 ```bash
-node test/unit.js            # 43 проверки: доменная логика lib.js и правила структуры server.js
+node test/unit.js            # 48 проверок: доменная логика lib.js и правила структуры server.js
 python test/e2e.py          # Playwright: 105 проверок интерфейса, сервер поднимается сам на :3011
 python test/skill.py        # 61 проверка скрипта board.py
 node test/sse.js <проект>   # SSE: начальное состояние и пуш при правке файла

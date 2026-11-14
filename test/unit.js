@@ -312,6 +312,86 @@ check('unknown action is rejected', () => {
   throwsHttp(() => lib.applyAction(doc, { action: 'nope' }), 400, 'unknown action');
 });
 
+// ---------- transaction: writeAtomic + mutate ----------
+
+function tmpDir() {
+  return fs.mkdtempSync(path.join(require('os').tmpdir(), 'tb-unit-'));
+}
+
+check('writeAtomic swaps in a temp file via rename and leaves no debris', () => {
+  const dir = tmpDir();
+  const file = path.join(dir, 'TODO.md');
+  const renames = [];
+  const realRename = fs.renameSync;
+  fs.renameSync = (a, b) => { renames.push([a, b]); return realRename(a, b); };
+  try {
+    lib.writeAtomic(file, CANON);
+  } finally {
+    fs.renameSync = realRename;
+  }
+  eq(fs.readFileSync(file, 'utf8'), CANON);
+  eq(renames.length, 1);
+  eq(renames[0][1], file);
+  eq(fs.readdirSync(dir), ['TODO.md']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+check('mutate applies the action, writes the file and returns the board', () => {
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'TODO.md'), CANON, 'utf8');
+  const { text, board } = lib.mutate(
+    dir, { action: 'add', section: 'Backlog', text: 'New one' });
+  eq(fs.readFileSync(path.join(dir, 'TODO.md'), 'utf8'), text);
+  eq(board.exists, true);
+  eq(board.sections[0].tasks.some((t) => t.text === 'New one'), true);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+check('mutate creates the canonical board when the file is missing', () => {
+  const dir = tmpDir();
+  const { board } = lib.mutate(
+    dir, { action: 'add', section: 'Backlog', text: 'First' });
+  eq(board.exists, true);
+  eq(board.sections.map((s) => s.name),
+    ['Backlog', 'In Progress', 'Done', 'Blocked']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+check('mutate refuses a stale rev with 409 and leaves the file alone', () => {
+  const dir = tmpDir();
+  const file = path.join(dir, 'TODO.md');
+  fs.writeFileSync(file, CANON, 'utf8');
+  throwsHttp(() => lib.mutate(
+    dir, { rev: 'stale-rev', action: 'add', section: 'Backlog', text: 'x' }),
+    409, 'stale board');
+  eq(fs.readFileSync(file, 'utf8'), CANON);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+check('mutate re-reads before writing: a change in the window aborts', () => {
+  const dir = tmpDir();
+  const file = path.join(dir, 'TODO.md');
+  fs.writeFileSync(file, CANON, 'utf8');
+  const realRead = fs.readFileSync;
+  let reads = 0;
+  fs.readFileSync = function (p, ...rest) {
+    if (path.resolve(String(p)) === path.resolve(file)) {
+      reads++;
+      if (reads === 2) return CANON + '- external save @low\n';
+    }
+    return realRead.call(fs, p, ...rest);
+  };
+  try {
+    throwsHttp(() => lib.mutate(
+      dir, { action: 'add', section: 'Backlog', text: 'Mine' }),
+      409, 'stale board');
+  } finally {
+    fs.readFileSync = realRead;
+  }
+  eq(fs.readFileSync(file, 'utf8'), CANON);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 // ---------- input guards ----------
 
 check('requireSectionName rejects newlines and non-strings', () => {
