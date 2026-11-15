@@ -8,7 +8,7 @@
   --muted: #8b93a3;
   --accent: #4f8cff;
   --high: #ff6b6b;
-  --medium: #ffb020;
+  --medium: #ffeb3b;
   --low: #6aa8ff;
   --done: #3fbf6f;
 }
@@ -291,7 +291,7 @@ button:hover { filter: brightness(1.1); }
 }
 .tag.prio.high { background: rgba(255, 107, 107, .15); color: var(--high); }
 .tag.prio.mid,
-.tag.prio.medium { background: rgba(255, 176, 32, .15); color: var(--medium); }
+.tag.prio.medium { background: rgba(255, 235, 59, .15); color: var(--medium); }
 .tag.prio.low { background: rgba(106, 168, 255, .15); color: var(--low); }
 .tag.agent { background: rgba(79, 140, 255, .15); color: var(--accent); }
 
