@@ -126,7 +126,7 @@
         render(err.body.board, {});
         // creating a card while the file moved: adopt the fresh board and
         // retry the add once with the new rev instead of dropping the text
-        if (body.action === 'add' && !retried) { // TEMP-NEUTERED
+        if (body.action === 'add' && !retried) {
           return send(err.body.board.rev, true);
         }
         notice('Board changed elsewhere — your action was not applied', true);

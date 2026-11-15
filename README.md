@@ -118,7 +118,7 @@ node server.js
 ```bash
 node test/unit.js            # 49 проверок: доменная логика lib.js и правила структуры server.js
 python test/api.py           # 26 проверок HTTP-контракта без браузера, сервер поднимается сам на :3012
-python test/e2e.py          # Playwright: 93 проверки интерфейса, сервер поднимается сам на :3011
+python test/e2e.py          # Playwright: 92 проверки интерфейса, сервер поднимается сам на :3011
 python test/skill.py        # 62 проверки скрипта board.py и отсутствия дрейфа установленной копии
 node test/sse.js <проект>   # SSE: начальное состояние и пуш при правке файла
 python test/reconnect.py    # переподключение SSE после рестарта сервера (:3010)
