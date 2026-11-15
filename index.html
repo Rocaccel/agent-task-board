@@ -263,6 +263,9 @@
   }
 
   function closeTab(i) {
+    // a stray click on ✕ must not drop a project: confirm first, the file
+    // itself is never touched either way
+    if (!confirm('Close project "' + tabName(tabs[i]) + '"? The TODO.md stays on disk.')) return;
     tabs.splice(i, 1);
     const wasActive = tabs.indexOf(folder) < 0;
     if (!tabs.length) {

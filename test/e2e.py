@@ -741,7 +741,15 @@ def main():
                   and page.locator(".tab.active .name").inner_text() == "task-board-e2e",
                   page.locator(".tab.active .name").inner_text())
 
-            # 31. closing tabs
+            # 31. closing a tab asks first: a stray ✕ click keeps the project
+            dialogs["accept"] = False
+            page.locator(".tab.active .x").click()
+            time.sleep(0.4)
+            check("dismissed close confirm keeps the tab",
+                  page.locator("#tab-list .tab").count() == 2
+                  and page.locator(".tab.active .name").inner_text() == "task-board-e2e",
+                  page.locator("#tab-list .tab").count())
+            dialogs["accept"] = True
             page.locator(".tab.active .x").click()
             try:
                 page.locator(".task", has_text="Sub task").wait_for(timeout=4000)
