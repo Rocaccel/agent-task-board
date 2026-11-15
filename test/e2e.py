@@ -76,6 +76,26 @@ DRAG_SAME_JS = """(text) => {
   return src.classList.contains('dragging') ? 'still dimmed' : 'ok';
 }"""
 
+# Drag a project tab onto the left/right half of another one: the strip
+# reorders in localStorage, no request is sent.
+TAB_DRAG_JS = """([fromName, toName, side]) => {
+  const strip = document.getElementById('tab-list');
+  const tabs = [...strip.querySelectorAll('.tab')];
+  const src = tabs.find((t) => t.textContent.includes(fromName));
+  const dst = tabs.find((t) => t.textContent.includes(toName));
+  if (!src) return 'source tab not found: ' + fromName;
+  if (!dst) return 'target tab not found: ' + toName;
+  const dt = new DataTransfer();
+  const r = dst.getBoundingClientRect();
+  const x = side === 'before' ? r.left + 4 : r.right - 4;
+  const y = r.top + r.height / 2;
+  src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  strip.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
+  strip.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
+  src.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  return 'ok';
+}"""
+
 results = []
 
 
@@ -653,6 +673,34 @@ def main():
             from urllib.parse import urlparse, parse_qs
             active_url = parse_qs(urlparse(page.url).query).get("folder", [""])[0]
             check("URL follows active tab", active_url == str(FOLDER), active_url)
+
+            # 28b. dragging a tab along the strip changes the tab order and
+            #      nothing else: the active project and the URL stay put
+            res = page.evaluate(TAB_DRAG_JS, ["sub", "task-board-e2e", "before"])
+            time.sleep(0.3)
+            names = page.evaluate(
+                "() => [...document.querySelectorAll('#tab-list .tab .name')].map((e) => e.textContent)")
+            check("dragging a tab before another reorders the strip",
+                  res == "ok" and names == ["sub", "task-board-e2e"], (res, names))
+            check("tab reorder keeps the active project",
+                  page.locator(".tab.active .name").inner_text() == "task-board-e2e"
+                  and page.locator(".task", has_text="Fresh task from UI").count() == 1,
+                  page.locator(".tab.active .name").inner_text())
+            saved_tabs = page.evaluate("JSON.parse(localStorage.getItem('tb-tabs'))")
+            check("tab order is saved",
+                  [p.replace("\\", "/").rstrip("/").split("/")[-1] for p in saved_tabs]
+                  == ["sub", "task-board-e2e"], saved_tabs)
+            page.reload()
+            page.wait_for_selector("#tab-list .tab")
+            names = page.evaluate(
+                "() => [...document.querySelectorAll('#tab-list .tab .name')].map((e) => e.textContent)")
+            check("tab order survives reload", names == ["sub", "task-board-e2e"], names)
+            res = page.evaluate(TAB_DRAG_JS, ["sub", "task-board-e2e", "after"])
+            time.sleep(0.3)
+            names = page.evaluate(
+                "() => [...document.querySelectorAll('#tab-list .tab .name')].map((e) => e.textContent)")
+            check("dragging a tab to the end restores the order",
+                  res == "ok" and names == ["task-board-e2e", "sub"], (res, names))
 
             # 29. Phase 3: skill script edits TODO.md -> browser updates over SSE
             if not os.path.isfile(BOARD_PY):

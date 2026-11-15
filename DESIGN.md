@@ -149,6 +149,7 @@ Task board re-renders instantly
 - A failed load (folder gone, server error) is its own state: the folder, the reason and a `Retry` button that re-issues the request; the error notice stays until a load succeeds
 - `✕` closes a tab; the neighbour becomes active; closing the last tab shows an empty state with "+ Open a project folder"
 - Tabs and the active tab persist in `localStorage` across reloads
+- Drag a tab along the strip to change its order: a blue bar marks the landing gap, the border dims the source; the order is saved in `localStorage` only, no request is sent and the active project does not change
 - Duplicate folders are not added — the existing tab activates instead
 
 ### Folder picker (`+` button)
