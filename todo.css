@@ -273,6 +273,15 @@ button:hover { filter: brightness(1.1); }
 }
 .list.over { background: rgba(79, 140, 255, .09); outline: 1px dashed var(--accent); }
 
+/* the slot a dragged card would land in: same marker as the tab strip */
+.drop-line {
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(79, 140, 255, .7);
+  pointer-events: none;
+}
+
 .add { margin-bottom: 8px; }
 .add input {
   width: 100%;

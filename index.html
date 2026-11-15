@@ -735,9 +735,29 @@
     e.dataTransfer.setData('text/plain', task.dataset.index);
   });
 
+  // A thin line marks the slot the dragged card would land in, the same way
+  // the tab strip marks a dragged tab. It lives inside the list, so the gap
+  // is visible before the drop.
+  let dropLine = null;
+
+  function showDropLine(list, at) {
+    if (!dropLine) {
+      dropLine = document.createElement('div');
+      dropLine.className = 'drop-line';
+    }
+    const tasks = [...list.querySelectorAll('.task')].filter((t) => t !== drag.el);
+    if (tasks[at]) list.insertBefore(dropLine, tasks[at]);
+    else list.appendChild(dropLine);
+  }
+
+  function hideDropLine() {
+    if (dropLine && dropLine.parentNode) dropLine.parentNode.removeChild(dropLine);
+  }
+
   boardEl.addEventListener('dragend', () => {
     if (drag) drag.el.classList.remove('dragging');
     document.querySelectorAll('.list.over').forEach((el) => el.classList.remove('over'));
+    hideDropLine();
     drag = null;
     lastDragEnd = Date.now();
   });
@@ -748,11 +768,15 @@
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     list.classList.add('over');
+    showDropLine(list, dropIndex(list, e.clientY, drag.el));
   });
 
   boardEl.addEventListener('dragleave', (e) => {
     const list = e.target.closest('.list');
-    if (list && !list.contains(e.relatedTarget)) list.classList.remove('over');
+    if (list && !list.contains(e.relatedTarget)) {
+      list.classList.remove('over');
+      hideDropLine();
+    }
   });
 
   boardEl.addEventListener('drop', (e) => {
@@ -762,6 +786,7 @@
     const section = list.dataset.section;
     const to = dropIndex(list, e.clientY, drag.el);
     document.querySelectorAll('.list.over').forEach((el) => el.classList.remove('over'));
+    hideDropLine();
     if (!(section === drag.section && to === drag.index)) {
       post({
         action: 'move',

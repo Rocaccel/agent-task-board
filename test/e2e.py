@@ -96,6 +96,31 @@ TAB_DRAG_JS = """([fromName, toName, side]) => {
   return 'ok';
 }"""
 
+# Drag a card over a column without dropping it: the board must mark the
+# insertion slot with a line, and clear it when the drag ends.
+MARKER_JS = """([srcText, dstSection, frac]) => {
+  const src = [...document.querySelectorAll('.task')]
+    .find((t) => t.textContent.includes(srcText));
+  if (!src) return 'source task not found: ' + srcText;
+  const dst = document.querySelector('.list[data-section="' + dstSection + '"]');
+  if (!dst) return 'target list not found: ' + dstSection;
+  const dt = new DataTransfer();
+  src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  const r = dst.getBoundingClientRect();
+  const y = r.top + r.height * frac;
+  dst.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientY: y, clientX: r.left + 10 }));
+  const line = document.querySelector('.drop-line');
+  if (!line) return 'no marker';
+  const info = {
+    inTarget: line.parentElement === dst,
+    height: Math.round(line.getBoundingClientRect().height),
+    at: [...dst.children].indexOf(line),
+  };
+  src.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  info.goneAfterDragEnd = !document.querySelector('.drop-line');
+  return info;
+}"""
+
 results = []
 
 
@@ -269,6 +294,16 @@ def main():
                   alpha_line)
             check("no auto-sort: column order stays as-is",
                   bl.index("Alpha") < bl.index("Beta"), bl)
+
+            # 1b. dragging a card over a column marks the insertion slot with
+            #     a line, and the mark goes away when the drag ends
+            mark = page.evaluate(MARKER_JS, ["Alpha", "In Progress", 0.99])
+            check("dragging a card over a column shows the insertion marker",
+                  isinstance(mark, dict) and mark["height"] >= 1, mark)
+            check("insertion marker sits inside the target column",
+                  isinstance(mark, dict) and mark["inTarget"], mark)
+            check("insertion marker disappears when the drag ends",
+                  isinstance(mark, dict) and mark["goneAfterDragEnd"], mark)
 
             # 2. manual sort button sits right of + and re-orders the column
             head = page.evaluate(
