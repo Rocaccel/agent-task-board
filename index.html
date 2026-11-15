@@ -17,7 +17,7 @@
   <div id="conn" class="conn off" title="SSE connection">●</div>
 </header>
 
-<div id="notice" hidden></div>
+<div id="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <main id="board"></main>
 
 <div id="picker" hidden>
@@ -68,6 +68,7 @@
   let failedLoad = null; // copy of a failed load: { folder, message } for Retry
   let pickerParent = '';
   let pendingBoard = null; // external SSE update deferred while an input is open
+  let pickerPrevFocus = null;
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -143,6 +144,8 @@
     noticeEl.hidden = false;
     noticeEl.textContent = text;
     noticeEl.classList.toggle('error', !!isError);
+    noticeEl.setAttribute('role', isError ? 'alert' : 'status');
+    noticeEl.setAttribute('aria-live', isError ? 'assertive' : 'polite');
     clearTimeout(noticeTimer);
     // an error fades after 4s — except a sticky one: after a failed load
     // the board stays empty, so its reason must stay on screen too
@@ -287,6 +290,7 @@
   }
 
   function openPicker() {
+    pickerPrevFocus = document.activeElement;
     pickerEl.hidden = false;
     loadFolders(folder ? parentPath(folder) : '');
     pickerPathInput.focus();
@@ -295,6 +299,10 @@
   function closePicker() {
     pickerEl.hidden = true;
     pickerErrorShow('');
+    if (pickerPrevFocus && typeof pickerPrevFocus.focus === 'function') {
+      pickerPrevFocus.focus();
+    }
+    pickerPrevFocus = null;
   }
 
   function createFolder() {
@@ -473,6 +481,7 @@
     if (task.querySelector('.edit')) return;
     const body = task.querySelector('.body');
     const saved = body.innerHTML;
+    const editBtn = task.querySelector('.edit-btn');
     const input = document.createElement('textarea');
     input.className = 'edit';
     input.value = task.dataset.raw;
@@ -497,7 +506,10 @@
       flushPending(); // apply any update that arrived while editing
     }
     function cancel() {
-      close(() => { body.innerHTML = saved; });
+      close(() => {
+        body.innerHTML = saved;
+        if (editBtn) editBtn.focus();
+      });
     }
     function commit() {
       const text = input.value.trim().replace(/[\r\n]+/g, ' ');
@@ -512,7 +524,7 @@
           index: Number(task.dataset.index),
           text,
         }, { kind: 'edit', section: task.dataset.section, raw: task.dataset.raw })
-          .catch(() => { body.innerHTML = saved; });
+          .catch(() => { body.innerHTML = saved; if (editBtn) editBtn.focus(); });
       });
     }
     input.addEventListener('click', (e) => e.stopPropagation());
