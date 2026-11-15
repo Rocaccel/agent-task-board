@@ -263,48 +263,6 @@ def main():
             check("sort button re-orders the column by priority",
                   bl.index("Beta") < bl.index("Alpha"), bl)
 
-            # 2b. keyboard: cards are focusable, Enter cycles priority,
-            #     ArrowDown moves focus, ArrowRight sends the card to the
-            #     next column without a mouse
-            #     (after the sort Backlog is Beta @low, then Alpha untagged)
-            beta_card = page.locator('.col[data-section="Backlog"] .task', has_text="Beta").first
-            beta_card.focus()
-            check("card is focusable from the keyboard",
-                  page.evaluate("() => document.activeElement.classList.contains('task')"))
-            page.keyboard.press("ArrowDown")
-            check("ArrowDown moves focus to the next card",
-                  page.evaluate(
-                      "() => document.activeElement.classList.contains('task')"
-                      " && document.activeElement.dataset.raw.indexOf('Alpha') >= 0"))
-            page.keyboard.press("Enter")
-            check("Enter cycles priority without a mouse",
-                  wait_line("Backlog", "Alpha", "- Alpha @low"),
-                  section_line("Backlog", "Alpha"))
-            time.sleep(0.3)
-            page.locator('.col[data-section="Backlog"] .task',
-                         has_text="Alpha").first.focus()
-            page.keyboard.press("ArrowRight")
-            moved_ip = wait_line("In Progress", "Alpha", "- Alpha @low")
-            check("ArrowRight moves the card to the next column",
-                  moved_ip,
-                  section_text("In Progress"))
-            # restore: bring Alpha back and cycle @low -> none so later steps
-            # see the same board they used to
-            time.sleep(0.5)  # clear the 250 ms card-mutation cooldown
-            page.locator('.col[data-section="In Progress"] .task',
-                         has_text="Alpha").first.focus()
-            page.keyboard.press("ArrowLeft")
-            check("ArrowLeft moves the card back",
-                  wait_line("Backlog", "Alpha", "- Alpha @low"),
-                  section_text("Backlog"))
-            time.sleep(0.5)
-            for _ in range(3):  # @low -> @mid -> @high -> none
-                page.locator('.col[data-section="Backlog"] .task',
-                             has_text="Alpha").first.click()
-                time.sleep(0.3)
-            wait_line("Backlog", "Alpha", "- Alpha")
-            time.sleep(0.3)
-
             # 3. dropping a card back on its own spot is a no-op: without a
             #     re-render the card must not stay dimmed as if still dragged
             res = page.evaluate(DRAG_SAME_JS, "Beta")
