@@ -144,7 +144,7 @@ Task board re-renders instantly
 - Done column only: `✕` between `+` and `⇅` clears every completed task after a confirmation dialog — task lines are removed, notes and the `## Done` header stay
 
 ### Project tabs (browser-style)
-- Tab strip in the header: one tab per open project, folder name as the label, full path in the tooltip
+- Tab strip in the header: one tab per open project, folder name as the label, full path in the tooltip; the label is centred and the `✕` is absolutely positioned, so it overlays the label on hover instead of shifting it
 - Click a tab → switch: board loads, SSE reconnects, `?folder=` in the URL follows the active tab
 - A failed load (folder gone, server error) is its own state: the folder, the reason and a `Retry` button that re-issues the request; the error notice stays until a load succeeds
 - `✕` closes a tab after a confirmation dialog (a stray click must not drop a project; the `TODO.md` on disk is never touched); the neighbour becomes active; closing the last tab shows an empty state with "+ Open a project folder"

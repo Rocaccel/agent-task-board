@@ -702,6 +702,39 @@ def main():
             check("dragging a tab to the end restores the order",
                   res == "ok" and names == ["task-board-e2e", "sub"], (res, names))
 
+            # 28c. the ✕ stays hidden until hover even on the active tab, and
+            #      it overlays the label instead of shifting the centred text
+            page.mouse.move(5, 400)
+            time.sleep(0.2)
+            x_opacity = lambda: page.evaluate(
+                "() => getComputedStyle(document.querySelector('.tab.active .x')).opacity")
+            label_box = lambda: page.evaluate(
+                """() => { const r = document.querySelector('.tab.active .name')
+                     .getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }""")
+            before_box = label_box()
+            check("close ✕ hidden on the active tab until hover",
+                  x_opacity() == "0", x_opacity())
+            page.locator(".tab.active").hover()
+            time.sleep(0.2)
+            check("hover reveals the close ✕", x_opacity() == "1", x_opacity())
+            check("close ✕ does not shift the tab label",
+                  label_box() == before_box, (before_box, label_box()))
+            check("tab label is centred",
+                  page.evaluate(
+                      "() => getComputedStyle(document.querySelector('.tab.active .name')).textAlign")
+                  == "center")
+            centre_delta = page.evaluate(
+                """() => {
+                  const tab = document.querySelector('.tab.active');
+                  const label = tab.querySelector('.name');
+                  const t = tab.getBoundingClientRect();
+                  const l = label.getBoundingClientRect();
+                  return Math.abs((l.left + l.width / 2) - (t.left + t.width / 2));
+                }""")
+            check("tab label sits in the middle of the tab",
+                  centre_delta <= 1, round(centre_delta, 1))
+            page.mouse.move(5, 400)
+
             # 29. Phase 3: skill script edits TODO.md -> browser updates over SSE
             if not os.path.isfile(BOARD_PY):
                 print("SKIP skill script not installed:", BOARD_PY)
