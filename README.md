@@ -10,6 +10,10 @@
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#быстрый-старт)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
 
+# Version
+
+**v0.1.0**
+
 [Возможности](#возможности) • [Быстрый старт](#быстрый-старт) • [Формат TODO.md](#формат-todomd) • [HTTP API](#http-api) • [Тесты](#тесты) • [Интеграция с агентом](#интеграция-с-агентом)
 
 </div>
