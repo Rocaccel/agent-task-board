@@ -38,6 +38,21 @@ function ensureBaseDir() {
 }
 ensureBaseDir();
 
+// Auto-create the global project at startup
+async function ensureGlobalProject() {
+  try {
+    await fs.promises.stat(path.join(BASE_DIR, GLOBAL_PROJECT));
+    return;
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  await fs.promises.mkdir(path.join(BASE_DIR, GLOBAL_PROJECT), { recursive: true });
+  const todoPath = path.join(BASE_DIR, GLOBAL_PROJECT, FILE_NAMES[0]);
+  const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Blocked\n';
+  await fs.promises.writeFile(todoPath, canonical, 'utf8');
+}
+ensureGlobalProject();
+
 // ---------- project resolution ----------
 
 function projectPath(name) {
@@ -121,6 +136,37 @@ async function createProject(body) {
   const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Blocked\n';
   await fs.promises.writeFile(todoPath, canonical, 'utf8');
   return { name, path: p };
+}
+
+// Delete a project: removes its folder and TODO.md. The global project
+// cannot be deleted. Removes active watcher state if the project was
+// open in a tab.
+async function deleteProject(body) {
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name) throw new HttpError(400, 'project name required');
+  if (name === GLOBAL_PROJECT) {
+    throw new HttpError(400, 'cannot delete the global project');
+  }
+  const p = projectPath(name);
+  try {
+    await fs.promises.stat(p);
+  } catch (err) {
+    if (err.code === 'ENOENT') throw new HttpError(400, 'project not found: ' + name);
+    throw err;
+  }
+  // Drop watcher state if this project is being watched
+  const st = states.get(p);
+  if (st) {
+    releaseFolder(p, st);
+    states.delete(p);
+  }
+  // Remove all files in the project folder, then the folder itself
+  const entries = await fs.promises.readdir(p);
+  for (const e of entries) {
+    await fs.promises.unlink(path.join(p, e));
+  }
+  await fs.promises.rmdir(p);
+  return { name, deleted: true };
 }
 
 // ---------- live state ----------
@@ -374,6 +420,11 @@ const server = http.createServer(async (req, res) => {
         assertMutationRequest(req);
         const body = await readJsonBody(req);
         return sendJson(res, 200, await createProject(body));
+      }
+      if (req.method === 'DELETE') {
+        assertMutationRequest(req);
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await deleteProject(body));
       }
       throw new HttpError(405, 'method not allowed');
     }
