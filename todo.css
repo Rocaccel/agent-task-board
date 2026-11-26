@@ -456,8 +456,21 @@ button:hover { filter: brightness(1.1); }
   background: transparent;
   border-radius: 6px;
   cursor: pointer;
+  position: relative; /* Для позиционирования кнопки удаления */
 }
 .proj-row:hover { background: var(--card); }
+.proj-row:hover .delete-project { display: block !important; } /* Показать при ховере */
+.proj-row .delete-project {
+  position: absolute;
+  right: 10px;
+  background: none;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  color: var(--text-light);
+}
+.proj-row .delete-project:hover { color: var(--high); }
+.proj-row .delete-project[data-project='global'] { display: none !important; } /* Скрыть для глобального проекта */
 
 .proj-row input[type="checkbox"] {
   flex: none;
