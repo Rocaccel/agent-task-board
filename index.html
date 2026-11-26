@@ -42,6 +42,17 @@
   </div>
 </div>
 
+<div id="confirm-modal" hidden>
+  <div class="dialog" role="dialog" aria-label="Confirm">
+    <h3 id="confirm-title">Confirm</h3>
+    <p id="confirm-message"></p>
+    <div class="actions">
+      <button id="confirm-ok"></button>
+      <button id="confirm-cancel" class="ghost">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (() => {
   const CANONICAL = ['Backlog', 'In Progress', 'Done', 'Blocked'];
@@ -55,6 +66,11 @@
   const pickerPathInput = $('#picker-path');
   const pickerList = $('#picker-list');
   const pickerError = $('#picker-error');
+  const confirmModal = $('#confirm-modal');
+  const confirmTitle = $('#confirm-title');
+  const confirmMessage = $('#confirm-message');
+  const confirmOk = $('#confirm-ok');
+  const confirmCancel = $('#confirm-cancel');
 
   let tabs = [];
   let folder = '';       // active tab's folder
@@ -265,7 +281,14 @@
   function closeTab(i) {
     // a stray click on ✕ must not drop a project: confirm first, the file
     // itself is never touched either way
-    if (!confirm('Close project "' + tabName(tabs[i]) + '"? The TODO.md stays on disk.')) return;
+    showConfirm('Close project "' + tabName(tabs[i]) + '"? The TODO.md stays on disk.', 'Close')
+      .then((ok) => {
+        if (!ok) return;
+        doCloseTab(i);
+      });
+  }
+
+  function doCloseTab(i) {
     tabs.splice(i, 1);
     const wasActive = tabs.indexOf(folder) < 0;
     if (!tabs.length) {
@@ -335,6 +358,37 @@
     }
     pickerPrevFocus = null;
   }
+
+  // ---------- confirm modal ----------
+
+  let confirmResolve = null;
+
+  function showConfirm(message, okLabel) {
+    return new Promise((resolve) => {
+      confirmMessage.textContent = message;
+      confirmOk.textContent = okLabel || 'OK';
+      confirmModal.hidden = false;
+      confirmResolve = resolve;
+      confirmOk.focus();
+    });
+  }
+
+  function closeConfirm(result) {
+    confirmModal.hidden = true;
+    if (confirmResolve) {
+      confirmResolve(result);
+      confirmResolve = null;
+    }
+  }
+
+  confirmOk.addEventListener('click', () => closeConfirm(true));
+  confirmCancel.addEventListener('click', () => closeConfirm(false));
+  confirmModal.addEventListener('click', (e) => {
+    if (e.target === confirmModal) closeConfirm(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !confirmModal.hidden) closeConfirm(false);
+  });
 
   function createFolder() {
     const input = $('#picker-new');
@@ -654,8 +708,13 @@
     const clear = e.target.closest('.clear-btn');
     if (clear) {
       const n = clear.closest('.col').querySelectorAll('.task').length;
-      if (n && confirm('Clear all ' + n + ' completed tasks?')) {
-        post({ action: 'clear', section: clear.dataset.section }).catch(() => {});
+      if (n) {
+        showConfirm('Clear all ' + n + ' completed tasks?', 'Clear')
+          .then((ok) => {
+            if (ok) {
+              post({ action: 'clear', section: clear.dataset.section }).catch(() => {});
+            }
+          });
       }
       return;
     }

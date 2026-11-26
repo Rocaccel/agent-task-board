@@ -403,8 +403,8 @@ button:hover { filter: brightness(1.1); }
 
 /* ---------- folder picker ---------- */
 
-#picker[hidden] { display: none; }
-#picker {
+#picker[hidden], #confirm-modal[hidden] { display: none; }
+#picker, #confirm-modal {
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -537,6 +537,9 @@ button:hover { filter: brightness(1.1); }
 .prow.muted-row:hover { background: transparent; }
 
 #picker-error { color: var(--high); font-size: 12px; }
+
+#confirm-modal .dialog { width: min(420px, 100%); }
+#confirm-modal p { margin: 0; color: var(--text); }
 
 .actions { display: flex; gap: 8px; justify-content: flex-end; }
 .ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
