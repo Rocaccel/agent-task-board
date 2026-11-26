@@ -333,16 +333,17 @@ def main():
             check("clear button only on Done",
                   page.locator('.col[data-section="Backlog"] .clear-btn').count() == 0)
 
-            # 5. the confirm cancels the clear; accepting empties Done,
+            # 5. the confirm modal cancels the clear; accepting empties Done,
             #     the section header must stay for later moves into Done
-            dialogs = {"accept": False}
-            page.on("dialog", lambda d: d.accept() if dialogs["accept"] else d.dismiss())
             page.locator('.clear-btn[data-section="Done"]').click()
-            time.sleep(0.5)
+            page.wait_for_selector("#confirm-modal:not([hidden])")
             check("dismissed confirm keeps completed tasks",
                   "Delta" in section_text("Done"), section_text("Done"))
-            dialogs["accept"] = True
+            page.click("#confirm-cancel")
+            page.wait_for_selector("#confirm-modal", state="hidden")
             page.locator('.clear-btn[data-section="Done"]').click()
+            page.wait_for_selector("#confirm-modal:not([hidden])")
+            page.click("#confirm-ok")
             end = time.time() + 4
             while time.time() < end and section_text("Done").strip():
                 time.sleep(0.1)
@@ -810,15 +811,17 @@ def main():
                   page.locator(".tab.active .name").inner_text())
 
             # 31. closing a tab asks first: a stray ✕ click keeps the project
-            dialogs["accept"] = False
             page.locator(".tab.active .x").click()
-            time.sleep(0.4)
+            page.wait_for_selector("#confirm-modal:not([hidden])")
             check("dismissed close confirm keeps the tab",
                   page.locator("#tab-list .tab").count() == 2
                   and page.locator(".tab.active .name").inner_text() == "task-board-e2e",
                   page.locator("#tab-list .tab").count())
-            dialogs["accept"] = True
+            page.click("#confirm-cancel")
+            page.wait_for_selector("#confirm-modal", state="hidden")
             page.locator(".tab.active .x").click()
+            page.wait_for_selector("#confirm-modal:not([hidden])")
+            page.click("#confirm-ok")
             try:
                 page.locator(".task", has_text="Sub task").wait_for(timeout=4000)
                 neighbor_ok = True
@@ -826,7 +829,9 @@ def main():
                 neighbor_ok = False
             check("closing active tab activates neighbor",
                   page.locator("#tab-list .tab").count() == 1 and neighbor_ok)
-            page.locator(".tab .x").click()
+            page.locator(".tab.active .x").click()
+            page.wait_for_selector("#confirm-modal:not([hidden])")
+            page.click("#confirm-ok")
             check("empty state after closing last tab",
                   page.locator("#empty-add").count() == 1)
             check("SSE dot hidden without project", page.locator("#conn").is_hidden())

@@ -120,7 +120,7 @@ node server.js
 ## Тесты
 
 ```bash
-node test/unit.js            # 49 проверок: доменная логика lib.js и правила структуры server.js
+node test/unit.js            # 50 проверок: доменная логика lib.js и правила структуры server.js
 python test/api.py           # 26 проверок HTTP-контракта без браузера, сервер поднимается сам на :3012
 python test/e2e.py          # Playwright: 103 проверки интерфейса, сервер поднимается сам на :3011
 python test/skill.py        # 62 проверки скрипта board.py и отсутствия дрейфа установленной копии
