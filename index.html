@@ -404,6 +404,31 @@
     if (e.key === 'Escape' && !confirmModal.hidden) closeConfirm(false);
   });
 
+  // ---------- project deletion ----------
+  projectsList.addEventListener('click', (e) => {
+    const del = e.target.closest('.delete-project');
+    if (!del) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const name = del.dataset.project;
+    showConfirm('Delete project "' + name + '"? The project folder and its TODO.md will be permanently deleted.', 'Delete')
+      .then((ok) => {
+        if (!ok) return;
+        api('/api/projects', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name }),
+        }, 'cannot delete project')
+          .then(() => {
+            const idx = tabs.findIndex((t) => t.name === name);
+            if (idx >= 0) doCloseTab(idx);
+            loadProjects();
+            projectsErrorShow('');
+          })
+          .catch((err) => projectsErrorShow(err.message));
+      });
+  });
+
   function createFolder() {
     const input = $('#picker-new');
     const name = input.value.trim();
