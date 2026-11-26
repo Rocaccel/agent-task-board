@@ -1,5 +1,5 @@
 # API contract tests without a browser: request guards, Host/Origin rules,
-# folder validation messages, input validation and the 409 branch — straight
+# project validation messages, input validation and the 409 branch — straight
 # over HTTP. Browser flows live in e2e.py.
 # Self-contained: starts its own server instance on PORT 3012.
 # Run: python test/api.py
@@ -32,7 +32,7 @@ def check(name, cond, detail=""):
         print("FAIL " + name + ((" | " + str(detail)) if detail else ""))
 
 
-def post_raw(folder, payload, origin=None, ctype="application/json"):
+def post_raw(project, payload, origin=None, ctype="application/json"):
     """POST to the board API bypassing the browser, to probe request guards."""
     headers = {"Content-Type": ctype}
     if origin:
@@ -46,7 +46,6 @@ def post_raw(folder, payload, origin=None, ctype="application/json"):
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode("utf-8")
     except OSError:
-        # the connection died before any response: never a valid status
         return 0, ""
 
 
@@ -76,34 +75,57 @@ def probe_host(host_header, path="/"):
 
 
 def main():
-    folder = pathlib.Path(tempfile.mkdtemp(prefix="task-board-api-"))
+    # Use a unique project name for this test run
+    project_name = "api-test-" + str(int(time.time() * 1000))[-6:]
     env = dict(os.environ, PORT=str(PORT))
     srv = subprocess.Popen(["node", "server.js"], cwd=PROJECT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.0)
     try:
-        # 1. a project without TODO.md answers an empty board, and the first
-        #    mutation creates the file with the canonical sections
-        code, body = get_raw("/api/board?folder="
-                             + urllib.parse.quote(str(folder)))
+        # 0. Create a test project via /api/projects
+        code, body = get_raw("/api/projects")
+        check("GET /api/projects works", code == 200, (code, body))
+        projects = json.loads(body) if code == 200 else {"projects": []}
+        check("global project exists by default",
+              any(p["name"] == "global" for p in projects.get("projects", [])))
+        # Create our test project
+        req = urllib.request.Request(
+            "http://localhost:%d/api/projects" % PORT,
+            data=json.dumps({"name": project_name}).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                code, body = r.status, r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            code, body = e.code, e.read().decode("utf-8")
+        created = json.loads(body) if code == 200 else {}
+        check("POST /api/projects creates project",
+              code == 200 and created.get("name") == project_name
+              and "path" in created, (code, body))
+
+        # 1. a newly created project has canonical sections, first mutation adds to it
+        code, body = get_raw("/api/board?project=" + urllib.parse.quote(project_name))
         first = json.loads(body) if code == 200 else {}
-        check("first read of a new project answers an empty board",
-              code == 200 and first.get("exists") is False
-              and first.get("sections") == [],
+        check("first read of a new project answers canonical board",
+              code == 200 and first.get("exists") is True
+              and len(first.get("sections", [])) == 4
+              and all(s["name"] in ["Backlog", "In Progress", "Done", "Blocked"] for s in first.get("sections", []))
+              and all(len(s["tasks"]) == 0 for s in first.get("sections", [])),
               (code, body))
-        code, body = post_raw(folder, json.dumps(
-            {"folder": str(folder), "action": "add",
+        code, body = post_raw(project_name, json.dumps(
+            {"project": project_name, "action": "add",
              "section": "Backlog", "text": "First task"}))
-        created = folder / "TODO.md"
-        check("first mutation creates TODO.md",
-              code == 200 and created.is_file()
-              and "- First task" in created.read_text(encoding="utf-8"),
+        # Check TODO.md was updated
+        todo_path = pathlib.Path(created.get("path", "")) / "TODO.md" if created.get("path") else None
+        check("first mutation adds task to TODO.md",
+              code == 200 and todo_path and todo_path.is_file()
+              and "- First task" in todo_path.read_text(encoding="utf-8"),
               (code, body))
 
         # 2. the 409 branch that answers the client: a stale rev gets the
         #    current board back and never touches the file
-        code, body = post_raw(folder, json.dumps(
-            {"folder": str(folder), "rev": "stale-rev", "action": "add",
+        code, body = post_raw(project_name, json.dumps(
+            {"project": project_name, "rev": "stale-rev", "action": "add",
              "section": "Backlog", "text": "Must not appear"}))
         stale = json.loads(body) if code == 409 else {}
         check("stale rev refused with 409 and the current board",
@@ -111,129 +133,103 @@ def main():
               and stale.get("board", {}).get("rev"),
               (code, body))
         check("stale rev leaves the file untouched",
-              "Must not appear" not in created.read_text(encoding="utf-8"))
+              "Must not appear" not in todo_path.read_text(encoding="utf-8"))
 
         # 3. unparseable JSON is a 400, not a crash
-        code, body = post_raw(folder, '{"action":',
+        code, body = post_raw(project_name, '{"action":',
                               ctype="application/json")
         check("malformed JSON body refused with 400",
               code == 400 and body.strip() == '{"error":"invalid JSON body"}',
               (code, body))
 
-        # 4. a UNC path makes Windows open an outbound SMB connection on the
-        #    first fs call (NTLM leak) — refused before the fs is touched
-        unc = "\\\\host\\share"
-        code, body = get_raw("/api/board?folder="
-                             + urllib.parse.quote(unc))
-        check("UNC folder refused with 400 on read",
-              code == 400 and body.strip()
-              == '{"error":"remote network paths are not allowed"}',
-              (code, body))
-        code, body = post_raw(folder, json.dumps(
-            {"folder": unc, "action": "add",
-             "section": "Backlog", "text": "x"}))
-        check("UNC folder refused with 400 on mutation",
-              code == 400 and body.strip()
-              == '{"error":"remote network paths are not allowed"}',
-              (code, body))
-
-        # 5. CSRF guards: a foreign Origin and a non-JSON content type are
+        # 4. CSRF guards: a foreign Origin and a non-JSON content type are
         #    refused before the router; a well-formed local request passes
         #    the guards and reaches it (unknown action -> 400)
         check("cross-origin POST refused with 403",
-              post_raw(folder, '{"action":"nope"}',
+              post_raw(project_name, '{"action":"nope"}',
                        origin="https://evil.example")[0] == 403)
         # the same rule on reads with effects or path access: a foreign page
         # must not open an SSE stream (watcher + slot), walk folders or pull
         # a board by URL
         check("cross-origin SSE refused with 403",
-              get_raw("/events?folder=" + urllib.parse.quote(str(folder)),
+              get_raw("/events?project=" + urllib.parse.quote(project_name),
                       origin="https://evil.example")[0] == 403)
         check("cross-origin board read refused with 403",
-              get_raw("/api/board?folder=" + urllib.parse.quote(str(folder)),
+              get_raw("/api/board?project=" + urllib.parse.quote(project_name),
                       origin="https://evil.example")[0] == 403)
-        check("cross-origin folder list refused with 403",
-              get_raw("/api/folders?path=" + urllib.parse.quote(str(folder)),
+        check("cross-origin projects list refused with 403",
+              get_raw("/api/projects",
                       origin="https://evil.example")[0] == 403)
         check("non-JSON content type refused with 415",
-              post_raw(folder, '{"action":"nope"}',
+              post_raw(project_name, '{"action":"nope"}',
                        ctype="text/plain")[0] == 415)
         check("well-formed local POST passes the CSRF guards",
-              post_raw(folder, json.dumps(
-                  {"folder": str(folder), "action": "nope"}))[0] == 400)
+              post_raw(project_name, json.dumps(
+                  {"project": project_name, "action": "nope"}))[0] == 400)
         # a body over the limit is refused with 413, and the response still
         # reaches the client (the socket is not cut first)
         check("oversized body refused with 413",
-              post_raw(folder, '{"x": "' + "y" * 1100000 + '"}')[0] == 413)
+              post_raw(project_name, '{"x": "' + "y" * 1100000 + '"}')[0] == 413)
 
-        # 6. Host must be loopback: a rebound domain cannot read anything
+        # 5. Host must be loopback: a rebound domain cannot read anything
         #    through the API
         check("foreign Host header refused with 400",
               probe_host("evil.example") == "400")
         check("loopback Host header accepted",
               probe_host("localhost:%d" % PORT) == "200")
 
-        # 7. folder validation wording is part of the API contract: the
-        #    shared directory check keeps each route's own messages
-        missing = str(folder / "no-such-folder")
-        code, body = get_raw("/api/board?folder="
-                             + urllib.parse.quote(missing))
-        check("missing folder answers folder not found",
-              code == 400 and body.strip() == '{"error":"folder not found"}',
+        # 6. project validation wording is part of the API contract
+        code, body = get_raw("/api/board?project=nonexistent-project-xyz")
+        check("missing project answers project not found",
+              code == 400 and "not found" in body.lower(),
               (code, body))
-        code, body = get_raw("/api/board?folder="
-                             + urllib.parse.quote(str(folder / "TODO.md")))
-        check("file as folder answers not a folder",
-              code == 400 and body.strip() == '{"error":"not a folder"}',
-              (code, body))
+        code, body = get_raw("/api/board?project=global")
+        check("global project works", code == 200, (code, body))
+        # Test reserved name
         req = urllib.request.Request(
-            "http://localhost:%d/api/folders" % PORT,
-            data=json.dumps({"parent": missing, "name": "new"}).encode("utf-8"),
+            "http://localhost:%d/api/projects" % PORT,
+            data=json.dumps({"name": "global"}).encode("utf-8"),
             headers={"Content-Type": "application/json"}, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=5) as r:
                 code, body = r.status, r.read().decode("utf-8")
         except urllib.error.HTTPError as e:
             code, body = e.code, e.read().decode("utf-8")
-        check("missing parent answers parent folder not found",
-              code == 400 and body.strip()
-              == '{"error":"parent folder not found"}',
-              (code, body))
+        check("reserved name 'global' refused with 400",
+              code == 400 and "reserved" in body.lower(), (code, body))
+        # Test invalid name
         req = urllib.request.Request(
-            "http://localhost:%d/api/folders" % PORT,
-            data=json.dumps({"parent": str(folder / "TODO.md"),
-                             "name": "new"}).encode("utf-8"),
+            "http://localhost:%d/api/projects" % PORT,
+            data=json.dumps({"name": "bad@name"}).encode("utf-8"),
             headers={"Content-Type": "application/json"}, method="POST")
         try:
             with urllib.request.urlopen(req, timeout=5) as r:
                 code, body = r.status, r.read().decode("utf-8")
         except urllib.error.HTTPError as e:
             code, body = e.code, e.read().decode("utf-8")
-        check("file as parent answers parent is not a folder",
-              code == 400 and body.strip()
-              == '{"error":"parent is not a folder"}',
-              (code, body))
+        check("invalid project name refused with 400",
+              code == 400 and "invalid" in body.lower(), (code, body))
 
-        # 8. a newline inside a section name would split the file into
+        # 7. a newline inside a section name would split the file into
         #    headings the caller never named: refused, file untouched
-        before = created.read_text(encoding="utf-8")
-        code, body = post_raw(folder, json.dumps(
-            {"folder": str(folder), "action": "add",
+        before = todo_path.read_text(encoding="utf-8")
+        code, body = post_raw(project_name, json.dumps(
+            {"project": project_name, "action": "add",
              "section": "X\n## Injected", "text": "Sneaky task"}))
         check("add with newline in section name refused with 400",
               code == 400, (code, body))
-        after = created.read_text(encoding="utf-8")
+        after = todo_path.read_text(encoding="utf-8")
         check("newline section name leaves the file untouched",
               "## Injected" not in after and "Sneaky task" not in after
               and after == before, after)
-        code, body = post_raw(folder, json.dumps(
-            {"folder": str(folder), "action": "move",
+        code, body = post_raw(project_name, json.dumps(
+            {"project": project_name, "action": "move",
              "from": {"section": "Backlog", "index": 0},
              "to": {"section": "Y\n## Smuggled", "index": 0}}))
         check("move into newline section name refused with 400",
               code == 400, (code, body))
 
-        # 9. every refusal is visible where operators look: /api/state keeps
+        # 8. every refusal is visible where operators look: /api/state keeps
         #    the recent refusals instead of hiding them (kinds: http, stall,
         #    watch — the last 20 entries)
         st = json.loads(get_raw("/api/state")[1])
@@ -280,7 +276,11 @@ def main():
         return 1 if failed else 0
     finally:
         srv.terminate()
-        shutil.rmtree(folder, ignore_errors=True)
+        # Cleanup test project dir
+        import shutil
+        base = pathlib.Path.home() / "agent-task-board"
+        test_dir = base / project_name
+        shutil.rmtree(test_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

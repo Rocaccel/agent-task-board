@@ -20,24 +20,14 @@
 <div id="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <main id="board"></main>
 
-<div id="picker" hidden>
-  <div class="dialog" role="dialog" aria-label="Open project">
-    <h3>Open project</h3>
-    <div id="drives"></div>
-    <div class="crumbs">
-      <button id="picker-up" title="Parent folder">↑</button>
-      <input id="picker-path" placeholder="C:\path\to\project" spellcheck="false">
-      <button id="picker-go" title="Go">→</button>
-    </div>
-    <div class="mkrow">
-      <input id="picker-new" placeholder="New folder name" spellcheck="false">
-      <button id="picker-create" class="ghost">Create folder</button>
-    </div>
-    <div id="picker-list"></div>
-    <div id="picker-error" hidden></div>
+<div id="projects-modal" hidden>
+  <div class="dialog" role="dialog" aria-label="Projects">
+    <h3>Projects</h3>
+    <div id="projects-list"></div>
+    <div id="projects-error" hidden></div>
     <div class="actions">
-      <button id="picker-open">Open this folder</button>
-      <button id="picker-cancel" class="ghost">Cancel</button>
+      <button id="projects-create" class="ghost">Create project</button>
+      <button id="projects-close" class="ghost">Close</button>
     </div>
   </div>
 </div>
@@ -62,17 +52,17 @@
   const connEl = $('#conn');
   const noticeEl = $('#notice');
   const tabList = $('#tab-list');
-  const pickerEl = $('#picker');
-  const pickerPathInput = $('#picker-path');
-  const pickerList = $('#picker-list');
-  const pickerError = $('#picker-error');
+  const projectsModal = $('#projects-modal');
+  const projectsList = $('#projects-list');
+  const projectsError = $('#projects-error');
   const confirmModal = $('#confirm-modal');
   const confirmMessage = $('#confirm-message');
   const confirmOk = $('#confirm-ok');
   const confirmCancel = $('#confirm-cancel');
 
   let tabs = [];
-  let folder = '';       // active tab's folder
+  let folder = '';       // active tab's folder path
+  let projectName = '';  // active tab's project name
   let es = null;
   let drag = null;
   let lastDragEnd = 0;
@@ -81,9 +71,7 @@
   let boardRev = '';         // rev of the board currently on screen; echoed with every mutation
   let loadSeq = 0;       // guards against stale fetches when switching tabs
   let failedLoad = null; // copy of a failed load: { folder, message } for Retry
-  let pickerParent = '';
   let pendingBoard = null; // external SSE update deferred while an input is open
-  let pickerPrevFocus = null;
   let tabDragIdx = null;   // index of the tab being dragged
   let tabDropIdx = null;   // slot in the strip the dragged tab would land on
 
@@ -95,12 +83,6 @@
   const tabName = (f) => {
     const parts = f.split(/[\\/]+/).filter(Boolean);
     return parts[parts.length - 1] || f;
-  };
-  const parentPath = (f) => {
-    const i = Math.max(f.lastIndexOf('\\'), f.lastIndexOf('/'));
-    if (i <= 0) return '';
-    const p = f.slice(0, i);
-    return /^[A-Za-z]:$/.test(p) ? p + '\\' : p;
   };
 
   // A double-click would send the same delete/priority twice against stale
@@ -126,13 +108,13 @@
   }
 
   function post(body, consumed) {
-    body.folder = folder;
+    body.project = projectName;
     body.rev = boardRev;
     mutationInFlight++;
     const send = (rev, retried) => api('/api/board', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...body, folder, rev }),
+      body: JSON.stringify({ ...body, project: projectName, rev }),
     }, 'request failed').then((j) => {
       if (retried) noticeEl.hidden = true;
       return render(j, { consumed: consumed });
@@ -176,9 +158,9 @@
   }
 
   function renderTabs() {
-    tabList.innerHTML = tabs.map((f, i) =>
-      '<button class="tab' + (f === folder ? ' active' : '') + '" data-i="' + i +
-      '" draggable="true" title="' + esc(f) + '"><span class="name">' + esc(tabName(f)) +
+    tabList.innerHTML = tabs.map((t, i) =>
+      '<button class="tab' + (t.name === projectName ? ' active' : '') + '" data-i="' + i +
+      '" draggable="true" title="' + esc(t.path) + '"><span class="name">' + esc(t.name) +
       '</span><span class="x" data-close="' + i + '" title="Close project">×</span></button>'
     ).join('');
   }
@@ -215,11 +197,12 @@
       return;
     }
     if (i < 0 || i >= tabs.length) i = 0;
-    folder = tabs[i];
+    projectName = tabs[i].name;
+    folder = tabs[i].path;
     saveTabs();
     renderTabs();
     connEl.hidden = false;
-    document.title = tabName(folder) + ' — Task Board';
+    document.title = projectName + ' — Task Board';
 
     loadBoard();
   }
@@ -233,10 +216,10 @@
     if (es) { es.close(); es = null; }
     connEl.classList.replace('on', 'off');
     const u = new URL(location.href);
-    u.searchParams.set('folder', folder);
+    u.searchParams.set('project', projectName);
     history.replaceState(null, '', u);
 
-    api('/api/board?folder=' + encodeURIComponent(folder),
+    api('/api/board?project=' + encodeURIComponent(projectName),
       undefined, 'request failed')
       .then((j) => {
         if (seq !== loadSeq) return;
@@ -251,7 +234,7 @@
         if (seq !== loadSeq) return;
         // the project failed to load (folder gone, server error): the board
         // must not keep showing the previous project's cards
-        failedLoad = { folder, message: err.message };
+        failedLoad = { project: projectName, message: err.message };
         renderFailed();
         notice(err.message, true, true);
       });
@@ -260,18 +243,20 @@
   function renderFailed() {
     statsEl.innerHTML = '';
     boardEl.innerHTML =
-      '<div class="empty failed"><p>Failed to load ' + esc(failedLoad.folder) + '</p>' +
+      '<div class="empty failed"><p>Failed to load ' + esc(failedLoad.project) + '</p>' +
       '<p class="reason">' + esc(failedLoad.message) + '</p>' +
       '<button id="retry-load" type="button">Retry</button></div>';
   }
 
-  function openFolder(raw) {
-    const f = String(raw || '').trim();
-    if (!f) return false;
-    const existing = tabs.indexOf(f);
-    if (existing >= 0) activate(existing);
-    else {
-      tabs.push(f);
+  function addProjectTab(project) {
+    // project: { name, path, isGlobal }
+    const existing = tabs.findIndex((t) => t.name === project.name);
+    if (existing >= 0) {
+      // Already a tab, ensure it matches current path (in case of rename)
+      tabs[existing].path = project.path;
+      activate(existing);
+    } else {
+      tabs.push({ name: project.name, path: project.path });
       activate(tabs.length - 1);
     }
     return true;
@@ -280,7 +265,7 @@
   function closeTab(i) {
     // a stray click on ✕ must not drop a project: confirm first, the file
     // itself is never touched either way
-    showConfirm('Close project "' + tabName(tabs[i]) + '"? The TODO.md stays on disk.', 'Close')
+    showConfirm('Close project "' + tabs[i].name + '"? The TODO.md stays on disk.', 'Close')
       .then((ok) => {
         if (!ok) return;
         doCloseTab(i);
@@ -289,15 +274,16 @@
 
   function doCloseTab(i) {
     tabs.splice(i, 1);
-    const wasActive = tabs.indexOf(folder) < 0;
+    const wasActive = !tabs.some((t) => t.name === projectName);
     if (!tabs.length) {
       folder = '';
+      projectName = '';
       saveTabs(); // with folder cleared, so no closed tab is restored on reload
       loadSeq++;
       if (es) { es.close(); es = null; }
       connEl.classList.replace('on', 'off');
       const u = new URL(location.href);
-      u.searchParams.delete('folder');
+      u.searchParams.delete('project');
       history.replaceState(null, '', u);
       renderTabs();
       renderEmpty();
@@ -316,46 +302,75 @@
       '<button id="empty-add">+ Open a project folder</button></div>';
   }
 
-  // ---------- folder picker ----------
+  // ---------- projects modal ----------
 
-  function pickerErrorShow(text) {
-    pickerError.hidden = !text;
-    pickerError.textContent = text || '';
+  function projectsErrorShow(text) {
+    projectsError.hidden = !text;
+    projectsError.textContent = text || '';
   }
 
-  function loadFolders(path) {
-    api('/api/folders?path=' + encodeURIComponent(path || ''),
-      undefined, 'cannot list folder')
-      .then((j) => {
-        pickerParent = j.parent || '';
-        pickerPathInput.value = j.path;
-        $('#picker-up').disabled = !j.parent;
-        $('#drives').innerHTML =
-          '<button class="drive home" data-path="' + esc(j.home) + '" title="Home folder">⌂ Home</button>' +
-          (j.drives || []).map((d) =>
-            '<button class="drive" data-path="' + esc(d) + '">' + esc(d) + '</button>').join('');
-        pickerList.innerHTML = (j.dirs.length ? '' :
-          '<div class="prow muted-row">No subfolders</div>') + j.dirs.map((d) =>
-          '<button class="prow" data-path="' + esc(d.path) + '">' + esc(d.name) + '</button>').join('');
-        pickerErrorShow('');
-      })
-      .catch((err) => pickerErrorShow(err.message));
-  }
-
-  function openPicker() {
-    pickerPrevFocus = document.activeElement;
-    pickerEl.hidden = false;
-    loadFolders(folder ? parentPath(folder) : '');
-    pickerPathInput.focus();
-  }
-
-  function closePicker() {
-    pickerEl.hidden = true;
-    pickerErrorShow('');
-    if (pickerPrevFocus && typeof pickerPrevFocus.focus === 'function') {
-      pickerPrevFocus.focus();
+  async function loadProjects() {
+    try {
+      const j = await api('/api/projects', undefined, 'cannot list projects');
+      projectsList.innerHTML = j.projects.map((p) => {
+        const hasTab = tabs.some((t) => t.name === p.name);
+        const disabled = p.isGlobal ? ' disabled' : '';
+        const checked = hasTab ? ' checked' : '';
+        return '<label class="proj-row">' +
+          '<input type="checkbox" data-project="' + esc(p.name) + '"' + checked + disabled + '>' +
+          '<span class="proj-name' + (p.isGlobal ? ' global' : '') + '">' + esc(p.name) + '</span>' +
+          (p.isGlobal ? '<span class="badge">global</span>' : '') +
+          '</label>';
+      }).join('');
+      projectsErrorShow('');
+    } catch (err) {
+      projectsErrorShow(err.message);
     }
-    pickerPrevFocus = null;
+  }
+
+  async function createProject() {
+    const name = prompt('Project name (letters, digits, dash, underscore):');
+    if (!name) return;
+    try {
+      await api('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim() }),
+      }, 'cannot create project');
+      await loadProjects();
+    } catch (err) {
+      projectsErrorShow(err.message);
+    }
+  }
+
+  function openProjectsModal() {
+    projectsModal.hidden = false;
+    projectsModal.removeAttribute('hidden');
+    loadProjects();
+  }
+
+  function closeProjectsModal() {
+    projectsModal.hidden = true;
+    projectsModal.setAttribute('hidden', '');
+    projectsErrorShow('');
+  }
+
+  function toggleProjectTab(projectName, checked) {
+    // We need the full project info; fetch from server
+    api('/api/projects', undefined, 'cannot list projects')
+      .then((j) => {
+        const project = j.projects.find((p) => p.name === projectName);
+        if (!project) return;
+        if (checked) {
+          addProjectTab(project);
+        } else {
+          // Remove tab
+          const idx = tabs.findIndex((t) => t.name === projectName);
+          if (idx >= 0) doCloseTab(idx);
+        }
+        closeProjectsModal();
+      })
+      .catch((err) => projectsErrorShow(err.message));
   }
 
   // ---------- confirm modal ----------
@@ -546,7 +561,7 @@
 
   function connect() {
     if (es) es.close();
-    es = new EventSource('/events?folder=' + encodeURIComponent(folder));
+    es = new EventSource('/events?project=' + encodeURIComponent(projectName));
     es.onopen = () => connEl.classList.replace('off', 'on');
     es.onerror = () => connEl.classList.replace('on', 'off');
     es.onmessage = (e) => {
@@ -679,7 +694,7 @@
     if (tabList.querySelector('.tab.dragging')) renderTabs();
   });
 
-  $('#add-tab').addEventListener('click', openPicker);
+  $('#add-tab').addEventListener('click', openProjectsModal);
 
   boardEl.addEventListener('submit', (e) => {
     const form = e.target.closest('.add');
@@ -869,40 +884,20 @@
     return tasks.length;
   }
 
-  // picker: navigate into a folder
-  pickerList.addEventListener('click', (e) => {
-    const row = e.target.closest('.prow[data-path]');
-    if (row) loadFolders(row.dataset.path);
+  // projects modal: checkbox clicks
+  projectsList.addEventListener('change', (e) => {
+    const input = e.target.closest('input[data-project]');
+    if (!input) return;
+    const name = input.dataset.project;
+    toggleProjectTab(name, input.checked);
   });
-  $('#drives').addEventListener('click', (e) => {
-    const chip = e.target.closest('.drive');
-    if (chip) loadFolders(chip.dataset.path);
-  });
-  $('#picker-up').addEventListener('click', () => loadFolders(pickerParent));
-  $('#picker-go').addEventListener('click', () => loadFolders(pickerPathInput.value.trim()));
-  $('#picker-create').addEventListener('click', createFolder);
-  $('#picker-new').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      createFolder();
-    }
-  });
-  pickerPathInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      loadFolders(pickerPathInput.value.trim());
-    }
-  });
-  $('#picker-open').addEventListener('click', () => {
-    if (openFolder(pickerPathInput.value)) closePicker();
-    else pickerErrorShow('Enter or pick a folder first');
-  });
-  $('#picker-cancel').addEventListener('click', closePicker);
-  pickerEl.addEventListener('click', (e) => {
-    if (e.target === pickerEl) closePicker();
+  $('#projects-create').addEventListener('click', createProject);
+  $('#projects-close').addEventListener('click', closeProjectsModal);
+  projectsModal.addEventListener('click', (e) => {
+    if (e.target === projectsModal) closeProjectsModal();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !pickerEl.hidden) closePicker();
+    if (e.key === 'Escape' && !projectsModal.hidden) closeProjectsModal();
   });
 
   // ---------- init ----------
@@ -911,34 +906,42 @@
   try { saved = JSON.parse(localStorage.getItem('tb-tabs') || '[]'); } catch {}
   // purge the pre-tabs key: it used to resurrect a closed tab after F5
   localStorage.removeItem('tb-folder');
-  const urlFolder = new URLSearchParams(location.search).get('folder');
-  // A reload must not re-seed a tab from a stale ?folder= left in the URL —
+  const urlProject = new URLSearchParams(location.search).get('project');
+  // A reload must not re-seed a tab from a stale ?project= left in the URL —
   // another board tab's F5 used to resurrect a project the user closed.
   // Fresh navigation (typed URL, agent link, bookmark) still opens it.
   const nav = performance.getEntriesByType('navigation')[0];
   const isReload = !!nav && nav.type === 'reload';
-  if (urlFolder && !isReload && !saved.includes(urlFolder)) saved.unshift(urlFolder);
-  tabs = saved.filter((f) => typeof f === 'string' && f);
+  if (urlProject && !isReload && !saved.some((t) => t.name === urlProject)) {
+    // We don't know the path yet; will fetch from server after init
+    saved.unshift({ name: urlProject, path: '' });
+  }
+  // Migrate old string tabs to objects
+  tabs = saved.map((t) => typeof t === 'string' ? { name: t, path: '' } : t)
+    .filter((t) => t && typeof t.name === 'string' && t.name);
   saveTabs();
 
   if (!tabs.length) {
-    // no projects: drop a stale folder param so the next reload starts clean
+    // no projects: drop a stale project param so the next reload starts clean
     const u = new URL(location.href);
-    if (u.searchParams.has('folder')) {
-      u.searchParams.delete('folder');
+    if (u.searchParams.has('project')) {
+      u.searchParams.delete('project');
       history.replaceState(null, '', u);
     }
     renderTabs();
     renderEmpty();
   } else {
     // The URL is the single source of the active project: a bare address
-    // (no ?folder=) opens the first tab.
-    const idx = urlFolder && tabs.includes(urlFolder) ? tabs.indexOf(urlFolder) : 0;
+    // (no ?project=) opens the first tab.
+    const idx = urlProject && tabs.some((t) => t.name === urlProject)
+      ? tabs.findIndex((t) => t.name === urlProject)
+      : 0;
     activate(idx);
   }
-  // tb-active is retired: the active project lives in ?folder= only.
+  // tb-active is retired: the active project lives in ?project= only.
   localStorage.removeItem('tb-active');
 })();
 </script>
 </body>
 </html>
+                                                                                                                                                                                      

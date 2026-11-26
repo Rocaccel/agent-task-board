@@ -1,7 +1,7 @@
 'use strict';
 
-// Task Board server: reads TODO.md from a folder, serves the kanban UI,
-// pushes updates over SSE. No dependencies, Node 18+.
+// Task Board server: reads TODO.md from centralized ~/agent-task-board/,
+// serves the kanban UI, pushes updates over SSE. No dependencies, Node 18+.
 
 const http = require('http');
 const fs = require('fs');
@@ -24,9 +24,108 @@ const MAX_BODY = 1e6;
 // Overridable so tests can reach the cap without opening dozens of streams.
 const MAX_SSE_CLIENTS = Number(process.env.MAX_SSE_CLIENTS) || 64;
 
+// Base directory for all projects: %USERPROFILE%\agent-task-board\
+const BASE_DIR = path.join(os.homedir(), 'agent-task-board');
+const GLOBAL_PROJECT = 'global';
+
+// Ensure base directory exists
+function ensureBaseDir() {
+  try {
+    fs.mkdirSync(BASE_DIR, { recursive: true });
+  } catch (err) {
+    if (err.code !== 'EEXIST') throw err;
+  }
+}
+ensureBaseDir();
+
+// ---------- project resolution ----------
+
+function projectPath(name) {
+  // Sanitize: only alphanumeric, dash, underscore
+  const safe = String(name || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!safe) throw new HttpError(400, 'invalid project name');
+  return path.join(BASE_DIR, safe);
+}
+
+function resolveProject(name) {
+  if (!name || typeof name !== 'string') throw new HttpError(400, 'project parameter required');
+  const p = projectPath(name);
+  return p;
+}
+
+async function requireProject(name, create = false) {
+  const p = projectPath(name);
+  try {
+    await fs.promises.stat(p);
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      if (create) {
+        await fs.promises.mkdir(p, { recursive: true });
+        // Create canonical TODO.md
+        const todoPath = path.join(p, FILE_NAMES[0]);
+        const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Blocked\n';
+        await fs.promises.writeFile(todoPath, canonical, 'utf8');
+        return p;
+      }
+      throw new HttpError(400, 'project not found: ' + name);
+    }
+    throw err;
+  }
+  return p;
+}
+
+async function listProjects() {
+  let entries;
+  try {
+    entries = await fs.promises.readdir(BASE_DIR, { withFileTypes: true });
+  } catch (err) {
+    if (err.code === 'ENOENT') return { projects: [] };
+    console.error('listProjects:', BASE_DIR, err.code);
+    throw new HttpError(403, 'cannot read projects directory (' + err.code + ')');
+  }
+  const projects = entries
+    .filter((e) => e.isDirectory() || e.isSymbolicLink())
+    .map((e) => ({
+      name: e.name,
+      path: path.join(BASE_DIR, e.name),
+      isGlobal: e.name === GLOBAL_PROJECT,
+    }))
+    .sort((a, b) => {
+      // global first, then alphabetical
+      if (a.isGlobal) return -1;
+      if (b.isGlobal) return 1;
+      return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+    });
+  return { projects };
+}
+
+async function createProject(body) {
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name) throw new HttpError(400, 'project name required');
+  // Validate name: alphanumeric, dash, underscore only
+  if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
+    throw new HttpError(400, 'invalid project name: only letters, digits, dash, underscore allowed');
+  }
+  if (name === GLOBAL_PROJECT) {
+    throw new HttpError(400, 'reserved project name');
+  }
+  const p = projectPath(name);
+  try {
+    await fs.promises.mkdir(p, { recursive: true });
+  } catch (err) {
+    if (err.code === 'EEXIST') throw new HttpError(409, 'project already exists: ' + name);
+    throw err;
+  }
+  // Create canonical TODO.md
+  const todoPath = path.join(p, FILE_NAMES[0]);
+  const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Blocked\n';
+  await fs.promises.writeFile(todoPath, canonical, 'utf8');
+  return { name, path: p };
+}
+
 // ---------- live state ----------
 
-const states = new Map(); // folder -> { clients:Set, watcher, lastContent, timer }
+const states = new Map(); // projectPath -> { clients:Set, watcher, lastContent, timer }
 let sseClients = 0; // live SSE connections across all folders
 
 // Recent refusals and watcher failures: printed now and kept for /api/state,
@@ -125,38 +224,6 @@ function mutate(folder, body) {
 
 // ---------- http ----------
 
-// A UNC path (\\host\share) makes Windows open an outbound SMB connection on
-// the first fs call, leaking the user's NTLM hash to that host — reject before
-// touching the filesystem. Error messages never echo the resolved path back;
-// the detail goes to the server log only.
-function assertLocalFolder(p) {
-  if (p.startsWith('\\\\')) throw new HttpError(400, 'remote network paths are not allowed');
-}
-
-// Folder paths and the drive walk must never touch the fs synchronously:
-// one slow share would freeze the whole event loop (SSE, API, everything).
-// Shared check for every folder parameter: refuse UNC before touching the
-// fs, then require an existing directory. `who` labels the log line; the
-// messages keep each route's own wording.
-async function requireDirectory(target, who,
-    notFound = 'folder not found', notDir = 'not a folder') {
-  assertLocalFolder(target);
-  let stat;
-  try {
-    stat = await fs.promises.stat(target);
-  } catch (err) {
-    console.error(who + ':', target, err.code);
-    throw new HttpError(400, notFound);
-  }
-  if (!stat.isDirectory()) throw new HttpError(400, notDir);
-  return target;
-}
-
-async function resolveFolder(raw) {
-  if (!raw || typeof raw !== 'string') throw new HttpError(400, 'folder parameter required');
-  return requireDirectory(path.resolve(raw), 'resolveFolder');
-}
-
 function sendJson(res, status, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -236,64 +303,6 @@ const STATIC = new Map([
   ['/favicon.svg', { file: 'favicon.svg', type: 'image/svg+xml' }],
 ]);
 
-// All 26 letters are probed in parallel: a dead mapped drive only delays
-// this one promise, the event loop keeps serving other requests.
-async function listDrives() {
-  if (process.platform !== 'win32') return [];
-  const probes = [];
-  for (let c = 65; c <= 90; c++) {
-    const drive = String.fromCharCode(c) + ':\\';
-    probes.push(fs.promises.stat(drive).then(() => drive, () => null));
-  }
-  return (await Promise.all(probes)).filter(Boolean);
-}
-
-async function listFolders(rawPath) {
-  const target = rawPath ? path.resolve(rawPath) : os.homedir();
-  await requireDirectory(target, 'listFolders');
-  let entries;
-  try {
-    entries = await fs.promises.readdir(target, { withFileTypes: true });
-  } catch (err) {
-    console.error('listFolders:', target, err.code);
-    throw new HttpError(403, 'cannot read folder (' + err.code + ')');
-  }
-  const dirs = entries
-    .filter((e) => e.isDirectory() || e.isSymbolicLink())
-    .map((e) => ({ name: e.name, path: path.join(target, e.name) }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-  const parent = path.dirname(target);
-  return {
-    path: target,
-    parent: parent === target ? null : parent,
-    home: os.homedir(),
-    drives: await listDrives(),
-    dirs,
-  };
-}
-
-async function createFolder(body) {
-  const parent = body.parent ? path.resolve(String(body.parent)) : os.homedir();
-  assertLocalFolder(parent); // before the name checks, as the contract was
-  const name = typeof body.name === 'string' ? body.name.trim() : '';
-  if (!name) throw new HttpError(400, 'folder name required');
-  if (name === '.' || name === '..' || /[\\/:*?"<>|]/.test(name)) {
-    throw new HttpError(400, 'invalid folder name: ' + name);
-  }
-  await requireDirectory(parent, 'createFolder',
-    'parent folder not found', 'parent is not a folder');
-  const target = path.join(parent, name);
-  try {
-    await fs.promises.mkdir(target);
-  } catch (err) {
-    console.error('createFolder:', target, err.code);
-    throw new HttpError(
-      err.code === 'EEXIST' ? 409 : 400,
-      err.code === 'EEXIST' ? 'folder already exists: ' + name : 'cannot create folder (' + err.code + ')');
-  }
-  return { path: target };
-}
-
 function serveStatic(pathname, res) {
   const entry = STATIC.get(pathname);
   if (!entry) {
@@ -307,7 +316,8 @@ function serveStatic(pathname, res) {
 }
 
 async function sse(req, res, url) {
-  const folder = await resolveFolder(url.searchParams.get('folder'));
+  const projectName = url.searchParams.get('project');
+  const folder = await requireProject(projectName);
   if (sseClients >= MAX_SSE_CLIENTS) {
     throw new HttpError(503, 'too many live connections');
   }
@@ -355,28 +365,30 @@ const server = http.createServer(async (req, res) => {
       assertOrigin(req);
       return await sse(req, res, url);
     }
-    if (url.pathname === '/api/folders') {
+    if (url.pathname === '/api/projects') {
       if (req.method === 'GET') {
         assertOrigin(req);
-        return sendJson(res, 200, await listFolders(url.searchParams.get('path') || ''));
+        return sendJson(res, 200, await listProjects());
       }
       if (req.method === 'POST') {
         assertMutationRequest(req);
         const body = await readJsonBody(req);
-        return sendJson(res, 200, await createFolder(body));
+        return sendJson(res, 200, await createProject(body));
       }
       throw new HttpError(405, 'method not allowed');
     }
     if (url.pathname === '/api/board') {
       if (req.method === 'GET') {
         assertOrigin(req);
-        const folder = await resolveFolder(url.searchParams.get('folder'));
+        const projectName = url.searchParams.get('project');
+        const folder = await requireProject(projectName);
         return sendJson(res, 200, readBoard(folder));
       }
       if (req.method === 'POST') {
         assertMutationRequest(req);
         const body = await readJsonBody(req);
-        const folder = await resolveFolder(body.folder);
+        const projectName = body.project;
+        const folder = await requireProject(projectName);
         let board;
         try {
           board = mutate(folder, body);
@@ -404,7 +416,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         sse: sseClients,
         errors: errors.slice(),
-        folders: [...states.entries()].map(([folder, st]) => ({
+        projects: [...states.entries()].map(([folder, st]) => ({
           folder,
           watcher: !!st.watcher,
           clients: st.clients.size,
@@ -438,5 +450,5 @@ setInterval(() => {
 // loopback only: the API can read and rewrite files anywhere on disk and has
 // no auth, so it must never be reachable from the LAN
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Task Board: http://localhost:${PORT}/?folder=<path-to-project>`);
+  console.log(`Task Board: http://localhost:${PORT}/`);
 });

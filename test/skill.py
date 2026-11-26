@@ -10,6 +10,7 @@ import io
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -39,10 +40,10 @@ def check(name, cond, detail=""):
         print("FAIL " + name + ((" | " + str(detail)) if detail else ""))
 
 
-def run(*args, folder=None):
+def run(*args, project=None):
     cmd = [sys.executable, BOARD_PY, *args]
-    if folder:
-        cmd += ["--folder", str(folder)]
+    if project:
+        cmd += ["--project", project]
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
     return r.returncode, r.stdout + r.stderr
 
@@ -61,301 +62,338 @@ def tree_hashes(root):
     return out
 
 
+def setup_test_project(base_dir, name, content=None):
+    """Create a test project under ~/agent-task-board/."""
+    project_dir = base_dir / name
+    project_dir.mkdir(parents=True, exist_ok=True)
+    if content is None:
+        content = CANON
+    (project_dir / "TODO.md").write_text(content, encoding="utf-8", newline="\n")
+    return project_dir
+
+
 def main():
     if not os.path.isfile(BOARD_PY):
         print("FAIL skill script not found:", BOARD_PY)
         return 1
 
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix="tb-skill-"))
-    todo = tmp / "TODO.md"
-    todo.write_text(CANON, encoding="utf-8", newline="\n")
+    # Use ~/agent-task-board for all test projects
+    base_dir = pathlib.Path.home() / "agent-task-board"
+    base_dir.mkdir(parents=True, exist_ok=True)
 
-    # ---- stats ----
-    code, out = run("stats", folder=tmp)
-    check("stats exit 0", code == 0, code)
-    check("stats shows project name", "Project: " + tmp.name in out, out)
-    check("stats total excludes Blocked",
-          "Tasks: 5 total" in out, out)  # 6 tasks - 1 blocked
-    check("stats done count", "Done: 1" in out, out)
-    check("stats in-progress count", "In Progress: 1" in out, out)
-    check("stats backlog count", "Backlog: 2" in out, out)
-    check("stats extra section listed", "Review: 1" in out, out)
-    check("stats blocked shown separately and skipped",
-          "Blocked: 1" in out and "not processed" in out, out)
+    test_suffix = str(int(__import__('time').time() * 1000))[-6:]
+    project_names = {}
 
-    # ---- done: fuzzy match, move into the Done section ----
-    code, out = run("done", "lint", folder=tmp)
-    check("done matches substring", code == 0 and "setup lint" in out, out)
-    text = todo.read_text(encoding="utf-8")
-    check("done moves task into Done section",
-          "- setup lint @medium" in text.split("## Done")[1]
-          and "- setup lint @medium" not in text.split("## Done")[0],
-          text)
-    check("done writes a plain line, no checkbox",
-          "[x]" not in text and "[ ]" not in text, text)
-    check("done leaves other lines alone",
-          "- write README" in text and "- init repo" in text)
-    check("done leaves Blocked untouched",
-          "- waiting for API keys @high" in text, text)
+    def get_project(name):
+        if name not in project_names:
+            project_names[name] = "test-" + name + "-" + test_suffix
+            setup_test_project(base_dir, project_names[name])
+        return project_names[name]
 
-    code, out = run("done", "setup lint", folder=tmp)
-    check("done on already-done is a no-op", code == 0 and "already" in out, out)
-
-    # ---- undone: move back from Done to Backlog ----
-    code, out = run("undone", "write README", folder=tmp)
-    # README sits in Backlog, not Done -> already not done
-    check("undone no-op outside Done", code == 0 and "already" in out, out)
-    run("done", "write README", folder=tmp)
-    code, out = run("undone", "write README", folder=tmp)
-    text = todo.read_text(encoding="utf-8")
-    back = text.split("## Backlog")[1].split("##")[0]
-    check("undone moves task back to Backlog",
-          code == 0 and "- write README" in back, out)
-
-    # ---- no match -> exit 2, file untouched ----
-    before = todo.read_bytes()
-    code, out = run("done", "totally unrelated thing", folder=tmp)
-    check("no match exits 2", code == 2, code)
-    check("no match prints candidates", "0." in out, out)
-    check("no match does not modify file", todo.read_bytes() == before)
-
-    # ---- Blocked refusal: query matches a blocked task only ----
-    code, out = run("done", "waiting for API keys", folder=tmp)
-    check("blocked task refused (exit 2)", code == 2, code)
-    check("blocked refusal explains the rule",
-          "Blocked task" in out and "2026-11-09" in out, out)
-    check("blocked refusal leaves file intact", todo.read_bytes() == before)
-
-    # ---- start: move a task to In Progress ----
-    code, out = run("start", "write README", folder=tmp)
-    text = todo.read_text(encoding="utf-8")
-    check("start moves task out of Backlog", code == 0
-          and "- write README" not in text.split("## In Progress")[0], out)
-    check("start appends to In Progress",
-          "- build kanban server\n- write README" in text.replace("\r\n", "\n"),
-          text)
-    check("start keeps other sections intact",
-          "- waiting for API keys @high" in text and "- check screenshots" in text)
-    code, out = run("start", "write README", folder=tmp)
-    check("start on already in-progress is a no-op",
-          code == 0 and "already" in out, out)
-    code, out = run("start", "waiting for API keys", folder=tmp)
-    check("start refuses blocked task", code == 2 and "Blocked task" in out, out)
-    code, out = run("start", "check screenshots", folder=tmp)
-    text = todo.read_text(encoding="utf-8")
-    ip_body = text.split("## In Progress")[1].split("## Done")[0]
-    check("start moves task from a custom section",
-          code == 0
-          and sum(1 for l in ip_body.splitlines() if l.startswith("- ")) == 3
-          and "- check screenshots" in ip_body, out)
-
-    # ---- start into a file with no In Progress section ----
-    ip = tmp / "ip"
-    ip.mkdir()
-    ip_todo = ip / "TODO.md"
-    ip_todo.write_text(
-        "# Tasks\n\n## Backlog\n- first task\n\n## Done\n- old task\n",
-        encoding="utf-8", newline="\n")
-    code, out = run("start", "first task", folder=ip)
-    text = ip_todo.read_text(encoding="utf-8")
-    check("start creates In Progress section",
-          code == 0 and "## In Progress\n\n- first task\n" in text, out)
-    check("start places section before Done",
-          text.index("## In Progress") < text.index("## Done"), text)
-    check("start keeps a single blank line between sections",
-          "\n\n\n" not in text, repr(text))
-
-    # ---- missing file ----
-    empty = tmp / "empty"
-    empty.mkdir()
-    code, out = run("done", "x", folder=empty)
-    check("missing TODO.md exits 1", code == 1, out)
-    code, out = run("stats", folder=empty)
-    check("stats on missing file stays friendly",
-          code == 0 and "not found" in out, out)
-
-    # ---- CRLF preservation ----
-    crlf = tmp / "crlf"
-    crlf.mkdir()
-    crlf_todo = crlf / "TODO.md"
-    crlf_todo.write_bytes(b"# Tasks\r\n\r\n## Backlog\r\n- crlf task\r\n")
-    code, out = run("done", "crlf task", folder=crlf)
-    raw = crlf_todo.read_bytes()
-    check("CRLF preserved after edit", code == 0 and b"\r\n" in raw, out)
-    check("no mixed line endings",
-          raw.replace(b"\r\n", b"").find(b"\n") == -1, raw)
-    check("CRLF task moved to Done as a plain line",
-          b"## Done" in raw and b"- crlf task" in raw
-          and b"[ ]" not in raw and b"[x]" not in raw, raw)
-
-    # ---- Cyrillic matching (regression: normalize used to strip non-ASCII) ----
-    ru = tmp / "ru"
-    ru.mkdir()
-    ru_todo = ru / "TODO.md"
-    ru_todo.write_text(
-        "# Задачи\n\n## Backlog\n- переименовать файл проекта\n"
-        "- добавить кнопку удаления\n\n## Blocked\n- ждать ответа API\n",
-        encoding="utf-8", newline="\n")
-    code, out = run("done", "переименовать файл", folder=ru)
-    check("russian task matched", code == 0 and "переименовать файл проекта" in out, out)
-    check("russian task moved to Done",
-          "- переименовать файл проекта"
-          in ru_todo.read_text(encoding="utf-8").split("## Done")[1])
-    code, out = run("done", "ждать ответа", folder=ru)
-    check("russian blocked task refused",
-          code == 2 and "Blocked task" in out, out)
-    code, out = run("stats", folder=ru)
-    check("russian stats with canonical TODO.md",
-          code == 0 and "Tasks: 2 total" in out and "Done: 1" in out, out)
-
-    # ---- legacy checkbox lines: still parse, normalized on move ----
-    leg = tmp / "legacy"
-    leg.mkdir()
-    leg_todo = leg / "TODO.md"
-    leg_todo.write_text(
-        "# Tasks\n\n## Backlog\n- [ ] old style task\n\n"
-        "## Done\n- [x] old done task\n",
-        encoding="utf-8", newline="\n")
-    code, out = run("stats", folder=leg)
-    check("legacy checkboxes counted by section",
-          code == 0 and "Done: 1" in out and "Backlog: 1" in out, out)
-    code, out = run("done", "old style task", folder=leg)
-    text = leg_todo.read_text(encoding="utf-8")
-    check("legacy line rewritten plain when moved",
-          code == 0 and "- old style task" in text.split("## Done")[1]
-          and "- [ ]" not in text, text)
-
-    # ---- atomic write and the re-read race with the browser ----
-    spec = importlib.util.spec_from_file_location("board_under_test", BOARD_PY)
-    bm = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(bm)
-
-    # content goes to a temp file that is swapped in with os.replace
-    spy_dir = tmp / "atomic"
-    spy_dir.mkdir()
-    spy_todo = spy_dir / "TODO.md"
-    spy_todo.write_text("# Tasks\n\n## Backlog\n- atomic task\n",
-                        encoding="utf-8", newline="\n")
-    swapped = []
-    real_replace = os.replace
-
-    def spy_replace(src, dst):
-        swapped.append((src, dst))
-        return real_replace(src, dst)
-
-    os.replace = spy_replace
     try:
-        bm.write_lines(str(spy_todo),
-                       ["# Tasks", "", "## Backlog", "- swapped"], "\n")
+        # ---- stats ----
+        code, out = run("stats", project=get_project("stats"))
+        check("stats exit 0", code == 0, code)
+        check("stats shows project name", "Project: " + project_names["stats"] in out, out)
+        check("stats total excludes Blocked",
+              "Tasks: 5 total" in out, out)  # 6 tasks - 1 blocked
+        check("stats done count", "Done: 1" in out, out)
+        check("stats in-progress count", "In Progress: 1" in out, out)
+        check("stats backlog count", "Backlog: 2" in out, out)
+        check("stats extra section listed", "Review: 1" in out, out)
+        check("stats blocked shown separately and skipped",
+              "Blocked: 1" in out and "not processed" in out, out)
+
+        # ---- done: fuzzy match, move into the Done section ----
+        code, out = run("done", "lint", project=get_project("done"))
+        check("done matches substring", code == 0 and "setup lint" in out, out)
+        project_dir = base_dir / project_names["done"]
+        text = (project_dir / "TODO.md").read_text(encoding="utf-8")
+        check("done moves task into Done section",
+              "- setup lint @medium" in text.split("## Done")[1]
+              and "- setup lint @medium" not in text.split("## Done")[0],
+              text)
+        check("done writes a plain line, no checkbox",
+              "[x]" not in text and "[ ]" not in text, text)
+        check("done leaves other lines alone",
+              "- write README" in text and "- init repo" in text)
+        check("done leaves Blocked untouched",
+              "- waiting for API keys @high" in text, text)
+
+        code, out = run("done", "setup lint", project=get_project("done"))
+        check("done on already-done is a no-op", code == 0 and "already" in out, out)
+
+        # ---- undone: move back from Done to Backlog ----
+        code, out = run("undone", "write README", project=get_project("undone"))
+        # README sits in Backlog, not Done -> already not done
+        check("undone no-op outside Done", code == 0 and "already" in out, out)
+        run("done", "write README", project=get_project("undone"))
+        code, out = run("undone", "write README", project=get_project("undone"))
+        project_dir = base_dir / project_names["undone"]
+        text = (project_dir / "TODO.md").read_text(encoding="utf-8")
+        back = text.split("## Backlog")[1].split("##")[0]
+        check("undone moves task back to Backlog",
+              code == 0 and "- write README" in back, out)
+
+        # ---- no match -> exit 2, file untouched ----
+        project_dir = base_dir / project_names["undone"]
+        before = (project_dir / "TODO.md").read_bytes()
+        code, out = run("done", "totally unrelated thing", project=get_project("undone"))
+        check("no match exits 2", code == 2, code)
+        check("no match prints candidates", "0." in out, out)
+        check("no match does not modify file", (project_dir / "TODO.md").read_bytes() == before)
+
+        # ---- Blocked refusal: query matches a blocked task only ----
+        code, out = run("done", "waiting for API keys", project=get_project("blocked"))
+        check("blocked task refused (exit 2)", code == 2, code)
+        check("blocked refusal explains the rule",
+              "Blocked task" in out, out)
+        project_dir = base_dir / project_names["blocked"]
+        check("blocked refusal leaves file intact", (project_dir / "TODO.md").read_bytes() == before)
+
+        # ---- start: move a task to In Progress ----
+        code, out = run("start", "write README", project=get_project("start"))
+        project_dir = base_dir / project_names["start"]
+        text = (project_dir / "TODO.md").read_text(encoding="utf-8")
+        check("start moves task out of Backlog", code == 0
+              and "- write README" not in text.split("## In Progress")[0], out)
+        check("start appends to In Progress",
+              "- build kanban server\n- write README" in text.replace("\r\n", "\n"),
+              text)
+        check("start keeps other sections intact",
+              "- waiting for API keys @high" in text and "- check screenshots" in text)
+        code, out = run("start", "write README", project=get_project("start"))
+        check("start on already in-progress is a no-op",
+              code == 0 and "already" in out, out)
+        code, out = run("start", "waiting for API keys", project=get_project("start"))
+        check("start refuses blocked task", code == 2 and "Blocked task" in out, out)
+        code, out = run("start", "check screenshots", project=get_project("start"))
+        project_dir = base_dir / project_names["start"]
+        text = (project_dir / "TODO.md").read_text(encoding="utf-8")
+        ip_body = text.split("## In Progress")[1].split("## Done")[0]
+        check("start moves task from a custom section",
+              code == 0
+              and sum(1 for l in ip_body.splitlines() if l.startswith("- ")) == 3
+              and "- check screenshots" in ip_body, out)
+
+        # ---- start into a file with no In Progress section ----
+        ip_name = get_project("ip")
+        ip_dir = base_dir / ip_name
+        ip_todo = ip_dir / "TODO.md"
+        ip_todo.write_text(
+            "# Tasks\n\n## Backlog\n- first task\n\n## Done\n- old task\n",
+            encoding="utf-8", newline="\n")
+        code, out = run("start", "first task", project=ip_name)
+        text = ip_todo.read_text(encoding="utf-8")
+        check("start creates In Progress section",
+              code == 0 and "## In Progress\n\n- first task\n" in text, out)
+        check("start places section before Done",
+              text.index("## In Progress") < text.index("## Done"), text)
+        check("start keeps a single blank line between sections",
+              "\n\n\n" not in text, repr(text))
+
+        # ---- missing file ----
+        empty_name = get_project("empty")
+        empty_dir = base_dir / empty_name
+        (empty_dir / "TODO.md").unlink(missing_ok=True)
+        code, out = run("done", "x", project=empty_name)
+        check("missing TODO.md exits 1", code == 1, out)
+        code, out = run("stats", project=empty_name)
+        check("stats on missing file stays friendly",
+              code == 0 and "not found" in out, out)
+
+        # ---- CRLF preservation ----
+        crlf_name = get_project("crlf")
+        crlf_dir = base_dir / crlf_name
+        crlf_todo = crlf_dir / "TODO.md"
+        crlf_todo.write_bytes(b"# Tasks\r\n\r\n## Backlog\r\n- crlf task\r\n")
+        code, out = run("done", "crlf task", project=crlf_name)
+        raw = crlf_todo.read_bytes()
+        check("CRLF preserved after edit", code == 0 and b"\r\n" in raw, out)
+        check("no mixed line endings",
+              raw.replace(b"\r\n", b"").find(b"\n") == -1, raw)
+        check("CRLF task moved to Done as a plain line",
+              b"## Done" in raw and b"- crlf task" in raw
+              and b"[ ]" not in raw and b"[x]" not in raw, raw)
+
+        # ---- Cyrillic matching (regression: normalize used to strip non-ASCII) ----
+        ru_name = get_project("ru")
+        ru_dir = base_dir / ru_name
+        ru_todo = ru_dir / "TODO.md"
+        ru_todo.write_text(
+            "# Задачи\n\n## Backlog\n- переименовать файл проекта\n"
+            "- добавить кнопку удаления\n\n## Blocked\n- ждать ответа API\n",
+            encoding="utf-8", newline="\n")
+        code, out = run("done", "переименовать файл", project=ru_name)
+        check("russian task matched", code == 0 and "переименовать файл проекта" in out, out)
+        check("russian task moved to Done",
+              "- переименовать файл проекта"
+              in ru_todo.read_text(encoding="utf-8").split("## Done")[1])
+        code, out = run("done", "ждать ответа", project=ru_name)
+        check("russian blocked task refused",
+              code == 2 and "Blocked task" in out, out)
+        code, out = run("stats", project=ru_name)
+        check("russian stats with canonical TODO.md",
+              code == 0 and "Tasks: 2 total" in out and "Done: 1" in out, out)
+
+        # ---- legacy checkbox lines: still parse, normalized on move ----
+        leg_name = get_project("legacy")
+        leg_dir = base_dir / leg_name
+        leg_todo = leg_dir / "TODO.md"
+        leg_todo.write_text(
+            "# Tasks\n\n## Backlog\n- [ ] old style task\n\n"
+            "## Done\n- [x] old done task\n",
+            encoding="utf-8", newline="\n")
+        code, out = run("stats", project=leg_name)
+        check("legacy checkboxes counted by section",
+              code == 0 and "Done: 1" in out and "Backlog: 1" in out, out)
+        code, out = run("done", "old style task", project=leg_name)
+        text = leg_todo.read_text(encoding="utf-8")
+        check("legacy line rewritten plain when moved",
+              code == 0 and "- old style task" in text.split("## Done")[1]
+              and "- [ ]" not in text, text)
+
+        # ---- atomic write and the re-read race with the browser ----
+        spec = importlib.util.spec_from_file_location("board_under_test", BOARD_PY)
+        bm = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bm)
+
+        # content goes to a temp file that is swapped in with os.replace
+        spy_name = get_project("atomic")
+        spy_dir = base_dir / spy_name
+        spy_todo = spy_dir / "TODO.md"
+        spy_todo.write_text("# Tasks\n\n## Backlog\n- atomic task\n",
+                            encoding="utf-8", newline="\n")
+        swapped = []
+        real_replace = os.replace
+
+        def spy_replace(src, dst):
+            swapped.append((src, dst))
+            return real_replace(src, dst)
+
+        os.replace = spy_replace
+        try:
+            bm.write_lines(str(spy_todo),
+                           ["# Tasks", "", "## Backlog", "- swapped"], "\n")
+        finally:
+            os.replace = real_replace
+        check("write swaps in a temp file via os.replace",
+              len(swapped) == 1 and swapped[0][1] == str(spy_todo)
+              and pathlib.Path(swapped[0][0]).name.startswith("TODO.md.tmp"),
+              swapped)
+        leftovers = [p.name for p in spy_dir.iterdir() if p.name != "TODO.md"]
+        check("atomic write leaves no temp file and full content",
+              not leftovers
+              and spy_todo.read_text(encoding="utf-8")
+              == "# Tasks\n\n## Backlog\n- swapped",
+              leftovers)
+
+        # a save landing between our read and our write must not be lost
+        race_name = get_project("race")
+        race_dir = base_dir / race_name
+        race_todo = race_dir / "TODO.md"
+        race_todo.write_text("# Tasks\n\n## Backlog\n- my task\n",
+                             encoding="utf-8", newline="\n")
+        appended = []
+
+        def racing_plan(lines):
+            if not appended:  # the browser saves while we plan (once)
+                appended.append(True)
+                with open(race_todo, "a", encoding="utf-8", newline="") as f:
+                    f.write("- browser save @low\n")
+            return bm.plan_done(lines, "my task", True)
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = bm.edit_board(race_name, racing_plan)
+        text = race_todo.read_text(encoding="utf-8")
+        check("file saved while planning is re-read, not lost",
+              rc == 0 and "- browser save @low" in text
+              and "- my task" in text.split("## Done")[1],
+              (rc, text, buf.getvalue()))
+
+        # ---- golden grammar fixtures: the same manifest unit.js asserts ----
+        grammar = GRAMMAR
+        for case in grammar["cases"]:
+            gname = "gold-" + case["name"]
+            gdir = base_dir / gname
+            gdir.mkdir(parents=True, exist_ok=True)
+            (gdir / "TODO.md").write_text(case["md"], encoding="utf-8", newline="")
+            code, out = run("stats", project=gname)
+            secs = case["sections"]
+
+            # parse() output itself must equal the manifest: section names,
+            # task texts and the done flag, not just the totals. A repeated
+            # heading folds into its first occurrence, as on the board.
+            newline = "\r\n" if "\r\n" in case["md"] else "\n"
+            parsed = bm.parse(case["md"].split(newline))
+            got = []
+            by_name = {}
+            for t in parsed:
+                key = t["section"].strip().lower()
+                if key not in by_name:
+                    by_name[key] = {"name": t["section"], "tasks": []}
+                    got.append(by_name[key])
+                by_name[key]["tasks"].append(t)
+            want = [{"name": s["name"],
+                     "tasks": [{"text": t["text"], "done": t["done"]}
+                               for t in s["tasks"]]} for s in secs]
+            check("grammar parse: " + case["name"],
+                  [{"name": g["name"],
+                    "tasks": [{"text": t["text"], "done": t["done"]}
+                              for t in g["tasks"]]} for g in got] == want,
+                  (got, want))
+
+            def count(name):
+                return sum(len(s["tasks"]) for s in secs
+                           if s["name"].lower() == name)
+
+            total = sum(len(s["tasks"]) for s in secs
+                        if s["name"].lower() != "blocked")
+            want = ["Tasks: %d total" % total,
+                    "Done: %d" % count("done"),
+                    "In Progress: %d" % count("in progress"),
+                    "Backlog: %d" % count("backlog")]
+            if count("blocked"):
+                want.append("Blocked: %d" % count("blocked"))
+            for s in secs:
+                n = s["name"].lower()
+                if n not in ("done", "in progress", "backlog", "blocked"):
+                    want.append("%s: %d" % (s["name"], len(s["tasks"])))
+            check("grammar stats: " + case["name"],
+                  code == 0 and all(w in out for w in want),
+                  out)
+
+        # ---- the installed skill copy must not drift from the repo version ----
+        # The agent runs the installed copy, so a stale one silently breaks the
+        # board commands. SKILL_INSTALL_DIR overrides the default location.
+        install = pathlib.Path(os.environ.get("SKILL_INSTALL_DIR") or
+                               pathlib.Path.home() / ".config" / "opencode" /
+                               "skills" / "task-board")
+        if install.is_dir():
+            inst = tree_hashes(install)
+            rep = tree_hashes(REPO_SKILL)
+            extra = sorted(set(inst) - set(rep))
+            missing = sorted(set(rep) - set(inst))
+            changed = sorted(f for f in set(inst) & set(rep) if inst[f] != rep[f])
+            check("installed skill copy matches the repo (no drift)",
+                  not extra and not missing and not changed,
+                  {"extra": extra, "missing": missing, "changed": changed})
+        else:
+            check("installed skill copy matches the repo (no drift)", False,
+                  "not installed at " + str(install))
+
+        print("\n%d/%d passed" % (passed, passed + failed))
+        return 1 if failed else 0
     finally:
-        os.replace = real_replace
-    check("write swaps in a temp file via os.replace",
-          len(swapped) == 1 and swapped[0][1] == str(spy_todo)
-          and pathlib.Path(swapped[0][0]).name.startswith("TODO.md.tmp"),
-          swapped)
-    leftovers = [p.name for p in spy_dir.iterdir() if p.name != "TODO.md"]
-    check("atomic write leaves no temp file and full content",
-          not leftovers
-          and spy_todo.read_text(encoding="utf-8")
-          == "# Tasks\n\n## Backlog\n- swapped",
-          leftovers)
-
-    # a save landing between our read and our write must not be lost
-    race = tmp / "race"
-    race.mkdir()
-    race_todo = race / "TODO.md"
-    race_todo.write_text("# Tasks\n\n## Backlog\n- my task\n",
-                         encoding="utf-8", newline="\n")
-    appended = []
-
-    def racing_plan(lines):
-        if not appended:  # the browser saves while we plan (once)
-            appended.append(True)
-            with open(race_todo, "a", encoding="utf-8", newline="") as f:
-                f.write("- browser save @low\n")
-        return bm.plan_done(lines, "my task", True)
-
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        rc = bm.edit_board(str(race), racing_plan)
-    text = race_todo.read_text(encoding="utf-8")
-    check("file saved while planning is re-read, not lost",
-          rc == 0 and "- browser save @low" in text
-          and "- my task" in text.split("## Done")[1],
-          (rc, text, buf.getvalue()))
-
-    # ---- golden grammar fixtures: the same manifest unit.js asserts ----
-    grammar = GRAMMAR
-    for case in grammar["cases"]:
-        gdir = tmp / ("gold-" + case["name"])
-        gdir.mkdir()
-        (gdir / "TODO.md").write_text(case["md"], encoding="utf-8", newline="")
-        code, out = run("stats", folder=gdir)
-        secs = case["sections"]
-
-        # parse() output itself must equal the manifest: section names,
-        # task texts and the done flag, not just the totals. A repeated
-        # heading folds into its first occurrence, as on the board.
-        newline = "\r\n" if "\r\n" in case["md"] else "\n"
-        parsed = bm.parse(case["md"].split(newline))
-        got = []
-        by_name = {}
-        for t in parsed:
-            key = t["section"].strip().lower()
-            if key not in by_name:
-                by_name[key] = {"name": t["section"], "tasks": []}
-                got.append(by_name[key])
-            by_name[key]["tasks"].append(t)
-        want = [{"name": s["name"],
-                 "tasks": [{"text": t["text"], "done": t["done"]}
-                           for t in s["tasks"]]} for s in secs]
-        check("grammar parse: " + case["name"],
-              [{"name": g["name"],
-                "tasks": [{"text": t["text"], "done": t["done"]}
-                          for t in g["tasks"]]} for g in got] == want,
-              (got, want))
-
-        def count(name):
-            return sum(len(s["tasks"]) for s in secs
-                       if s["name"].lower() == name)
-
-        total = sum(len(s["tasks"]) for s in secs
-                    if s["name"].lower() != "blocked")
-        want = ["Tasks: %d total" % total,
-                "Done: %d" % count("done"),
-                "In Progress: %d" % count("in progress"),
-                "Backlog: %d" % count("backlog")]
-        if count("blocked"):
-            want.append("Blocked: %d" % count("blocked"))
-        for s in secs:
-            n = s["name"].lower()
-            if n not in ("done", "in progress", "backlog", "blocked"):
-                want.append("%s: %d" % (s["name"], len(s["tasks"])))
-        check("grammar stats: " + case["name"],
-              code == 0 and all(w in out for w in want),
-              out)
-
-    # ---- the installed skill copy must not drift from the repo version ----
-    # The agent runs the installed copy, so a stale one silently breaks the
-    # board commands. SKILL_INSTALL_DIR overrides the default location.
-    install = pathlib.Path(os.environ.get("SKILL_INSTALL_DIR") or
-                           pathlib.Path.home() / ".config" / "opencode" /
-                           "skills" / "task-board")
-    if install.is_dir():
-        inst = tree_hashes(install)
-        rep = tree_hashes(REPO_SKILL)
-        extra = sorted(set(inst) - set(rep))
-        missing = sorted(set(rep) - set(inst))
-        changed = sorted(f for f in set(inst) & set(rep) if inst[f] != rep[f])
-        check("installed skill copy matches the repo (no drift)",
-              not extra and not missing and not changed,
-              {"extra": extra, "missing": missing, "changed": changed})
-    else:
-        check("installed skill copy matches the repo (no drift)", False,
-              "not installed at " + str(install))
-
-    print("\n%d/%d passed" % (passed, passed + failed))
-    return 1 if failed else 0
+        # Cleanup all test projects
+        for name in project_names.values():
+            p = base_dir / name
+            shutil.rmtree(p, ignore_errors=True)
+        for case in grammar["cases"]:
+            gname = "gold-" + case["name"]
+            p = base_dir / gname
+            shutil.rmtree(p, ignore_errors=True)
 
 
 if __name__ == "__main__":

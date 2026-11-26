@@ -11,7 +11,8 @@ Task lines are plain "- text" (no [ ] / [x] checkboxes): the section a task
 sits in is its state. Legacy checkbox lines still parse and are rewritten as
 plain lines when moved.
 
-All commands take an optional --folder PATH (default: current directory).
+All commands take an optional --project NAME (default: "global").
+The file is at ~/agent-task-board/{project}/TODO.md.
 The file is rewritten atomically (temp file + swap), preserving line
 endings, and re-read right before the write — a browser save landing in
 between is picked up instead of lost. The board server's fs.watch sees
@@ -41,9 +42,20 @@ HEAD_RE = re.compile(r"^##\s+(\S.*?)\s*$")
 TODO_FILE = "TODO.md"
 
 
-def resolve_file(folder):
-    """Path of the project's task file: one fixed name, no legacy fallback."""
-    return os.path.join(folder, TODO_FILE)
+def project_dir(name):
+    """Resolve project name to ~/agent-task-board/{name}."""
+    if not name or not isinstance(name, str):
+        raise SystemExit("error: project name required")
+    # Validate: alphanumeric, dash, underscore only
+    if not re.match(r"^[a-zA-Z0-9_-]+$", name):
+        raise SystemExit("error: invalid project name: only letters, digits, dash, underscore allowed")
+    base = os.path.join(os.path.expanduser("~"), "agent-task-board")
+    return os.path.join(base, name)
+
+
+def resolve_file(project_name):
+    """Path of the project's task file: ~/agent-task-board/{project}/TODO.md."""
+    return os.path.join(project_dir(project_name), TODO_FILE)
 
 
 def read_lines(path):
@@ -83,7 +95,7 @@ def write_lines(path, lines, newline):
             time.sleep(0.01)
 
 
-def edit_board(folder, plan):
+def edit_board(project, plan):
     """Read the file, let `plan` compute the new lines, re-read before
     writing: when the board changed in between (the browser saves at the
     same time), redo the whole plan on fresh lines instead of losing
@@ -92,7 +104,7 @@ def edit_board(folder, plan):
     plan(lines) -> (rc, new_lines, out); new_lines is None when nothing
     is written (no match / no-op).
     """
-    path = find_file(folder)
+    path = find_file(project)
     for _ in range(5):
         lines, newline = read_lines(path)
         raw = newline.join(lines)
@@ -112,7 +124,7 @@ def edit_board(folder, plan):
 def parse(lines):
     """Return tasks: list of dicts {line, section, text, done}.
 
-    `done` comes from the section alone (rule 2026-11-10): a task in Done
+    `done` comes from the section alone: a task in Done
     is done, everywhere else it is not.
 
     A task exists only inside a `## ` section: a `- ` line before the first
@@ -149,7 +161,7 @@ def normalize(text):
 
 
 def active_tasks(tasks):
-    """Everything except the Blocked section (rule 2026-11-09)."""
+    """Everything except the Blocked section."""
     return [t for t in tasks if t["section"].lower() != BLOCKED]
 
 
@@ -183,21 +195,16 @@ def match(tasks, query):
     return scored[0][1], scored
 
 
-def find_file(folder):
-    path = resolve_file(folder)
+def find_file(project):
+    path = resolve_file(project)
     if not os.path.isfile(path):
-        sys.exit("error: TODO.md not found in " + os.path.abspath(folder))
+        sys.exit("error: TODO.md not found in " + os.path.abspath(project_dir(project)))
     return path
 
 
-def project_name(folder):
-    return os.path.basename(os.path.abspath(folder)) or folder
-
-
 def cmd_stats(args):
-    folder = args.folder
-    path = resolve_file(folder)
-    name = project_name(folder)
+    path = resolve_file(args.project)
+    name = args.project
     if not os.path.isfile(path):
         print("Project: %s\n\nTODO.md not found — no tasks yet." % name)
         return 0
@@ -245,7 +252,7 @@ def plan_done(lines, text, done):
         b_best, _ = match(blocked_tasks(tasks), text)
         if b_best is not None:
             out.append("note: '%s' matches a Blocked task, which the agent "
-                       "does not process (rule 2026-11-09)" % b_best["text"])
+                       "does not process" % b_best["text"])
         return 2, None, "\n".join(out)
     in_done = best["section"].strip().lower() == DONE.lower()
     if done and in_done:
@@ -268,8 +275,7 @@ def plan_done(lines, text, done):
 
 
 def set_done(args, done):
-    return edit_board(args.folder,
-                      lambda lines: plan_done(lines, args.text, done))
+    return edit_board(args.project, lambda lines: plan_done(lines, args.text, done))
 
 
 def remove_line(lines, idx):
@@ -338,7 +344,7 @@ def plan_start(lines, text):
         b_best, _ = match(blocked_tasks(tasks), text)
         if b_best is not None:
             out.append("note: '%s' matches a Blocked task, which the agent "
-                       "does not process (rule 2026-11-09)" % b_best["text"])
+                       "does not process" % b_best["text"])
         return 2, None, "\n".join(out)
     if best["section"].lower() == "in progress":
         return 0, None, "already in In Progress: %s" % best["text"]
@@ -350,7 +356,7 @@ def plan_start(lines, text):
 
 
 def cmd_start(args):
-    return edit_board(args.folder, lambda lines: plan_start(lines, args.text))
+    return edit_board(args.project, lambda lines: plan_start(lines, args.text))
 
 
 def main(argv=None):
@@ -358,19 +364,19 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("stats", help="show task stats")
-    p.add_argument("--folder", default=".")
+    p.add_argument("--project", default="global")
 
     p = sub.add_parser("start", help="move a task to In Progress")
     p.add_argument("text")
-    p.add_argument("--folder", default=".")
+    p.add_argument("--project", default="global")
 
     p = sub.add_parser("done", help="move a task to Done")
     p.add_argument("text")
-    p.add_argument("--folder", default=".")
+    p.add_argument("--project", default="global")
 
     p = sub.add_parser("undone", help="move a task back from Done to Backlog")
     p.add_argument("text")
-    p.add_argument("--folder", default=".")
+    p.add_argument("--project", default="global")
 
     args = ap.parse_args(argv)
     if args.cmd == "stats":
