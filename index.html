@@ -314,12 +314,12 @@
       const j = await api('/api/projects', undefined, 'cannot list projects');
       projectsList.innerHTML = j.projects.map((p) => {
         const hasTab = tabs.some((t) => t.name === p.name);
-        const disabled = p.isGlobal ? ' disabled' : '';
         const checked = hasTab ? ' checked' : '';
         return '<label class="proj-row">' +
-          '<input type="checkbox" data-project="' + esc(p.name) + '"' + checked + disabled + '>' +
+          '<input type="checkbox" data-project="' + esc(p.name) + '"' + checked + '>' +
           '<span class="proj-name' + (p.isGlobal ? ' global' : '') + '">' + esc(p.name) + '</span>' +
           (p.isGlobal ? '<span class="badge">global</span>' : '') +
+          '<button class="delete-project" title="Delete project" data-project="' + esc(p.name) + '" style="display: none; margin-left: 8px;">🗑️</button>' +
           '</label>';
       }).join('');
       projectsErrorShow('');
@@ -741,7 +741,7 @@
       return;
     }
     if (e.target.id === 'empty-add') {
-      openPicker();
+      openProjectsModal();
       return;
     }
     if (e.target.id === 'retry-load') {
