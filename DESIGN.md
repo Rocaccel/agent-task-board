@@ -109,7 +109,7 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
   - `{ action: "add", section, text }`
   - `{ action: "delete", section, index }` — removes the task line
   - `{ action: "edit", section, index, text }` — replaces the task text as a plain `- text` line
-  - `{ action: "clear", section }` — removes every task line of the section, keeps notes and the heading (the `✕` button on Done)
+  - `{ action: "clear", section }` — removes every task line of the section except cards tagged `@loop`, keeps notes and the heading (the `✕` button on Done)
 - `GET /api/folders?path=...` → `{ path, parent, home, drives: [...], dirs: [{ name, path }] }` — empty `path` starts at the home directory
 - `POST /api/folders` with JSON `{ parent, name }` → `{ path }` of the created folder; `409` if it already exists
 - `GET /events?folder=...` → SSE stream, each message `{ type: "board", board }`; once `MAX_SSE_CLIENTS` (default 64) streams are open the next one gets `503`

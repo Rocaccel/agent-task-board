@@ -349,10 +349,11 @@ function applyAction(doc, body) {
     }
     case 'clear': {
       // clear-all button: drop every task line, keep notes and the section
+      // and any card tagged @loop (the loop tag marks recurring tasks)
       const sec = requireSection(doc, body.section);
       const rest = [];
       for (const line of sec.lines) {
-        if (TASK_RE.test(line)) continue;
+        if (TASK_RE.test(line) && !/@loop(?![\w-])/i.test(taskText(line))) continue;
         if (line.trim() === '' && (!rest.length || rest[rest.length - 1].trim() === '')) continue;
         rest.push(line);
       }

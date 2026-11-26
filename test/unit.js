@@ -307,6 +307,14 @@ check('clear drops task lines but keeps notes and the section', () => {
   eq(empty.sections[0].lines, ['']);
 });
 
+check('clear keeps cards tagged @loop', () => {
+  const doc = lib.parseTodo(
+    '# T\n\n## Done\n- one\n- daily report @loop\n- two @LOOP\n- three @looped\n');
+  lib.applyAction(doc, { action: 'clear', section: 'Done' });
+  eq(doc.sections[0].lines,
+    ['- daily report @loop', '- two @LOOP', '']);
+});
+
 check('unknown action is rejected', () => {
   const doc = lib.parseTodo(CANON);
   throwsHttp(() => lib.applyAction(doc, { action: 'nope' }), 400, 'unknown action');
