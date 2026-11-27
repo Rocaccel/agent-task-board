@@ -46,8 +46,9 @@ def project_dir(name):
     """Resolve project name to ~/agent-task-board/{name}."""
     if not name or not isinstance(name, str):
         raise SystemExit("error: project name required")
-    # Validate: alphanumeric, dash, underscore only
-    if not re.match(r"^[a-zA-Z0-9_-]+$", name):
+    # Unicode letters and digits (including Cyrillic), dash and underscore.
+    # re.UNICODE is implicit for str patterns in Python 3.
+    if not re.match(r"^[\w-]+$", name, re.UNICODE):
         raise SystemExit("error: invalid project name: only letters, digits, dash, underscore allowed")
     base = os.path.join(os.path.expanduser("~"), "agent-task-board")
     return os.path.join(base, name)
