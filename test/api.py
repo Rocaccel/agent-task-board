@@ -79,6 +79,22 @@ def get_raw(path, origin=None, timeout=5):
         return 0, ""
 
 
+def open_sse(project):
+    """Open a raw SSE stream and return its socket after the headers."""
+    s = socket.create_connection(("127.0.0.1", PORT), timeout=5)
+    path = "/events?project=" + urllib.parse.quote(project)
+    s.sendall(("GET %s HTTP/1.1\r\nHost: localhost:%d\r\n"
+               "Connection: keep-alive\r\n\r\n" % (path, PORT)).encode("ascii"))
+    buf = b""
+    while b"\r\n\r\n" not in buf:
+        chunk = s.recv(4096)
+        if not chunk:
+            s.close()
+            return None
+        buf += chunk
+    return s
+
+
 def probe_host(host_header, path="/"):
     """Send a raw HTTP request with an arbitrary Host header (to forge a
     rebound domain) and return the response status as a string."""
@@ -172,6 +188,19 @@ def main():
         check("cross-origin SSE refused with 403",
               get_raw("/events?project=" + urllib.parse.quote(project_name),
                       origin="https://evil.example")[0] == 403)
+        # A dropped SSE socket must not take the server down on the next push
+        stream = open_sse(project_name)
+        check("local SSE stream opens", stream is not None)
+        if stream is not None:
+            time.sleep(0.1)
+            stream.close()
+            time.sleep(0.2)
+        code, body = post_raw(project_name, json.dumps(
+            {"project": project_name, "action": "add",
+             "section": "Backlog", "text": "After SSE drop"}))
+        check("server alive after dropped SSE client", code == 200, (code, body))
+        check("dropped SSE slot released",
+              json.loads(get_raw("/api/state")[1]).get("sse") == 0)
         check("cross-origin board read refused with 403",
               get_raw("/api/board?project=" + urllib.parse.quote(project_name),
                       origin="https://evil.example")[0] == 403)

@@ -266,8 +266,21 @@ function notifyIfChanged(folder, st) {
   broadcast(st, buildBoard(folder, content));
 }
 
+function writeSse(res, text) {
+  let ok;
+  try {
+    ok = res.write(text);
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    // A suspended client must reconnect instead of accumulating full boards.
+    try { res.end(); } catch {}
+  }
+}
+
 function sendEvent(res, payload) {
-  res.write('data: ' + JSON.stringify(payload) + '\n\n');
+  writeSse(res, 'data: ' + JSON.stringify(payload) + '\n\n');
 }
 
 function broadcast(st, board) {
@@ -398,15 +411,22 @@ async function sse(req, res, url) {
     Connection: 'keep-alive',
     'X-Accel-Buffering': 'no',
   });
-  res.write(': connected\n\n');
+  writeSse(res, ': connected\n\n');
   const st = folderState(folder);
   st.clients.add(res);
   sseClients++;
-  req.on('close', () => {
+  let closed = false;
+  function cleanup() {
+    if (closed) return;
+    closed = true;
     sseClients--;
     st.clients.delete(res);
     if (st.clients.size === 0) releaseFolder(folder, st);
-  });
+  }
+  req.on('close', cleanup);
+  // Node emits an async error on a destroyed response. Without a handler it
+  // crashes the process when a broadcast races with a tab closing.
+  res.on('error', cleanup);
   sendEvent(res, { type: 'board', board });
 }
 
@@ -512,9 +532,7 @@ const server = http.createServer(async (req, res) => {
 setInterval(() => {
   for (const st of states.values()) {
     for (const client of st.clients) {
-      try {
-        client.write(': ping\n\n');
-      } catch {}
+      writeSse(client, ': ping\n\n');
     }
   }
 }, 25000).unref();
