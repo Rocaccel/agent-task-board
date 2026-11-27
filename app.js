@@ -52,15 +52,19 @@
   // throw an Error carrying the server message plus status/body so callers
   // can special-case (post handles 409 this way).
   function api(url, opts, failMsg) {
-    return fetch(url, opts).then((r) => r.json().then((body) => {
-      if (!r.ok) {
-        const err = new Error(body.error || failMsg);
-        err.status = r.status;
-        err.body = body;
-        throw err;
-      }
-      return body;
-    }));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    return fetch(url, { ...(opts || {}), signal: controller.signal })
+      .then((r) => r.json().then((body) => {
+        if (!r.ok) {
+          const err = new Error(body.error || failMsg);
+          err.status = r.status;
+          err.body = body;
+          throw err;
+        }
+        return body;
+      }))
+      .finally(() => clearTimeout(timer));
   }
 
   function post(body, consumed) {
@@ -678,7 +682,8 @@
     flushPending();
     post({ action: 'add', section: form.dataset.section, text },
       { kind: 'add', section: form.dataset.section })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { delete form.dataset.committing; });
   }
 
   boardEl.addEventListener('submit', (e) => {
