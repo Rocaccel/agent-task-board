@@ -424,6 +424,19 @@ def main():
             check("added task visible on board",
                   page.locator(".task", has_text="Fresh task from UI").count() == 1)
 
+            # 10a. clicking away from a half-typed add form commits the text
+            # just like Enter — the form closes and the card reaches TODO.md
+            add_btn.click()
+            form.fill("Click away saves me")
+            page.locator("#stats").click()
+            check("click away commits typed task to file",
+                  wait_file(project1_dir, "- Click away saves me"))
+            check("click away closes the add form",
+                  page.locator('.add[data-section="Backlog"]').is_hidden())
+            time.sleep(0.3)
+            check("click away task visible on board",
+                  page.locator(".task", has_text="Click away saves me").count() == 1)
+
             # 11. delete button removes the task from file and board
             add_btn.click()
             form.fill("Doomed to die")
@@ -637,7 +650,7 @@ def main():
             page.click("#add-tab")
             page.wait_for_selector("#projects-modal", state="visible")
             # Find the checkbox for project2 and check it
-            checkbox = page.locator('[data-project="%s"]' % project2_name)
+            checkbox = page.locator('input[data-project="%s"]' % project2_name)
             if checkbox.count() > 0:
                 checkbox.check()
                 page.wait_for_selector("#projects-modal", state="hidden", timeout=5000)
@@ -893,6 +906,9 @@ def main():
             # 40. resource limits: no watcher on a drive root, folder state
             #     released after the last client leaves, SSE connection cap.
             #     The open tab holds one stream (project1).
+            # The tabs were closed earlier, so open a fresh SSE stream for
+            # project1 before checking that a watcher is attached.
+            p1_resp = sse_open(PORT, project1_name)
             st = api_state(PORT)
             # Find the entry for project1
             project1_path = str(project1_dir).lower()
@@ -937,6 +953,8 @@ def main():
                 time.sleep(0.1)
             check("folder state released after the last client leaves",
                   released)
+            p1_resp.close()
+            time.sleep(0.2)  # release project1 watcher before the cap test
 
             # fill streams up to the cap (MAX_SSE_CLIENTS=5), then refuse
             raw = []
@@ -963,6 +981,7 @@ def main():
             # a read error at connect time must fail the request instead of
             # leaking a cap slot and a folder watcher: cleanup used to be
             # registered only after the initial board read
+            p1_resp2 = sse_open(PORT, project1_name)  # keep one live client
             broken = base_dir / "brokentarget"
             broken.mkdir(exist_ok=True)
             (broken / "TODO.md").mkdir(exist_ok=True)  # a directory: EISDIR
@@ -990,7 +1009,14 @@ def main():
 
             # 41. the open project's folder disappears: reloading the page
             #     fails to load it and the board must not keep the previous
-            #     project's cards on screen
+            #     project's cards on screen. Re-open project1 first: the tab
+            #     tests above closed every tab, so the reload would otherwise
+            #     show the plain empty state instead of a failed load.
+            page.click("#empty-add")
+            page.wait_for_selector("#projects-modal", state="visible")
+            page.locator('input[data-project="%s"]' % project1_name).check()
+            page.wait_for_selector("#projects-modal", state="hidden")
+            time.sleep(0.4)
             shutil.rmtree(project1_dir, ignore_errors=True)
             page.reload()
             try:
@@ -1005,20 +1031,39 @@ def main():
                   page.locator("#notice").is_visible()
                   and "Failed to load" in page.locator("#notice").inner_text())
             check("failed load shows its own state with a Retry button",
-                  page.locator("#retry-load").count() == 1)
+                  page.locator("#retry-load").is_visible()
+                  and project1_name in page.locator("#board .empty").inner_text())
+            time.sleep(4.5)  # every error notice used to hide after 4s
             check("failed-load notice does not fade by itself",
                   page.locator("#notice").is_visible())
-            page.click("#retry-load")
+
+            # Retry re-issues the load for the same project: bring the folder
+            # back and the board loads without a page reload
+            project1_dir.mkdir(parents=True, exist_ok=True)
+            (project1_dir / "TODO.md").write_text(
+                "# Tasks\n\n## Backlog\n- Back after retry\n",
+                encoding="utf-8", newline="\n")
             try:
-                page.locator("#board .task").wait_for(state="attached", timeout=4000)
-                retry_ok = True
+                page.click("#retry-load", timeout=2000)
+                clicked = True
             except Exception:
-                retry_ok = False
+                clicked = False
+            loaded = False
+            end = time.time() + 5.0
+            while time.time() < end:
+                if page.locator(
+                        "#board .task", has_text="Back after retry").count() == 1:
+                    loaded = True
+                    break
+                time.sleep(0.2)
             check("Retry re-issues the load request",
-                  retry_ok and page.locator(".task").count() > 0)
+                  clicked and loaded
+                  and page.locator("#retry-load").count() == 0
+                  and page.locator("#notice").is_hidden(),
+                  (clicked, loaded, page.locator("#board").inner_text()[:80]))
 
             # 42. verify project list in modal still works after all this
-            page.click("#empty-add")
+            page.click("#add-tab")
             page.wait_for_selector("#projects-modal", state="visible")
             page.wait_for_selector("#projects-list .proj-row")
             check("projects modal still works", page.locator("#projects-list .proj-row").count() >= 1)

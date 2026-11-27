@@ -236,7 +236,7 @@
         // must not keep showing the previous project's cards
         failedLoad = { project: projectName, message: err.message };
         renderFailed();
-        notice(err.message, true, true);
+        notice('Failed to load ' + projectName + ': ' + err.message, true, true);
       });
   }
 
@@ -721,17 +721,28 @@
 
   $('#add-tab').addEventListener('click', openProjectsModal);
 
+  // One place that commits an add form. Enter and a click-away (focusout)
+  // both go through here, so typed text is never silently dropped. The flag
+  // prevents a focusout following submit from adding the same card twice.
+  function submitAdd(form) {
+    if (form.dataset.committing) return;
+    const input = form.querySelector('input');
+    const text = input.value.trim();
+    if (!text) return;
+    form.dataset.committing = '1';
+    input.value = '';
+    form.hidden = true;
+    flushPending();
+    post({ action: 'add', section: form.dataset.section, text },
+      { kind: 'add', section: form.dataset.section })
+      .catch(() => {});
+  }
+
   boardEl.addEventListener('submit', (e) => {
     const form = e.target.closest('.add');
     if (!form) return;
     e.preventDefault();
-    const input = form.querySelector('input');
-    const text = input.value.trim();
-    if (!text) return;
-    post({ action: 'add', section: form.dataset.section, text },
-      { kind: 'add', section: form.dataset.section })
-      .then(() => { input.value = ''; })
-      .catch(() => {});
+    submitAdd(form);
   });
 
   // One click handler for the board: header buttons first ("+" opens the add
@@ -812,12 +823,14 @@
   boardEl.addEventListener('focusout', (e) => {
     const input = e.target.closest('.add input');
     if (!input) return;
-    // A form with text in it stays open until the user presses Enter (save)
-    // or Escape (cancel) — clicking elsewhere must not silently drop the
-    // typed text. Empty forms hide as soon as focus leaves.
+    // Clicking away with text in the form commits it exactly like Enter.
+    // An empty form just closes. The timeout lets a click land first, so a
+    // click on another "+" opens that form instead of being swallowed.
     setTimeout(() => {
       const form = input.closest('.add');
-      if (form && !form.contains(document.activeElement) && !input.value.trim()) {
+      if (!form || form.contains(document.activeElement)) return;
+      if (input.value.trim()) submitAdd(form);
+      else {
         form.hidden = true;
         flushPending();
       }
