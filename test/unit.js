@@ -268,6 +268,17 @@ check('delete removes exactly the indexed task', () => {
     doc, { action: 'delete', section: 'Nope', index: 0 }), 400, 'section not found');
 });
 
+check('move creates a missing target section', () => {
+  const doc = lib.parseTodo('# Tasks\n\n## Backlog\n- One\n- Two\n');
+  lib.applyAction(doc, { action: 'move',
+    from: { section: 'Backlog', index: 1 },
+    to: { section: 'Review', index: 0 } });
+  const review = lib.findSection(doc, 'Review');
+  eq(review !== null, true, 'Review section created');
+  eq(lib.taskText(review.lines[0]), 'Two', 'task moved as plain line');
+  eq(lib.serialize(doc).includes('## Review\n- Two'), true, 'Review heading present');
+});
+
 check('move transfers a task across sections and plainifies it', () => {
   const bad = lib.parseTodo('# T\n\n## A\n- x\n\n## B\n- keep\n');
   throwsHttp(() => lib.applyAction(bad, {

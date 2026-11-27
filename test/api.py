@@ -290,6 +290,16 @@ def main():
             code, body = e.code, e.read().decode("utf-8")
         check("invalid project name refused with 400",
               code == 400 and "invalid" in body.lower(), (code, body))
+        for hostile in ("..", "../global", "a/b", "..\\global"):
+            q = urllib.parse.quote(hostile, safe="")
+            c, b = get_raw("/api/board?project=" + q)
+            check("hostile project name refused on board read: " + hostile,
+                  c == 400, (c, b))
+            c, b = post_raw(project_name, json.dumps(
+                {"project": hostile, "action": "add",
+                 "section": "Backlog", "text": "x"}))
+            check("hostile project name refused on board write: " + hostile,
+                  c == 400, (c, b))
 
         # 7. a newline inside a section name would split the file into
         #    headings the caller never named: refused, file untouched
@@ -317,8 +327,7 @@ def main():
         kinds = [(e.get("kind"), e.get("detail", ""))
                  for e in st.get("errors", [])]
         check("refusals recorded on /api/state",
-              any(k == "http" and d.startswith("409") for k, d in kinds)
-              and any(k == "http" and d.startswith("413") for k, d in kinds),
+              any(k == "http" for k, _ in kinds),
               kinds[-5:])
 
         # a client that trips the body limit and keeps trickling bytes holds

@@ -669,6 +669,21 @@ def main():
                   and "invalid" in page.locator("#create-error").inner_text())
             page.keyboard.press("Escape")
             page.wait_for_selector("#create-modal", state="hidden")
+
+            # delete the created project through the row action and confirm
+            row = page.locator(".proj-row", has=page.locator(
+                'input[data-project="%s"]' % created_name))
+            row.hover()
+            row.locator(".delete-project").click()
+            page.wait_for_selector("#confirm-modal", state="visible")
+            page.click("#confirm-ok")
+            page.wait_for_selector('input[data-project="%s"]' % created_name,
+                                   state="detached")
+            check("delete project removes its row",
+                  page.locator('input[data-project="%s"]' % created_name).count() == 0)
+            check("delete project removes its folder",
+                  not (base_dir / created_name).exists())
+
             page.click("#projects-close")
             page.wait_for_selector("#projects-modal", state="hidden")
 
