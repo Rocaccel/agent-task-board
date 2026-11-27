@@ -510,6 +510,7 @@ button:hover { filter: brightness(1.1); }
 #create-error { color: var(--high); font-size: 12px; }
 
 .actions { display: flex; gap: 8px; justify-content: flex-end; }
+#projects-create { margin-right: auto; }
 .ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
 .ghost:hover { color: var(--text); border-color: var(--muted); filter: none; }
 
