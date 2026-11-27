@@ -64,17 +64,18 @@
   }
 
   function post(body, consumed) {
-    body.project = projectName;
-    body.rev = boardRev;
+    const project = projectName; // a tab switch must not retarget this action
     mutationInFlight++;
     const send = (rev, retried) => api('/api/board', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...body, project: projectName, rev }),
+      body: JSON.stringify({ ...body, project, rev }),
     }, 'request failed').then((j) => {
+      if (projectName !== project) return;
       if (retried) noticeEl.hidden = true;
       return render(j, { consumed: consumed });
     }).catch((err) => {
+      if (projectName !== project) return;
       if (err.status === 409 && err.body && err.body.board) {
         // someone else (agent, editor, other tab) changed the file since this
         // board was rendered: show their version instead of writing blind,
