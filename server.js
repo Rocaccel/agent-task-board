@@ -27,6 +27,14 @@ const MAX_SSE_CLIENTS = Number(process.env.MAX_SSE_CLIENTS) || 64;
 // Base directory for all projects: %USERPROFILE%\agent-task-board\
 const BASE_DIR = path.join(os.homedir(), 'agent-task-board');
 const GLOBAL_PROJECT = 'global';
+const GLOBAL_PATH = path.join(BASE_DIR, GLOBAL_PROJECT);
+
+function isGlobalProject(name) {
+  const p = projectPath(name);
+  // Windows resolves names case-insensitively: GLOBAL is the global folder.
+  // Compare resolved paths so a case variant cannot bypass the guard.
+  return path.resolve(p).toLowerCase() === path.resolve(GLOBAL_PATH).toLowerCase();
+}
 
 // Ensure base directory exists
 function ensureBaseDir() {
@@ -117,7 +125,7 @@ async function createProject(body) {
   if (!/^[\p{L}\p{N}_-]+$/u.test(name)) {
     throw new HttpError(400, 'invalid project name: only letters, digits, dash, underscore allowed');
   }
-  if (name === GLOBAL_PROJECT) {
+  if (isGlobalProject(name)) {
     throw new HttpError(400, 'reserved project name');
   }
   const p = projectPath(name);
@@ -142,10 +150,10 @@ async function createProject(body) {
 async function deleteProject(body) {
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!name) throw new HttpError(400, 'project name required');
-  if (name === GLOBAL_PROJECT) {
+  const p = projectPath(name);
+  if (isGlobalProject(name)) {
     throw new HttpError(400, 'cannot delete the global project');
   }
-  const p = projectPath(name);
   try {
     await fs.promises.stat(p);
   } catch (err) {

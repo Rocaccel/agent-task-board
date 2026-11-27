@@ -49,6 +49,21 @@ def post_raw(project, payload, origin=None, ctype="application/json"):
         return 0, ""
 
 
+def delete_project(name):
+    """DELETE /api/projects with a JSON body, returning (status, body)."""
+    req = urllib.request.Request(
+        "http://localhost:%d/api/projects" % PORT,
+        data=json.dumps({"name": name}).encode("utf-8"),
+        headers={"Content-Type": "application/json"}, method="DELETE")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+    except OSError:
+        return 0, ""
+
+
 def get_raw(path, origin=None, timeout=5):
     """GET a raw URL, optionally carrying a foreign Origin, to probe the
     same-origin guard on read routes that touch the fs or the watcher."""
@@ -197,6 +212,23 @@ def main():
             code, body = e.code, e.read().decode("utf-8")
         check("reserved name 'global' refused with 400",
               code == 400 and "reserved" in body.lower(), (code, body))
+        # A case variant resolves to the same folder on Windows: must be refused too
+        req = urllib.request.Request(
+            "http://localhost:%d/api/projects" % PORT,
+            data=json.dumps({"name": "GLOBAL"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                code, body = r.status, r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            code, body = e.code, e.read().decode("utf-8")
+        check("reserved name 'GLOBAL' refused with 400",
+              code == 400 and "reserved" in body.lower(), (code, body))
+        code, body = delete_project("Global")
+        check("global cannot be deleted through a case variant",
+              code == 400 and "global" in body.lower(), (code, body))
+        check("global board survives the case-variant delete",
+              get_raw("/api/board?project=global")[0] == 200)
         # Test invalid name
         req = urllib.request.Request(
             "http://localhost:%d/api/projects" % PORT,
