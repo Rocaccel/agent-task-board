@@ -56,9 +56,11 @@ ensureGlobalProject();
 // ---------- project resolution ----------
 
 function projectPath(name) {
-  // Sanitize: only alphanumeric, dash, underscore
-  const safe = String(name || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
-  if (!safe) throw new HttpError(400, 'invalid project name');
+  const safe = String(name || '').trim();
+  // Unicode letters and digits (including Cyrillic), dash and underscore.
+  // Rejecting instead of stripping keeps the name identical to the folder
+  // on disk — stripping broke delete and board reads for Cyrillic projects.
+  if (!/^[\p{L}\p{N}_-]+$/u.test(safe)) throw new HttpError(400, 'invalid project name');
   return path.join(BASE_DIR, safe);
 }
 
@@ -118,7 +120,7 @@ async function createProject(body) {
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!name) throw new HttpError(400, 'project name required');
   // Validate name: alphanumeric, dash, underscore only
-  if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
+  if (!/^[\p{L}\p{N}_-]+$/u.test(name)) {
     throw new HttpError(400, 'invalid project name: only letters, digits, dash, underscore allowed');
   }
   if (name === GLOBAL_PROJECT) {
