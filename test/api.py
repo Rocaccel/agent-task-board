@@ -156,6 +156,23 @@ def main():
               and "- First task" in todo_path.read_text(encoding="utf-8"),
               (code, body))
 
+        # Creating an existing project is idempotent: same name returns 200
+        # and must not overwrite the board the user already has.
+        before = todo_path.read_text(encoding="utf-8")
+        req = urllib.request.Request(
+            "http://localhost:%d/api/projects" % PORT,
+            data=json.dumps({"name": project_name}).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                code, body = r.status, r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            code, body = e.code, e.read().decode("utf-8")
+        check("repeat project creation returns 200",
+              code == 200, (code, body))
+        check("repeat creation keeps existing TODO.md",
+              todo_path.read_text(encoding="utf-8") == before)
+
         # 2. the 409 branch that answers the client: a stale rev gets the
         #    current board back and never touches the file
         code, body = post_raw(project_name, json.dumps(
