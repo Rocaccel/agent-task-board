@@ -31,7 +31,7 @@ there and copy the folder over the installed copy to keep them in sync.
 > listens on port 3000 (skip step 2 if yes), (2) starts it in the background
 > from the agent-task-board folder, (3) opens the board for the **current
 > project** in the default browser:
-> `http://localhost:3000/?folder=<percent-encoded project path>` (on Windows
+> `http://localhost:3000/?project=<percent-encoded project name>` (on Windows
 > `Start-Process <url>`). Report the URL to the user.
 
 > **Rule (2026-11-10): commit after every completed card; push only on explicit request.**
@@ -55,10 +55,10 @@ there and copy the folder over the installed copy to keep them in sync.
 All commands go through the script — do not hand-edit `TODO.md` for these flows:
 
 ```bash
-python scripts/board.py stats  [--folder <path>]     # default: current directory
-python scripts/board.py start  "<text>" [--folder <path>]
-python scripts/board.py done   "<text>" [--folder <path>]
-python scripts/board.py undone "<text>" [--folder <path>]
+python scripts/board.py stats  [--project NAME]      # default: global
+python scripts/board.py start  "<text>" [--project NAME]
+python scripts/board.py done   "<text>" [--project NAME]
+python scripts/board.py undone "<text>" [--project NAME]
 ```
 
 Exit codes: `0` — ok, `1` — error (file missing / no active tasks),

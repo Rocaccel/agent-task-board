@@ -64,7 +64,7 @@ Four fixed columns:
 
 Skill location: `skill/task-board/` in this repo (`SKILL.md` + `scripts/board.py`); install by copying the folder into `~/.config/opencode/skills/`. All file edits go through the script; the board server's `fs.watch` pushes them to the browser over SSE.
 
-Script: `python scripts/board.py stats|done|undone|start [text] [--folder <path>]`
+Script: `python scripts/board.py stats|done|undone|start [text] [--project NAME]` (default: `global`)
 - `start` moves a task from Backlog into `## In Progress` (creates the section if missing)
 - Fuzzy match by task text; Blocked tasks never match (exit `2` with candidates + rule explanation)
 - Exit codes: `0` ok, `1` error, `2` ambiguous
@@ -101,8 +101,8 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
 ## HTTP API (implemented)
 
 - Loopback only: the server listens on `127.0.0.1`; every request must carry a loopback `Host` with the server port, otherwise `400 invalid host` (DNS rebinding). Mutations additionally require `Content-Type: application/json` (`415` otherwise) and a same-origin or absent `Origin` (`403` otherwise); a body over 1 MB → `413`.
-- `GET /api/board?folder=...` → `{ folder, exists, rev, sections: [{ name, tasks: [{ index, text, done, tags }] }] }` — `done` is true only for tasks in the `Done` section; `rev` fingerprints the file content
-- `POST /api/board` with JSON `{ folder, rev, action, ... }` — `rev` comes from the last rendered board; on mismatch (the file changed outside) the answer is `409 { error: "stale board", board }` with the current board:
+- `GET /api/board?project=...` → `{ folder, exists, rev, sections: [{ name, tasks: [{ index, text, done, tags }] }] }` — `done` is true only for tasks in the `Done` section; `rev` fingerprints the file content
+- `POST /api/board` with JSON `{ project, rev, action, ... }` — `rev` comes from the last rendered board; on mismatch (the file changed outside) the answer is `409 { error: "stale board", board }` with the current board:
   - `{ action: "move", from: {section, index}, to: {section, index} }` — same section = reorder; target index is counted after removal
   - `{ action: "priority", section, index }` — cycles the tag on the task line `none → @low → @mid → @high → none` (legacy `@medium` counts as `@mid`); no re-ordering happens (auto-sort removed 2026-11-10)
   - `{ action: "sort", section }` — manually re-orders the section's task lines by priority rank (stable within a rank); wired to the `⇅` button
@@ -110,11 +110,12 @@ Once per session, OpenCode analyzes recent project activity and may suggest:
   - `{ action: "delete", section, index }` — removes the task line
   - `{ action: "edit", section, index, text }` — replaces the task text as a plain `- text` line
   - `{ action: "clear", section }` — removes every task line of the section except cards tagged `@loop`, keeps notes and the heading (the `✕` button on Done)
-- `GET /api/folders?path=...` → `{ path, parent, home, drives: [...], dirs: [{ name, path }] }` — empty `path` starts at the home directory
-- `POST /api/folders` with JSON `{ parent, name }` → `{ path }` of the created folder; `409` if it already exists
-- `GET /events?folder=...` → SSE stream, each message `{ type: "board", board }`; once `MAX_SSE_CLIENTS` (default 64) streams are open the next one gets `503`
-- `GET /api/state` → `{ sse, errors: [{ kind, detail }], folders: [{ folder, watcher, clients }] }` — diagnostics for tests and operators; `errors` keeps the last 20 refusals (`http`, `stall`, `watch`), and a watcher that failed reports `watcher: false`
-- Errors: `400` invalid input or unknown folder, `403` cross-origin or unreadable folder, `405` wrong method, `409` folder exists or stale `rev`, `413` body too large, `415` wrong content type, `503` SSE cap
+- `GET /api/projects` → `{ projects: [{ name, path, isGlobal }] }` — projects from `~/agent-task-board/`; `global` is always first
+- `POST /api/projects` with JSON `{ name }` → `{ name, path }`; an existing project is reused and its `TODO.md` is kept
+- `DELETE /api/projects` with JSON `{ name }` → `{ name, deleted: true }`; removes the whole folder, `global` is refused
+- `GET /events?project=...` → SSE stream, each message `{ type: "board", board }`; once `MAX_SSE_CLIENTS` (default 64) streams are open the next one gets `503`
+- `GET /api/state` → `{ sse, errors: [{ kind, detail }], projects: [{ folder, watcher, clients }] }` — diagnostics for tests and operators; `errors` keeps the last 20 refusals (`http`, `stall`, `watch`), and a watcher that failed reports `watcher: false`
+- Errors: `400` invalid input or unknown project, `403` cross-origin or unreadable project, `405` wrong method, `409` stale `rev`, `413` body too large, `415` wrong content type, `503` SSE cap
 
 ## Real-time Update Flow
 
@@ -145,18 +146,19 @@ Task board re-renders instantly
 
 ### Project tabs (browser-style)
 - Tab strip in the header: one tab per open project, folder name as the label, full path in the tooltip; the label is centred in the tab
-- Click a tab → switch: board loads, SSE reconnects, `?folder=` in the URL follows the active tab
+- Click a tab → switch: board loads, SSE reconnects, `?project=` in the URL follows the active tab
 - A failed load (folder gone, server error) is its own state: the folder, the reason and a `Retry` button that re-issues the request; the error notice stays until a load succeeds
-- A project tab is closed by unchecking it in the Projects modal; the neighbour becomes active; closing the last tab shows an empty state with "+ Open a project folder"
+- A project tab is closed by unchecking it in the Projects modal; the neighbour becomes active; closing the last tab shows an empty state with "+ Open a project"
 - Tabs and the active tab persist in `localStorage` across reloads
 - Drag a tab along the strip to change its order: a blue bar marks the landing gap, the border dims the source; the order is saved in `localStorage` only, no request is sent and the active project does not change
 - Duplicate folders are not added — the existing tab activates instead
 
-### Folder picker (`+` button)
-- Modal dialog: current path, `↑` to go up, list of subfolders (click to navigate in), `⌂ Home` chip before the drive chips (`C:\`, `D:\`) on Windows
-- Manual path input with a `→` submit button — type any path and press Enter
-- "New folder name" + "Create folder" — creates a folder inside the currently shown path (`POST /api/folders`) and navigates into it; Enter works too; duplicate name → error message
-- "Open this folder" adds the shown folder as a tab and activates it; `Cancel` or `Esc` closes
+### Projects modal (`+` button)
+- Modal dialog lists projects from `~/agent-task-board/`, each with a checkbox; `global` is marked with a badge
+- Check a project → its tab opens and activates; uncheck → the tab closes
+- Create project opens the same modal shell: name, inline error, Create and Cancel; validation stays on the server
+- Delete project is available on a project row after confirmation; `global` cannot be deleted
+- `Cancel`, `Close`, `Esc` or a backdrop click closes the modal
 - The SSE status dot in the header is hidden while no project is open
 
 ### No timers, no auto-labels
@@ -168,7 +170,7 @@ Task board re-renders instantly
 
 1. User starts server: `node server.js`
 2. Opens `http://localhost:3000`
-3. Picks a project with `+` (folder picker) → its tab opens, `TODO.md` loads
+3. Picks projects in the Projects modal (`+`) → each tab opens, `TODO.md` loads
 4. As user (or OpenCode) edits `TODO.md`, browser updates via SSE
 5. User drags tasks between columns; switches between project tabs
 6. Changes write back to `TODO.md`, propagating to anyone viewing the same folder
