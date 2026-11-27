@@ -1,11 +1,17 @@
 // SSE test: initial state on connect + push on external file change.
-// Run against a running server: node test/sse.js <path-to-project-folder>
+// Run against a running server: node test/sse.js <project-name>
 const http = require('http');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
-const folder = process.argv[2];
-// same rule as the server: the one board file name
+const project = process.argv[2];
+if (!project) {
+  console.log('usage: node test/sse.js <project-name>');
+  process.exit(1);
+}
+// same rule as the server: projects live under ~/agent-task-board/<name>
+const folder = path.join(os.homedir(), 'agent-task-board', project);
 const file = path.join(folder, 'TODO.md');
 const original = fs.readFileSync(file, 'utf8');
 let gotInitial = false;
@@ -18,7 +24,7 @@ function restore() {
 }
 
 const req = http.get(
-  { host: 'localhost', port: 3000, path: '/events?folder=' + encodeURIComponent(folder) },
+  { host: 'localhost', port: 3000, path: '/events?project=' + encodeURIComponent(project) },
   (res) => {
     if (res.statusCode !== 200) {
       console.log('FAIL connect | status ' + res.statusCode);

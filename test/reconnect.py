@@ -4,7 +4,6 @@ import os
 import pathlib
 import shutil
 import subprocess
-import tempfile
 import time
 import urllib.parse
 
@@ -44,15 +43,22 @@ def wait_conn(page, want, timeout=15):
 
 
 def main():
-    folder = tempfile.mkdtemp(prefix="tb-reconnect-")
-    pathlib.Path(folder, "TODO.md").write_text(
+    base = pathlib.Path.home() / "agent-task-board"
+    name = "reconnect-" + str(int(time.time() * 1000))[-6:]
+    folder = base / name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "TODO.md").write_text(
         FIXTURE, encoding="utf-8", newline="\n")
-    url = "http://localhost:%d/?folder=%s" % (PORT, urllib.parse.quote(folder))
+    url = "http://localhost:%d/?project=%s" % (PORT, urllib.parse.quote(name))
     srv = start_server()
     time.sleep(1.0)
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(channel="msedge")
+            try:
+                browser = p.chromium.launch(channel="msedge")
+            except Exception as e:
+                print("msedge unavailable (%s), trying bundled chromium" % e)
+                browser = p.chromium.launch()
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             page.goto(url)
             page.wait_for_selector(".task")
