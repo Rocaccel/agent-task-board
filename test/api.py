@@ -92,6 +92,8 @@ def probe_host(host_header, path="/"):
 def main():
     # Use a unique project name for this test run
     project_name = "api-test-" + str(int(time.time() * 1000))[-6:]
+    outside_dir = None
+    link_path = None
     env = dict(os.environ, PORT=str(PORT))
     srv = subprocess.Popen(["node", "server.js"], cwd=PROJECT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -304,6 +306,29 @@ def main():
               any(e.get("kind") == "stall" for e in st.get("errors", [])),
               st.get("errors", [])[-3:])
 
+        # A junction/symlink project must never resolve outside the base dir
+        base = pathlib.Path.home() / "agent-task-board"
+        outside_dir = pathlib.Path(tempfile.mkdtemp(prefix="tb-outside-"))
+        (outside_dir / "TODO.md").write_text("outside marker", encoding="utf-8")
+        link_name = "link-test-" + str(int(time.time() * 1000))[-6:]
+        link_path = base / link_name
+        made = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(link_path), str(outside_dir)],
+            capture_output=True, text=True).returncode == 0
+        if made:
+            projects = json.loads(get_raw("/api/projects")[1]).get("projects", [])
+            check("symlink project not listed",
+                  all(p["name"] != link_name for p in projects))
+            check("symlink project read refused",
+                  get_raw("/api/board?project=" + link_name)[0] == 400)
+            check("symlink project delete refused",
+                  delete_project(link_name)[0] == 400)
+            check("outside project file survives",
+                  (outside_dir / "TODO.md").read_text(encoding="utf-8") ==
+                  "outside marker")
+        else:
+            print("SKIP symlink test (junction creation unavailable)")
+
         # Cyrillic project names: create, read and delete must use the exact
         # same name — stripping non-ASCII used to turn "тест" into an empty
         # or truncated folder path, so delete answered "project not found".
@@ -335,8 +360,12 @@ def main():
         return 1 if failed else 0
     finally:
         srv.terminate()
+        if link_path is not None:
+            subprocess.run(["cmd", "/c", "rmdir", str(link_path)],
+                           capture_output=True)
+        if outside_dir is not None:
+            shutil.rmtree(outside_dir, ignore_errors=True)
         # Cleanup test project dir
-        import shutil
         base = pathlib.Path.home() / "agent-task-board"
         test_dir = base / project_name
         shutil.rmtree(test_dir, ignore_errors=True)

@@ -36,6 +36,31 @@ function isGlobalProject(name) {
   return path.resolve(p).toLowerCase() === path.resolve(GLOBAL_PATH).toLowerCase();
 }
 
+async function lstatOrNull(p) {
+  try {
+    return await fs.promises.lstat(p);
+  } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  }
+}
+
+// Projects are folders under BASE_DIR. A symlink/junction or any other
+// non-directory must never resolve outside it: reads and deletes follow links.
+async function assertProjectDirectory(p) {
+  const st = await lstatOrNull(p);
+  if (!st) throw new HttpError(400, 'project not found');
+  if (!st.isDirectory() || st.isSymbolicLink()) {
+    throw new HttpError(400, 'project is not a regular directory');
+  }
+  const baseReal = await fs.promises.realpath(BASE_DIR);
+  const projectReal = await fs.promises.realpath(p);
+  if (path.resolve(projectReal) === path.resolve(baseReal) ||
+      !path.resolve(projectReal).startsWith(path.resolve(baseReal) + path.sep)) {
+    throw new HttpError(400, 'project outside the projects directory');
+  }
+}
+
 // Ensure base directory exists
 function ensureBaseDir() {
   try {
@@ -74,22 +99,19 @@ function projectPath(name) {
 
 async function requireProject(name, create = false) {
   const p = projectPath(name);
-  try {
-    await fs.promises.stat(p);
-  } catch (err) {
-    if (err.code === 'ENOENT') {
-      if (create) {
-        await fs.promises.mkdir(p, { recursive: true });
-        // Create canonical TODO.md
-        const todoPath = path.join(p, FILE_NAMES[0]);
-        const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Blocked\n';
-        await fs.promises.writeFile(todoPath, canonical, 'utf8');
-        return p;
-      }
-      throw new HttpError(400, 'project not found: ' + name);
+  const st = await lstatOrNull(p);
+  if (!st) {
+    if (create) {
+      await fs.promises.mkdir(p, { recursive: true });
+      // Create canonical TODO.md
+      const todoPath = path.join(p, FILE_NAMES[0]);
+      const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Blocked\n';
+      await fs.promises.writeFile(todoPath, canonical, 'utf8');
+      return p;
     }
-    throw err;
+    throw new HttpError(400, 'project not found: ' + name);
   }
+  await assertProjectDirectory(p);
   return p;
 }
 
@@ -103,7 +125,7 @@ async function listProjects() {
     throw new HttpError(403, 'cannot read projects directory (' + err.code + ')');
   }
   const projects = entries
-    .filter((e) => e.isDirectory() || e.isSymbolicLink())
+    .filter((e) => e.isDirectory())
     .map((e) => ({
       name: e.name,
       path: path.join(BASE_DIR, e.name),
@@ -154,12 +176,7 @@ async function deleteProject(body) {
   if (isGlobalProject(name)) {
     throw new HttpError(400, 'cannot delete the global project');
   }
-  try {
-    await fs.promises.stat(p);
-  } catch (err) {
-    if (err.code === 'ENOENT') throw new HttpError(400, 'project not found: ' + name);
-    throw err;
-  }
+  await assertProjectDirectory(p);
   // Drop watcher state if this project is being watched
   const st = states.get(p);
   if (st) {
