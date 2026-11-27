@@ -180,7 +180,7 @@
     tabList.innerHTML = tabs.map((t, i) =>
       '<button class="tab' + (t.name === projectName ? ' active' : '') + '" data-i="' + i +
       '" draggable="true" title="' + esc(t.path) + '"><span class="name">' + esc(t.name) +
-      '</span><span class="x" data-close="' + i + '" title="Close project">×</span></button>'
+      '</span></button>'
     ).join('');
   }
 
@@ -279,16 +279,6 @@
       activate(tabs.length - 1);
     }
     return true;
-  }
-
-  function closeTab(i) {
-    // a stray click on ✕ must not drop a project: confirm first, the file
-    // itself is never touched either way
-    showConfirm('Close project "' + tabs[i].name + '"? The TODO.md stays on disk.', 'Close')
-      .then((ok) => {
-        if (!ok) return;
-        doCloseTab(i);
-      });
   }
 
   function doCloseTab(i) {
@@ -713,12 +703,6 @@
   // ---------- events ----------
 
   tabList.addEventListener('click', (e) => {
-    const close = e.target.closest('[data-close]');
-    if (close) {
-      e.stopPropagation();
-      closeTab(Number(close.dataset.close));
-      return;
-    }
     const tab = e.target.closest('.tab');
     if (tab) activate(Number(tab.dataset.i));
   });

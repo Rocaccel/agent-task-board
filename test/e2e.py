@@ -790,23 +790,10 @@ def main():
             check("dragging a tab to the end restores the order",
                   res == "ok" and names == [project1_name, project2_name], (res, names))
 
-            # 32. the ✕ stays hidden until hover even on the active tab, and
-            #      it overlays the label instead of shifting the centred text
-            page.mouse.move(5, 400)
-            time.sleep(0.2)
-            x_opacity = lambda: page.evaluate(
-                "() => getComputedStyle(document.querySelector('.tab.active .x')).opacity")
-            label_box = lambda: page.evaluate(
-                """() => { const r = document.querySelector('.tab.active .name')
-                     .getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }""")
-            before_box = label_box()
-            check("close ✕ hidden on the active tab until hover",
-                  x_opacity() == "0", x_opacity())
-            page.locator(".tab.active").hover()
-            time.sleep(0.2)
-            check("hover reveals the close ✕", x_opacity() == "1", x_opacity())
-            check("close ✕ does not shift the tab label",
-                  label_box() == before_box, (before_box, label_box()))
+            # 32. tab label stays centred (no close ✕ on the tab)
+            check("tab has no close button",
+                  page.locator(".tab .x, .tab [data-close]").count() == 0,
+                  page.locator(".tab .x, .tab [data-close]").count())
             check("tab label is centred",
                   page.evaluate(
                       "() => getComputedStyle(document.querySelector('.tab.active .name')).textAlign")
@@ -850,18 +837,12 @@ def main():
                       and "not processed" in r.stdout,
                       r.stdout)
 
-            # 34. closing a tab asks first: a stray ✕ click keeps the project
-            page.locator(".tab.active .x").click()
-            page.wait_for_selector("#confirm-modal", state="visible")
-            check("dismissed close confirm keeps the tab",
-                  page.locator("#tab-list .tab").count() == 2
-                  and page.locator(".tab.active .name").inner_text() == project1_name,
-                  page.locator("#tab-list .tab").count())
-            page.click("#confirm-cancel")
-            page.wait_for_selector("#confirm-modal", state="hidden")
-            page.locator(".tab.active .x").click()
-            page.wait_for_selector("#confirm-modal", state="visible")
-            page.click("#confirm-ok")
+            # 34. closing a tab via the projects modal activates the neighbor,
+            #     then closing the last tab shows the empty state
+            page.click("#add-tab")
+            page.wait_for_selector("#projects-modal", state="visible")
+            page.locator('input[data-project="%s"]' % project1_name).uncheck()
+            page.wait_for_selector("#projects-modal", state="hidden")
             try:
                 page.locator(".task", has_text="Sub task").wait_for(timeout=4000)
                 neighbor_ok = True
@@ -869,9 +850,10 @@ def main():
                 neighbor_ok = False
             check("closing active tab activates neighbor",
                   page.locator("#tab-list .tab").count() == 1 and neighbor_ok)
-            page.locator(".tab.active .x").click()
-            page.wait_for_selector("#confirm-modal", state="visible")
-            page.click("#confirm-ok")
+            page.click("#add-tab")
+            page.wait_for_selector("#projects-modal", state="visible")
+            page.locator('input[data-project="%s"]' % project2_name).uncheck()
+            page.wait_for_selector("#projects-modal", state="hidden")
             check("empty state after closing last tab",
                   page.locator("#empty-add").count() == 1)
             check("SSE dot hidden without project", page.locator("#conn").is_hidden())
@@ -928,9 +910,10 @@ def main():
                   and page.locator(".tab.active .name").inner_text() == "created-in-test",
                   page.locator("#tab-list .tab").count())
             # close it again: the resource-limit checks below assume no tab
-            page.locator(".tab.active .x").click()
-            page.wait_for_selector("#confirm-modal", state="visible")
-            page.click("#confirm-ok")
+            page.click("#add-tab")
+            page.wait_for_selector("#projects-modal", state="visible")
+            page.locator('input[data-project="created-in-test"]').uncheck()
+            page.wait_for_selector("#projects-modal", state="hidden")
             page.wait_for_selector("#empty-add")
 
             # 39. favicon: linked in the head and served as image/svg+xml

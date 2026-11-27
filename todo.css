@@ -86,21 +86,7 @@ header {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* the ✕ sits on top of the right end of the label: it must not shift the
-   centred text when it fades in */
-.tab .x {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  opacity: 0;
-  padding: 0 4px;
-  border-radius: 4px;
-  font-size: 15px;
-  line-height: 1.2;
-}
-.tab:hover .x { opacity: 1; }
-.tab .x:hover { background: rgba(255, 255, 255, .12); color: var(--high); }
+
 
 /* dragging a tab along the strip: dim the source, mark the landing gap */
 .tab.dragging { opacity: .4; }
