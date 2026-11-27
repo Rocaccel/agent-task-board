@@ -127,16 +127,18 @@ async function createProject(body) {
     throw new HttpError(400, 'reserved project name');
   }
   const p = projectPath(name);
-  try {
-    await fs.promises.mkdir(p, { recursive: true });
-  } catch (err) {
-    if (err.code === 'EEXIST') throw new HttpError(409, 'project already exists: ' + name);
-    throw err;
-  }
-  // Create canonical TODO.md
+  await fs.promises.mkdir(p, { recursive: true });
+  // Create canonical TODO.md. An existing project (folder created by the
+  // browser or a test) is fine — keep its board instead of overwriting it.
   const todoPath = path.join(p, FILE_NAMES[0]);
-  const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Blocked\n';
-  await fs.promises.writeFile(todoPath, canonical, 'utf8');
+  try {
+    await fs.promises.stat(todoPath);
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Blocked\n';
+      await fs.promises.writeFile(todoPath, canonical, 'utf8');
+    } else throw err;
+  }
   return { name, path: p };
 }
 
