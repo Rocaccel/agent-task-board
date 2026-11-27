@@ -64,12 +64,6 @@ function projectPath(name) {
   return path.join(BASE_DIR, safe);
 }
 
-function resolveProject(name) {
-  if (!name || typeof name !== 'string') throw new HttpError(400, 'project parameter required');
-  const p = projectPath(name);
-  return p;
-}
-
 async function requireProject(name, create = false) {
   const p = projectPath(name);
   try {

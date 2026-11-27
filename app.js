@@ -19,7 +19,6 @@
   const createError = $('#create-error');
 
   let tabs = [];
-  let folder = '';       // active tab's folder path
   let projectName = '';  // active tab's project name
   let es = null;
   let drag = null;
@@ -28,10 +27,9 @@
   let lastMutationClick = 0; // cooldown so a double-click cannot fire a card mutation twice
   let boardRev = '';         // rev of the board currently on screen; echoed with every mutation
   let loadSeq = 0;       // guards against stale fetches when switching tabs
-  let failedLoad = null; // copy of a failed load: { folder, message } for Retry
+  let failedLoad = null; // copy of a failed load: { project, message } for Retry
   let pendingBoard = null; // external SSE update deferred while an input is open
   let tabDragIdx = null;   // index of the tab being dragged
-  let tabDropIdx = null;   // slot in the strip the dragged tab would land on
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -136,7 +134,6 @@
 
   function markTabSlot(slot) {
     const els = [...tabList.querySelectorAll('.tab')];
-    tabDropIdx = slot;
     els.forEach((el, i) => {
       el.classList.toggle('drop-before', slot === i);
       el.classList.toggle('drop-last', slot === els.length && i === els.length - 1);
@@ -144,7 +141,6 @@
   }
 
   function clearTabSlot() {
-    tabDropIdx = null;
     [...tabList.querySelectorAll('.tab')].forEach((el) =>
       el.classList.remove('drop-before', 'drop-last'));
   }
@@ -156,7 +152,6 @@
     }
     if (i < 0 || i >= tabs.length) i = 0;
     projectName = tabs[i].name;
-    folder = tabs[i].path;
     saveTabs();
     renderTabs();
     connEl.hidden = false;
@@ -166,7 +161,7 @@
   }
 
   // One load request for activate() and for the Retry button. A failure is
-  // its own state — folder, reason and Retry — because the generic empty
+  // its own state — project, reason and Retry — because the generic empty
   // state would claim "No project open" while a project is open, just
   // unreachable, and it would drop the reason.
   function loadBoard() {
@@ -217,16 +212,14 @@
       tabs.push({ name: project.name, path: project.path });
       activate(tabs.length - 1);
     }
-    return true;
   }
 
   function doCloseTab(i) {
     tabs.splice(i, 1);
     const wasActive = !tabs.some((t) => t.name === projectName);
     if (!tabs.length) {
-      folder = '';
       projectName = '';
-      saveTabs(); // with folder cleared, so no closed tab is restored on reload
+      saveTabs(); // a closed tab is not saved, so reload cannot restore it
       loadSeq++;
       if (es) { es.close(); es = null; }
       connEl.classList.replace('on', 'off');
@@ -402,25 +395,6 @@
           .catch((err) => projectsErrorShow(err.message));
       });
   });
-
-  function createFolder() {
-    const input = $('#picker-new');
-    const name = input.value.trim();
-    if (!name) {
-      pickerErrorShow('Enter a folder name');
-      return;
-    }
-    api('/api/folders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ parent: pickerPathInput.value, name }),
-    }, 'cannot create folder')
-      .then((j) => {
-        input.value = '';
-        loadFolders(j.path); // navigate into the fresh folder
-      })
-      .catch((err) => pickerErrorShow(err.message));
-  }
 
   // ---------- rendering ----------
 
@@ -749,7 +723,7 @@
       return;
     }
     if (e.target.id === 'retry-load') {
-      loadBoard(); // re-issue the load request for the same folder
+      loadBoard(); // re-issue the load request for the same project
       return;
     }
     if (Date.now() - lastDragEnd < 250) return;
