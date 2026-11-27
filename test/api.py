@@ -272,6 +272,33 @@ def main():
               any(e.get("kind") == "stall" for e in st.get("errors", [])),
               st.get("errors", [])[-3:])
 
+        # Cyrillic project names: create, read and delete must use the exact
+        # same name — stripping non-ASCII used to turn "тест" into an empty
+        # or truncated folder path, so delete answered "project not found".
+        ru_name = "тест-" + str(int(time.time() * 1000))[-6:]
+        def project_request(method, payload=None):
+            req = urllib.request.Request(
+                "http://localhost:%d/api/projects" % PORT,
+                data=json.dumps(payload).encode("utf-8") if payload is not None else None,
+                headers={"Content-Type": "application/json"}, method=method)
+            try:
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    return r.status, r.read().decode("utf-8")
+            except urllib.error.HTTPError as e:
+                return e.code, e.read().decode("utf-8")
+
+        code, body = project_request("POST", {"name": ru_name})
+        check("Cyrillic project created", code == 200
+              and json.loads(body).get("name") == ru_name, (code, body))
+        code, body = get_raw("/api/board?project=" + urllib.parse.quote(ru_name))
+        check("Cyrillic project board reads", code == 200
+              and json.loads(body).get("exists") is True, (code, body))
+        code, body = project_request("DELETE", {"name": ru_name})
+        check("Cyrillic project deleted", code == 200
+              and json.loads(body).get("deleted") is True, (code, body))
+        check("Cyrillic project folder gone",
+              not (pathlib.Path.home() / "agent-task-board" / ru_name).exists())
+
         print("\n%d/%d passed" % (passed, passed + failed))
         return 1 if failed else 0
     finally:
