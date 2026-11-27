@@ -211,7 +211,8 @@ function logHttp(req, err) {
 function folderState(folder) {
   let st = states.get(folder);
   if (!st) {
-    st = { clients: new Set(), watcher: null, lastContent: null, timer: null, retries: 0 };
+    st = { clients: new Set(), watcher: null, lastContent: null, timer: null,
+           retries: 0, watchRetries: 0, firstEvent: 0 };
     states.set(folder, st);
     startWatch(folder, st);
   }
@@ -222,8 +223,23 @@ function folderState(folder) {
 // content so an idle project costs nothing.
 function releaseFolder(folder, st) {
   clearTimeout(st.timer);
+  st.firstEvent = 0;
   if (st.watcher) st.watcher.close();
   states.delete(folder);
+}
+
+// A watcher can die (OS limits, folder replacement). While clients remain,
+// re-arm it a few times instead of silently freezing that project's board.
+function retryWatch(folder, st, err) {
+  st.watcher = null;
+  logError('watch', folder + ' ' + (err.code || err.name));
+  if (!st.clients.size || st.watchRetries >= 5) return;
+  st.watchRetries++;
+  const delay = 250 * st.watchRetries;
+  clearTimeout(st.timer);
+  st.timer = setTimeout(() => {
+    if (states.get(folder) === st) startWatch(folder, st);
+  }, delay);
 }
 
 function startWatch(folder, st) {
@@ -232,15 +248,17 @@ function startWatch(folder, st) {
   try {
     st.watcher = fs.watch(folder, (_event, filename) => {
       if (filename && !FILE_NAMES.includes(filename.toString())) return;
+      st.watchRetries = 0;
+      const now = Date.now();
+      if (!st.firstEvent) st.firstEvent = now;
+      // Trailing debounce, but never postpone a burst beyond 250 ms.
+      const wait = Math.max(0, Math.min(80, 250 - (now - st.firstEvent)));
       clearTimeout(st.timer);
-      st.timer = setTimeout(() => notifyIfChanged(folder, st), 80);
+      st.timer = setTimeout(() => notifyIfChanged(folder, st), wait);
     });
-    st.watcher.on('error', (err) => {
-      st.watcher = null; // the handle is dead: /api/state must not claim it
-      logError('watch', folder + ' ' + err.message);
-    });
+    st.watcher.on('error', (err) => retryWatch(folder, st, err));
   } catch (err) {
-    logError('watch', folder + ' ' + err.message);
+    retryWatch(folder, st, err);
   }
 }
 
@@ -261,6 +279,7 @@ function notifyIfChanged(folder, st) {
     return;
   }
   st.retries = 0;
+  st.firstEvent = 0;
   if (content === st.lastContent) return;
   st.lastContent = content;
   broadcast(st, buildBoard(folder, content));

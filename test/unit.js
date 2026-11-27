@@ -450,7 +450,8 @@ check('server logs watcher failures instead of swallowing them', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   eq(src.includes("on('error', () => {})"), false, 'swallowed watcher error');
   const logged = src.match(/logError\('watch'/g) || [];
-  eq(logged.length, 2, 'watcher failure points must call logError');
+  eq(logged.length >= 1, true, 'watcher failures must call logError');
+  eq(src.includes('retryWatch('), true, 'watcher failures should retry');
 });
 
 console.log('\n%d/%d passed', passed, passed + failed);

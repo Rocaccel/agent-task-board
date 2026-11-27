@@ -16,10 +16,12 @@ const file = path.join(folder, 'TODO.md');
 const original = fs.readFileSync(file, 'utf8');
 let gotInitial = false;
 let gotUpdate = false;
+let burst = null;
 
 // Every exit path must leave the project file as it was: the external write
 // below would otherwise survive a failed run.
 function restore() {
+  if (burst) clearInterval(burst);
   try { fs.writeFileSync(file, original, 'utf8'); } catch {}
 }
 
@@ -36,7 +38,11 @@ const req = http.get(
         gotInitial = true;
         console.log('PASS initial board event');
         setTimeout(() => {
-          fs.writeFileSync(file, original + '\n- Added externally @high\n', 'utf8');
+          let writes = 0;
+          burst = setInterval(() => {
+            fs.writeFileSync(file, original + '\n- Added externally @high\n');
+            if (++writes >= 8) clearInterval(burst);
+          }, 50);
         }, 200);
       }
       if (s.includes('Added externally')) {
