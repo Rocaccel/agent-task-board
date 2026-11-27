@@ -84,7 +84,7 @@ async function ensureGlobalProject() {
   const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Blocked\n';
   await fs.promises.writeFile(todoPath, canonical, 'utf8');
 }
-ensureGlobalProject();
+const globalReady = ensureGlobalProject();
 
 // ---------- project resolution ----------
 
@@ -539,6 +539,12 @@ setInterval(() => {
 
 // loopback only: the API can read and rewrite files anywhere on disk and has
 // no auth, so it must never be reachable from the LAN
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Task Board: http://localhost:${PORT}/`);
-});
+// Wait for the global project: otherwise the first request can arrive before
+// its folder exists.
+globalReady
+  .catch((err) => logError('startup', 'global project: ' + (err.code || err.name)))
+  .then(() => {
+    server.listen(PORT, '127.0.0.1', () => {
+      console.log(`Task Board: http://localhost:${PORT}/`);
+    });
+  });
