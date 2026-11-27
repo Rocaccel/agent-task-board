@@ -32,6 +32,21 @@
   </div>
 </div>
 
+<div id="create-modal" hidden>
+  <div class="dialog" role="dialog" aria-label="New project">
+    <h3>New project</h3>
+    <form id="create-form">
+      <input id="create-name" placeholder="Project name" maxlength="64"
+             spellcheck="false" autocomplete="off">
+      <div id="create-error" hidden></div>
+      <div class="actions">
+        <button id="create-ok" type="submit">Create</button>
+        <button id="create-cancel" type="button" class="ghost">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="confirm-modal" hidden>
   <div class="dialog" role="dialog" aria-label="Confirm">
     <h3 id="confirm-title">Confirm</h3>
@@ -59,6 +74,10 @@
   const confirmMessage = $('#confirm-message');
   const confirmOk = $('#confirm-ok');
   const confirmCancel = $('#confirm-cancel');
+  const createModal = $('#create-modal');
+  const createForm = $('#create-form');
+  const createName = $('#create-name');
+  const createError = $('#create-error');
 
   let tabs = [];
   let folder = '';       // active tab's folder path
@@ -328,18 +347,44 @@
     }
   }
 
-  async function createProject() {
-    const name = prompt('Project name (letters, digits, dash, underscore):');
-    if (!name) return;
+  function openCreateModal() {
+    createModal.hidden = false;
+    createModal.removeAttribute('hidden');
+    createError.hidden = true;
+    createError.textContent = '';
+    createName.value = '';
+    createName.focus();
+  }
+
+  function closeCreateModal() {
+    createModal.hidden = true;
+    createModal.setAttribute('hidden', '');
+    createError.hidden = true;
+    createError.textContent = '';
+  }
+
+  // The same modal shell as the projects list: name field, inline error and
+  // Create/Cancel actions. Validation stays on the server; the client only
+  // refuses an empty name so the round trip is not wasted.
+  async function createProject(e) {
+    if (e) e.preventDefault();
+    const name = createName.value.trim();
+    if (!name) {
+      createError.textContent = 'Enter a project name';
+      createError.hidden = false;
+      return;
+    }
     try {
       await api('/api/projects', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim() }),
+        body: JSON.stringify({ name }),
       }, 'cannot create project');
+      closeCreateModal();
       await loadProjects();
     } catch (err) {
-      projectsErrorShow(err.message);
+      createError.textContent = err.message;
+      createError.hidden = false;
     }
   }
 
@@ -929,13 +974,20 @@
     const name = input.dataset.project;
     toggleProjectTab(name, input.checked);
   });
-  $('#projects-create').addEventListener('click', createProject);
+  $('#projects-create').addEventListener('click', openCreateModal);
   $('#projects-close').addEventListener('click', closeProjectsModal);
   projectsModal.addEventListener('click', (e) => {
     if (e.target === projectsModal) closeProjectsModal();
   });
+  createForm.addEventListener('submit', createProject);
+  $('#create-cancel').addEventListener('click', closeCreateModal);
+  createModal.addEventListener('click', (e) => {
+    if (e.target === createModal) closeCreateModal();
+  });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !projectsModal.hidden) closeProjectsModal();
+    if (e.key !== 'Escape') return;
+    if (!createModal.hidden) closeCreateModal();
+    else if (!projectsModal.hidden) closeProjectsModal();
   });
 
   // ---------- init ----------

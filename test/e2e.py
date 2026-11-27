@@ -641,8 +641,34 @@ def main():
             check("global project in list",
                   page.locator("#projects-list .proj-name.global").count() == 1)
 
-            # 24. create a new project via the modal
-            # prompt is synchronous; we can't easily interact, so test API directly
+            # 24. create a new project from a modal with the same design as
+            #     the projects window: name field, Create/Cancel actions
+            created_name = "e2e-new-" + test_suffix
+            page.click("#projects-create")
+            page.wait_for_selector("#create-modal", state="visible")
+            check("create project opens its own modal",
+                  page.locator("#create-name").is_visible()
+                  and page.locator("#create-ok").is_visible()
+                  and page.locator("#create-cancel").is_visible())
+            page.fill("#create-name", created_name)
+            page.click("#create-ok")
+            page.wait_for_selector("#create-modal", state="hidden")
+            page.wait_for_selector('input[data-project="%s"]' % created_name)
+            check("create project adds it to the list",
+                  page.locator('input[data-project="%s"]' % created_name).count() == 1)
+            check("create project writes TODO.md",
+                  (base_dir / created_name / "TODO.md").is_file())
+            # an invalid name shows the inline error, the modal stays open
+            page.click("#projects-create")
+            page.wait_for_selector("#create-modal", state="visible")
+            page.fill("#create-name", "bad name")
+            page.click("#create-ok")
+            page.wait_for_selector("#create-error:not([hidden])")
+            check("create project shows an inline error",
+                  page.locator("#create-modal").is_visible()
+                  and "invalid" in page.locator("#create-error").inner_text())
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#create-modal", state="hidden")
             page.click("#projects-close")
             page.wait_for_selector("#projects-modal", state="hidden")
 
@@ -890,10 +916,22 @@ def main():
             page.click("#empty-add")
             page.wait_for_selector("#projects-modal", state="visible")
             page.click("#projects-create")
-            # We can't easily test the prompt, so skip this specific test
-            # but verify the modal is still there
-            page.click("#projects-close")
+            page.wait_for_selector("#create-modal", state="visible")
+            page.fill("#create-name", "created-in-test")
+            page.click("#create-ok")
+            page.wait_for_selector("#create-modal", state="hidden")
+            page.wait_for_selector('input[data-project="created-in-test"]')
+            page.locator('input[data-project="created-in-test"]').check()
             page.wait_for_selector("#projects-modal", state="hidden")
+            check("new project opens as a tab",
+                  page.locator("#tab-list .tab").count() == 1
+                  and page.locator(".tab.active .name").inner_text() == "created-in-test",
+                  page.locator("#tab-list .tab").count())
+            # close it again: the resource-limit checks below assume no tab
+            page.locator(".tab.active .x").click()
+            page.wait_for_selector("#confirm-modal", state="visible")
+            page.click("#confirm-ok")
+            page.wait_for_selector("#empty-add")
 
             # 39. favicon: linked in the head and served as image/svg+xml
             check("favicon link tag present",
@@ -1012,10 +1050,11 @@ def main():
             #     project's cards on screen. Re-open project1 first: the tab
             #     tests above closed every tab, so the reload would otherwise
             #     show the plain empty state instead of a failed load.
-            page.click("#empty-add")
+            page.click("#add-tab")
             page.wait_for_selector("#projects-modal", state="visible")
             page.locator('input[data-project="%s"]' % project1_name).check()
             page.wait_for_selector("#projects-modal", state="hidden")
+            page.locator(".tab", has_text=project1_name).click()
             time.sleep(0.4)
             shutil.rmtree(project1_dir, ignore_errors=True)
             page.reload()
@@ -1076,7 +1115,10 @@ def main():
         # Cleanup test project dirs
         for d in [project1_dir, project2_dir]:
             shutil.rmtree(d, ignore_errors=True)
-        for leftover in ["created-in-test", "watchtarget", "brokentarget"]:
+        for leftover in ["created-in-test", "watchtarget", "brokentarget",
+                         locals().get("created_name", "")]:
+            if not leftover:
+                continue
             p = base_dir / leftover
             shutil.rmtree(p, ignore_errors=True)
 

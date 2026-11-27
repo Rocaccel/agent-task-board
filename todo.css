@@ -403,8 +403,8 @@ button:hover { filter: brightness(1.1); }
 
 /* ---------- projects modal ---------- */
 
-#projects-modal[hidden], #confirm-modal[hidden] { display: none; }
-#projects-modal, #confirm-modal {
+#projects-modal[hidden], #confirm-modal[hidden], #create-modal[hidden] { display: none; }
+#projects-modal, #confirm-modal, #create-modal {
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -503,6 +503,20 @@ button:hover { filter: brightness(1.1); }
 
 #confirm-modal .dialog { width: min(420px, 100%); }
 #confirm-modal p { margin: 0; color: var(--text); }
+
+#create-modal .dialog { width: min(420px, 100%); }
+#create-form { display: flex; flex-direction: column; gap: 10px; }
+#create-name {
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+#create-name::placeholder { color: var(--muted); }
+#create-name:focus { outline: none; border-color: var(--accent); }
+#create-error { color: var(--high); font-size: 12px; }
 
 .actions { display: flex; gap: 8px; justify-content: flex-end; }
 .ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
