@@ -183,12 +183,9 @@ async function deleteProject(body) {
     releaseFolder(p, st);
     states.delete(p);
   }
-  // Remove all files in the project folder, then the folder itself
-  const entries = await fs.promises.readdir(p);
-  for (const e of entries) {
-    await fs.promises.unlink(path.join(p, e));
-  }
-  await fs.promises.rmdir(p);
+  // Remove the whole project folder in one call. readdir + unlink failed on
+  // nested folders and left the project half-deleted on Windows locks.
+  await fs.promises.rm(p, { recursive: true, force: true });
   return { name, deleted: true };
 }
 

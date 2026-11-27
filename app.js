@@ -378,7 +378,7 @@
     e.preventDefault();
     e.stopPropagation();
     const name = del.dataset.project;
-    showConfirm('Delete TODO of project "' + name + '"? Only its TODO.md will be permanently deleted.', 'Delete')
+    showConfirm('Delete project "' + name + '"? The whole project folder and all its files will be permanently deleted.', 'Delete')
       .then((ok) => {
         if (!ok) return;
         api('/api/projects', {

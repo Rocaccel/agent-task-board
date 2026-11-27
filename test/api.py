@@ -94,6 +94,7 @@ def main():
     project_name = "api-test-" + str(int(time.time() * 1000))[-6:]
     outside_dir = None
     link_path = None
+    extra_dir = None
     env = dict(os.environ, PORT=str(PORT))
     srv = subprocess.Popen(["node", "server.js"], cwd=PROJECT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -356,6 +357,18 @@ def main():
         check("Cyrillic project folder gone",
               not (pathlib.Path.home() / "agent-task-board" / ru_name).exists())
 
+        # Delete must handle a folder with extra files and nested directories
+        extra_name = "extra-test-" + str(int(time.time() * 1000))[-6:]
+        code, body = project_request("POST", {"name": extra_name})
+        extra_dir = base / extra_name
+        (extra_dir / "notes.txt").write_text("note", encoding="utf-8")
+        (extra_dir / "nested").mkdir()
+        (extra_dir / "nested" / "deep.txt").write_text("deep", encoding="utf-8")
+        code, body = project_request("DELETE", {"name": extra_name})
+        check("project with nested files deleted", code == 200
+              and json.loads(body).get("deleted") is True, (code, body))
+        check("project folder with nested files gone", not extra_dir.exists())
+
         print("\n%d/%d passed" % (passed, passed + failed))
         return 1 if failed else 0
     finally:
@@ -365,6 +378,8 @@ def main():
                            capture_output=True)
         if outside_dir is not None:
             shutil.rmtree(outside_dir, ignore_errors=True)
+        if extra_dir is not None:
+            shutil.rmtree(extra_dir, ignore_errors=True)
         # Cleanup test project dir
         base = pathlib.Path.home() / "agent-task-board"
         test_dir = base / project_name
