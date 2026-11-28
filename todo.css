@@ -453,7 +453,7 @@ button:hover { filter: brightness(1.1); }
 }
 .proj-row:hover { background: var(--card); }
 .proj-row:hover .delete-project,
-.proj-row:focus-within .delete-project { display: block !important; } /* Показать при ховере или фокусе */
+.proj-row .delete-project:focus-visible { opacity: 1; } /* только при наведении на строку или фокусе на кнопке */
 .proj-row .delete-project {
   position: absolute;
   right: 10px;
@@ -462,6 +462,7 @@ button:hover { filter: brightness(1.1); }
   font-size: 18px;
   cursor: pointer;
   color: var(--text-light);
+  opacity: 0; /* остаётся в tab-порядке, но не видит фокус чекбокса */
 }
 .proj-row .delete-project:hover { color: var(--high); }
 .proj-row .delete-project[data-project='global'] { display: none !important; } /* Скрыть для глобального проекта */

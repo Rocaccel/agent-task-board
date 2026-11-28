@@ -303,7 +303,7 @@
           '<input type="checkbox" data-project="' + esc(p.name) + '"' + checked + '>' +
           '<span class="proj-name' + (p.isGlobal ? ' global' : '') + '">' + esc(p.name) + '</span>' +
           (p.isGlobal ? '<span class="badge">global</span>' : '') +
-          '<button class="delete-project" title="Delete project" aria-label="Delete project" data-project="' + esc(p.name) + '" style="display: none; margin-left: 8px;">x</button>' +
+          '<button class="delete-project" title="Delete project" aria-label="Delete project" data-project="' + esc(p.name) + '">x</button>' +
           '</label>';
       }).join('');
       projectsErrorShow('');

@@ -698,9 +698,19 @@ def main():
                 # projects in a row without reopening the window
                 check("checkbox keeps projects modal open",
                       page.locator("#projects-modal").is_visible())
+                page.locator(".tab.active .name", has_text=project2_name).wait_for(
+                    timeout=5000)
                 check("checkbox opens project as tab",
                       page.locator("#tab-list .tab").count() == 2
                       and page.locator(".tab.active .name").inner_text() == project2_name)
+                # the clicked row keeps focus on its checkbox; the delete icon
+                # must still hide when the mouse pointer leaves that row
+                page.mouse.move(5, 5)
+                delete_icon = page.locator(
+                    '.proj-row input[data-project="%s"] ~ .delete-project' % project2_name)
+                check("delete icon hides after pointer leaves the row",
+                      delete_icon.evaluate("el => getComputedStyle(el).opacity") == "0",
+                      delete_icon.evaluate("el => getComputedStyle(el).opacity"))
                 page.click("#projects-close")
                 page.wait_for_selector("#projects-modal", state="hidden")
             else:
