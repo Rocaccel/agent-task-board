@@ -373,7 +373,8 @@
           const idx = tabs.findIndex((t) => t.name === projectName);
           if (idx >= 0) doCloseTab(idx);
         }
-        closeProjectsModal();
+        // The modal stays open after a checkbox click: the user picks
+        // several projects one by one without reopening the window.
       })
       .catch((err) => projectsErrorShow(err.message));
   }

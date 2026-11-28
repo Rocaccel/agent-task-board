@@ -694,10 +694,15 @@ def main():
             checkbox = page.locator('input[data-project="%s"]' % project2_name)
             if checkbox.count() > 0:
                 checkbox.check()
-                page.wait_for_selector("#projects-modal", state="hidden", timeout=5000)
+                # the modal stays open after a checkbox click: pick several
+                # projects in a row without reopening the window
+                check("checkbox keeps projects modal open",
+                      page.locator("#projects-modal").is_visible())
                 check("checkbox opens project as tab",
                       page.locator("#tab-list .tab").count() == 2
                       and page.locator(".tab.active .name").inner_text() == project2_name)
+                page.click("#projects-close")
+                page.wait_for_selector("#projects-modal", state="hidden")
             else:
                 check("project2 found in list", False, "project2 not in modal list")
 
@@ -857,6 +862,9 @@ def main():
             page.click("#add-tab")
             page.wait_for_selector("#projects-modal", state="visible")
             page.locator('input[data-project="%s"]' % project1_name).uncheck()
+            check("uncheck keeps projects modal open",
+                  page.locator("#projects-modal").is_visible())
+            page.click("#projects-close")
             page.wait_for_selector("#projects-modal", state="hidden")
             try:
                 page.locator(".task", has_text="Sub task").wait_for(timeout=4000)
@@ -868,6 +876,9 @@ def main():
             page.click("#add-tab")
             page.wait_for_selector("#projects-modal", state="visible")
             page.locator('input[data-project="%s"]' % project2_name).uncheck()
+            check("uncheck keeps projects modal open",
+                  page.locator("#projects-modal").is_visible())
+            page.click("#projects-close")
             page.wait_for_selector("#projects-modal", state="hidden")
             check("empty state after closing last tab",
                   page.locator("#empty-add").count() == 1)
@@ -919,6 +930,9 @@ def main():
             page.wait_for_selector("#create-modal", state="hidden")
             page.wait_for_selector('input[data-project="created-in-test"]')
             page.locator('input[data-project="created-in-test"]').check()
+            check("new project modal stays open after check",
+                  page.locator("#projects-modal").is_visible())
+            page.click("#projects-close")
             page.wait_for_selector("#projects-modal", state="hidden")
             check("new project opens as a tab",
                   page.locator("#tab-list .tab").count() == 1
@@ -928,6 +942,9 @@ def main():
             page.click("#add-tab")
             page.wait_for_selector("#projects-modal", state="visible")
             page.locator('input[data-project="created-in-test"]').uncheck()
+            check("new project modal stays open after uncheck",
+                  page.locator("#projects-modal").is_visible())
+            page.click("#projects-close")
             page.wait_for_selector("#projects-modal", state="hidden")
             page.wait_for_selector("#empty-add")
 
@@ -1051,6 +1068,9 @@ def main():
             page.click("#add-tab")
             page.wait_for_selector("#projects-modal", state="visible")
             page.locator('input[data-project="%s"]' % project1_name).check()
+            check("check keeps projects modal open",
+                  page.locator("#projects-modal").is_visible())
+            page.click("#projects-close")
             page.wait_for_selector("#projects-modal", state="hidden")
             page.locator(".tab", has_text=project1_name).click()
             time.sleep(0.4)
