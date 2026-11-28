@@ -350,7 +350,9 @@ button:hover { filter: brightness(1.1); }
   cursor: pointer;
 }
 .task:hover .del,
-.task:hover .edit-btn { opacity: 1; }
+.task:hover .edit-btn,
+.task .del:focus-visible,
+.task .edit-btn:focus-visible { opacity: 1; }
 .task .del:hover { color: var(--high); background: rgba(255, 107, 107, .12); }
 .task .edit-btn:hover { color: var(--accent); background: rgba(79, 140, 255, .12); }
 
@@ -450,7 +452,8 @@ button:hover { filter: brightness(1.1); }
   position: relative; /* Для позиционирования кнопки удаления */
 }
 .proj-row:hover { background: var(--card); }
-.proj-row:hover .delete-project { display: block !important; } /* Показать при ховере */
+.proj-row:hover .delete-project,
+.proj-row:focus-within .delete-project { display: block !important; } /* Показать при ховере или фокусе */
 .proj-row .delete-project {
   position: absolute;
   right: 10px;

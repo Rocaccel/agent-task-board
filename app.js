@@ -121,7 +121,9 @@
   function renderTabs() {
     tabList.innerHTML = tabs.map((t, i) =>
       '<button class="tab' + (t.name === projectName ? ' active' : '') + '" data-i="' + i +
-      '" draggable="true" title="' + esc(t.path) + '"><span class="name">' + esc(t.name) +
+      '" draggable="true" title="' + esc(t.path) + '"' +
+      (t.name === projectName ? ' aria-current="page"' : '') +
+      '><span class="name">' + esc(t.name) +
       '</span></button>'
     ).join('');
   }
@@ -248,6 +250,42 @@
       '<button id="empty-add">+ Open a project folder</button></div>';
   }
 
+  // ---------- modal a11y ----------
+  const modalStack = [];
+  function trapFocus(e, container) {
+    if (e.key !== 'Tab') return;
+    const focusable = [...container.querySelectorAll(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )].filter((el) => el.offsetParent !== null || container === el);
+    if (!focusable.length) { e.preventDefault(); return; }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault(); first.focus();
+    }
+  }
+  function openModal(modal, focusEl) {
+    const opener = document.activeElement;
+    modal.hidden = false;
+    modal.removeAttribute('hidden');
+    modalStack.push({ modal, opener });
+    setTimeout(() => (focusEl || modal.querySelector('button, input, [href]'))?.focus(), 0);
+  }
+  function closeModal(modal) {
+    const i = modalStack.findIndex((m) => m.modal === modal);
+    const entry = i >= 0 ? modalStack.splice(i, 1)[0] : null;
+    modal.hidden = true;
+    modal.setAttribute('hidden', '');
+    if (entry && entry.opener && entry.opener.focus) entry.opener.focus();
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' && modalStack.length) {
+      trapFocus(e, modalStack[modalStack.length - 1].modal.querySelector('.dialog') || modalStack[modalStack.length - 1].modal);
+    }
+  });
+
   // ---------- projects modal ----------
 
   function projectsErrorShow(text) {
@@ -265,7 +303,7 @@
           '<input type="checkbox" data-project="' + esc(p.name) + '"' + checked + '>' +
           '<span class="proj-name' + (p.isGlobal ? ' global' : '') + '">' + esc(p.name) + '</span>' +
           (p.isGlobal ? '<span class="badge">global</span>' : '') +
-          '<button class="delete-project" title="Delete project" data-project="' + esc(p.name) + '" style="display: none; margin-left: 8px;">x</button>' +
+          '<button class="delete-project" title="Delete project" aria-label="Delete project" data-project="' + esc(p.name) + '" style="display: none; margin-left: 8px;">x</button>' +
           '</label>';
       }).join('');
       projectsErrorShow('');
@@ -275,19 +313,16 @@
   }
 
   function openCreateModal() {
-    createModal.hidden = false;
-    createModal.removeAttribute('hidden');
     createError.hidden = true;
     createError.textContent = '';
     createName.value = '';
-    createName.focus();
+    openModal(createModal, createName);
   }
 
   function closeCreateModal() {
-    createModal.hidden = true;
-    createModal.setAttribute('hidden', '');
     createError.hidden = true;
     createError.textContent = '';
+    closeModal(createModal);
   }
 
   // The same modal shell as the projects list: name field, inline error and
@@ -316,15 +351,13 @@
   }
 
   function openProjectsModal() {
-    projectsModal.hidden = false;
-    projectsModal.removeAttribute('hidden');
+    openModal(projectsModal, $('#projects-close'));
     loadProjects();
   }
 
   function closeProjectsModal() {
-    projectsModal.hidden = true;
-    projectsModal.setAttribute('hidden', '');
     projectsErrorShow('');
+    closeModal(projectsModal);
   }
 
   function toggleProjectTab(projectName, checked) {
@@ -353,14 +386,13 @@
     return new Promise((resolve) => {
       confirmMessage.textContent = message;
       confirmOk.textContent = okLabel || 'OK';
-      confirmModal.hidden = false;
       confirmResolve = resolve;
-      confirmOk.focus();
+      openModal(confirmModal, confirmOk);
     });
   }
 
   function closeConfirm(result) {
-    confirmModal.hidden = true;
+    closeModal(confirmModal);
     if (confirmResolve) {
       confirmResolve(result);
       confirmResolve = null;
@@ -371,9 +403,6 @@
   confirmCancel.addEventListener('click', () => closeConfirm(false));
   confirmModal.addEventListener('click', (e) => {
     if (e.target === confirmModal) closeConfirm(false);
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !confirmModal.hidden) closeConfirm(false);
   });
 
   // ---------- project deletion ----------
@@ -888,9 +917,11 @@
     if (e.target === createModal) closeCreateModal();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (!createModal.hidden) closeCreateModal();
-    else if (!projectsModal.hidden) closeProjectsModal();
+    if (e.key !== 'Escape' || !modalStack.length) return;
+    const top = modalStack[modalStack.length - 1].modal;
+    if (top === confirmModal) closeConfirm(false);
+    else if (top === createModal) closeCreateModal();
+    else if (top === projectsModal) closeProjectsModal();
   });
 
   // ---------- init ----------
