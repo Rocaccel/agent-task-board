@@ -3,6 +3,7 @@
 
 Commands:
     stats            show task stats for a project (Blocked excluded)
+    add <text>       add a new task to a section (default: Backlog)
     start <text>     move the matching task to In Progress (before working on it)
     done <text>      move the matching task into the Done section
     undone <text>    move the matching task back from Done to Backlog
@@ -356,6 +357,26 @@ def plan_start(lines, text):
     return 0, lines, "moved to In Progress: %s" % best["text"]
 
 
+def plan_add(lines, text, section):
+    """Compute the add; returns (rc, new_lines, out)."""
+    text = (text or "").strip()
+    if not text:
+        return 1, None, "text required"
+    if "\n" in text or "\r" in text:
+        return 1, None, "text must be a single line"
+    section = (section or "").strip()
+    if not section:
+        return 1, None, "section required"
+    if "\n" in section or "\r" in section:
+        return 1, None, "section must be a single line"
+    insert_task(lines, "- " + text, section, ())
+    return 0, lines, "added to %s: %s" % (section, text)
+
+
+def cmd_add(args):
+    return edit_board(args.project, lambda lines: plan_add(lines, args.text, args.section))
+
+
 def cmd_start(args):
     return edit_board(args.project, lambda lines: plan_start(lines, args.text))
 
@@ -365,6 +386,11 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("stats", help="show task stats")
+    p.add_argument("--project", default="global")
+
+    p = sub.add_parser("add", help="add a new task to a section")
+    p.add_argument("text")
+    p.add_argument("--section", default="Backlog")
     p.add_argument("--project", default="global")
 
     p = sub.add_parser("start", help="move a task to In Progress")
@@ -382,6 +408,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if args.cmd == "stats":
         return cmd_stats(args)
+    if args.cmd == "add":
+        return cmd_add(args)
     if args.cmd == "start":
         return cmd_start(args)
     return set_done(args, args.cmd == "done")

@@ -10,7 +10,7 @@
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#установка)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
 
-**v0.4.19**
+**v0.5.0**
 
 [Возможности](#возможности) • [Как работает](#как-работает) • [Установка](#установка) • [Настройка](#настройка) • [Использование](#использование) • [Интеграция с агентом](#интеграция-с-агентом) • [API](#api) • [Тесты](#тесты)
 
@@ -265,7 +265,7 @@ python board.py undone "задача" --project my-proj
 node test/unit.js          # 51 проверка доменной логики и структуры сервера
 python test/api.py         # 54 проверки HTTP-контракта, порт 3012
 python test/e2e.py         # 111 проверок интерфейса, порт 3011
-python test/skill.py       # 62 проверки board.py, без дрейфа установленной копии
+python test/skill.py       # 65 проверок board.py, без дрейфа установленной копии
 node test/sse.js my-proj   # начальное состояние и пуш после правки файла
 python test/reconnect.py   # переподключение после рестарта сервера, порт 3010
 ```

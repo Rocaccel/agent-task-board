@@ -104,6 +104,17 @@ def main():
         check("stats blocked shown separately and skipped",
               "Blocked: 1" in out and "not processed" in out, out)
 
+        # ---- add: create a new task in a section ----
+        code, out = run("add", "новая задача", "--section", "Backlog", project=get_project("add"))
+        check("add appends to section", code == 0 and "added to Backlog" in out, out)
+        project_dir = base_dir / project_names["add"]
+        text = (project_dir / "TODO.md").read_text(encoding="utf-8")
+        check("add writes task line to file",
+              "- новая задача" in text.split("## In Progress")[0], text)
+        code, out = run("add", "в кастомную секцию", "--section", "Icebox", project=get_project("add"))
+        check("add creates missing section", code == 0
+              and "## Icebox" in (project_dir / "TODO.md").read_text(encoding="utf-8"), out)
+
         # ---- done: fuzzy match, move into the Done section ----
         code, out = run("done", "lint", project=get_project("done"))
         check("done matches substring", code == 0 and "setup lint" in out, out)

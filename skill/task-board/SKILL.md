@@ -56,13 +56,17 @@ All commands go through the script — do not hand-edit `TODO.md` for these flow
 
 ```bash
 python scripts/board.py stats  [--project NAME]      # default: global
+python scripts/board.py add   "<text>" [--section NAME] [--project NAME]
 python scripts/board.py start  "<text>" [--project NAME]
 python scripts/board.py done   "<text>" [--project NAME]
 python scripts/board.py undone "<text>" [--project NAME]
 ```
 
-Exit codes: `0` — ok, `1` — error (file missing / no active tasks),
-`2` — ambiguous match (candidates with scores printed).
+- `add "<text>"` → add a new task to a section. `--section` defaults to
+  `Backlog`. Creates the section when missing. Use it to put a new card on the
+  board; use `start`/`done`/`undone` only for moving an existing task.
+- Exit codes: `0` — ok, `1` — error (file missing / no active tasks),
+  `2` — ambiguous match (candidates with scores printed).
 
 ## Level 1: Startup Stats (project entry)
 
@@ -80,6 +84,8 @@ automatically.
   text; otherwise show the candidates and ask which one.
 - `"/undone <text>"` → run `undone`, moves the task back from Done to Backlog
   (same matching rules).
+- `"/add <text>"` → run `add`, adds a new task to a section (default Backlog;
+  creates the section when missing). This is the entry point for a new card.
 - `"/start <text>"` → run `start`, moves the task to In Progress (same
   matching rules; no-op if it is already there).
 - `"запусти доску"` / `"/board"` → start the server and open this project's
