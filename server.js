@@ -125,7 +125,7 @@ async function listProjects() {
     throw new HttpError(403, 'cannot read projects directory (' + err.code + ')');
   }
   const projects = entries
-    .filter((e) => e.isDirectory())
+    .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
     .map((e) => ({
       name: e.name,
       path: path.join(BASE_DIR, e.name),

@@ -412,6 +412,16 @@ def main():
         check("Cyrillic project folder gone",
               not (pathlib.Path.home() / "agent-task-board" / ru_name).exists())
 
+        # Hidden/system folders should not appear in projects list
+        hidden_dir = base / ".git"
+        hidden_dir.mkdir(exist_ok=True)
+        (hidden_dir / "config").write_text("dummy", encoding="utf-8")
+        code, body = get_raw("/api/projects")
+        check("hidden folder .git not in projects list",
+              code == 200 and all(p["name"] != ".git" for p in json.loads(body).get("projects", [])))
+        import shutil
+        shutil.rmtree(hidden_dir, ignore_errors=True)
+
         # Delete must handle a folder with extra files and nested directories
         extra_name = "extra-test-" + str(int(time.time() * 1000))[-6:]
         code, body = project_request("POST", {"name": extra_name})
