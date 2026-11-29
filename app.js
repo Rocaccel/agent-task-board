@@ -493,9 +493,12 @@
     const tsHtml = tsRaw ? '<span class="ts" title="' +
       esc((edited ? 'отредактировано' : 'создано') + ' ' + tsRaw) + '">' +
       esc(fmtTs(tsRaw)) + '</span>' : '';
+    // Tag and time share one row: tag left, time pushed to the right.
+    const metaHtml = (tagsHtml || tsHtml)
+      ? '<div class="meta">' + tagsHtml + tsHtml + '</div>' : '';
     return '<div class="' + cls.join(' ') + '" draggable="true" data-section="' +
       esc(section) + '" data-index="' + task.index + '" data-raw="' + esc(task.text) + '">' +
-      '<div class="body"><span class="text">' + esc(stripTags(task.text)) + '</span>' + tagsHtml + tsHtml + '</div>' +
+      '<div class="body"><span class="text">' + esc(stripTags(task.text)) + '</span>' + metaHtml + '</div>' +
       '<div class="ctrls">' +
       '<button class="edit-btn" title="edit" aria-label="edit">✎</button>' +
       '<span class="handle" title="drag">⠿</span>' +

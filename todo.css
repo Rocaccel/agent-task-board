@@ -325,6 +325,9 @@ button:hover { filter: brightness(1.1); }
 
 .text { display: block; }
 
+/* One row under the text: the tag sits left, the timestamp is pushed right. */
+.meta { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+
 .tags { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 
 .tag {

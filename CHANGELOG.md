@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-11-30
+
+### Fixed
+
+- Метка времени и тег карточки теперь на одной строке по вертикали: тег слева, время прижато к правому краю в общем контейнере `.meta` (`app.js`, `todo.css`).
+
 ## [0.14.1] - 2026-11-30
 
 ### Fixed
@@ -54,7 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.14.1...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.14.2...HEAD
+[0.14.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.14.2
 [0.14.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.14.1
 [0.14.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.14.0
 [0.13.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.13.0
