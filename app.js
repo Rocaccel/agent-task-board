@@ -17,6 +17,8 @@
   const createForm = $('#create-form');
   const createName = $('#create-name');
   const createError = $('#create-error');
+  const settingsModal = $('#settings-modal');
+  const settingsClose = $('#settings-close');
 
   let tabs = [];
   let projectName = '';  // active tab's project name
@@ -713,6 +715,7 @@
   });
 
   $('#add-tab').addEventListener('click', openProjectsModal);
+  $('#settings-btn').addEventListener('click', openSettingsModal);
 
   // One place that commits an add form. Enter and a click-away (focusout)
   // both go through here, so typed text is never silently dropped. The flag
@@ -949,12 +952,28 @@
   createModal.addEventListener('click', (e) => {
     if (e.target === createModal) closeCreateModal();
   });
+
+  // ---------- settings modal ----------
+
+  function openSettingsModal() {
+    openModal(settingsModal, settingsClose);
+  }
+
+  function closeSettingsModal() {
+    closeModal(settingsModal);
+  }
+
+  settingsClose.addEventListener('click', closeSettingsModal);
+  settingsModal.addEventListener('click', (e) => {
+    if (e.target === settingsModal) closeSettingsModal();
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !modalStack.length) return;
     const top = modalStack[modalStack.length - 1].modal;
     if (top === confirmModal) closeConfirm(false);
     else if (top === createModal) closeCreateModal();
     else if (top === projectsModal) closeProjectsModal();
+    else if (top === settingsModal) closeSettingsModal();
   });
 
   // ---------- init ----------

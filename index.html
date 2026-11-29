@@ -14,6 +14,7 @@
     <button id="add-tab" title="Open a project folder">+</button>
   </div>
   <div id="stats"></div>
+  <button id="settings-btn" type="button" title="Board settings" aria-label="Board settings">⚙</button>
   <div id="conn" class="conn off" title="SSE connection">●</div>
 </header>
 
@@ -54,6 +55,16 @@
     <div class="actions">
       <button id="confirm-ok"></button>
       <button id="confirm-cancel" class="ghost">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="settings-modal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-label="Board settings">
+    <h3>Settings</h3>
+    <div id="settings-body"></div>
+    <div class="actions">
+      <button id="settings-close" class="ghost">Close</button>
     </div>
   </div>
 </div>

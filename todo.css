@@ -117,6 +117,20 @@ header {
 }
 #add-tab:hover { color: #fff; border-color: var(--accent); }
 
+#settings-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+}
+#settings-btn:hover { color: var(--accent); border-color: var(--accent); background: rgba(79, 140, 255, .12); }
+
 button {
   padding: 7px 14px;
   background: var(--accent);
@@ -393,8 +407,8 @@ button:hover { filter: brightness(1.1); }
 
 /* ---------- projects modal ---------- */
 
-#projects-modal[hidden], #confirm-modal[hidden], #create-modal[hidden] { display: none; }
-#projects-modal, #confirm-modal, #create-modal {
+#projects-modal[hidden], #confirm-modal[hidden], #create-modal[hidden], #settings-modal[hidden] { display: none; }
+#projects-modal, #confirm-modal, #create-modal, #settings-modal {
   position: fixed;
   inset: 0;
   z-index: 50;

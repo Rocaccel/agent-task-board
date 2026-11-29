@@ -1176,6 +1176,16 @@ def main():
             check("projects modal still works", page.locator("#projects-list .proj-row").count() >= 1)
             page.click("#projects-close")
 
+            # 43. settings button opens the settings modal, Escape closes it
+            page.click("#settings-btn")
+            page.wait_for_selector("#settings-modal", state="visible")
+            check("settings button opens settings modal",
+                  page.locator("#settings-modal").is_visible())
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#settings-modal", state="hidden")
+            check("Escape closes settings modal",
+                  page.locator("#settings-modal").is_hidden())
+
             print("\n%d/%d passed" % (sum(r[1] for r in results), len(results)))
             return 1 if any(not r[1] for r in results) else 0
     finally:
