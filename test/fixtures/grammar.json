@@ -2,7 +2,7 @@
   "cases": [
     {
       "name": "canonical-sections",
-      "md": "# Tasks\n\n## Backlog\n- setup lint @medium\n- write README\n\n## In Progress\n- build kanban server\n\n## Done\n- init repo\n\n## Blocked\n- waiting for API keys @high\n\n## Review\n- check screenshots\n",
+      "md": "# Tasks\n\n## Backlog\n- setup lint @medium\n- write README\n\n## In Progress\n- build kanban server\n\n## Done\n- init repo\n\n## STASH\n- waiting for API keys @high\n\n## Review\n- check screenshots\n",
       "sections": [
         {"name": "Backlog", "tasks": [
           {"text": "setup lint @medium", "done": false, "tags": ["@medium"]},
@@ -14,7 +14,7 @@
         {"name": "Done", "tasks": [
           {"text": "init repo", "done": true, "tags": []}
         ]},
-        {"name": "Blocked", "tasks": [
+        {"name": "STASH", "tasks": [
           {"text": "waiting for API keys @high", "done": false, "tags": ["@high"]}
         ]},
         {"name": "Review", "tasks": [

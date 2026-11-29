@@ -39,7 +39,7 @@ CANON = """# Tasks
 ## Done
 - Delta
 
-## Blocked
+## STASH
 - Epsilon @agent:designer
 """
 
@@ -399,13 +399,13 @@ def main():
                   res)
             time.sleep(0.3)
 
-            # 9. drag out of Blocked into Backlog, then into Blocked
+            # 9. drag out of STASH into Backlog, then into STASH
             res = page.evaluate(DRAG_JS, ["Epsilon", "Backlog", 0.0])
             time.sleep(0.4)
-            check("drag out of Blocked", res == "ok" and "Epsilon" in section_text(project1_dir, "Backlog"), res)
-            res = page.evaluate(DRAG_JS, ["Beta", "Blocked", 0.0])
+            check("drag out of STASH", res == "ok" and "Epsilon" in section_text(project1_dir, "Backlog"), res)
+            res = page.evaluate(DRAG_JS, ["Beta", "STASH", 0.0])
             time.sleep(0.4)
-            check("drop into Blocked", res == "ok" and "Beta" in section_text(project1_dir, "Blocked"), res)
+            check("drop into STASH", res == "ok" and "Beta" in section_text(project1_dir, "STASH"), res)
 
             # 10. add task: the form is hidden, "+" next to the counter opens it
             add_btn = page.locator('.add-btn[data-section="Backlog"]')
@@ -626,7 +626,7 @@ def main():
 
             # 21. stats chips reflect counts
             stats = page.locator("#stats").inner_text()
-            check("stats chips rendered", "Total" in stats and "Blocked" in stats, stats)
+            check("stats chips rendered", "Total" in stats and "STASH" in stats, stats)
 
             # ---------- tabs & projects modal ----------
 

@@ -11,4 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Скоростные проверки доски: замер времени ответов API, лог в `test/speed.log`, сравнение с предыдущим прогоном.
 
+### Changed
+
+- Каноническая секция `## Blocked` переименована в `## STASH` (сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя).
+
 [Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.5.0...HEAD

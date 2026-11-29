@@ -12,14 +12,14 @@ below reaches the open browser over SSE automatically — no server calls needed
 Canonical source: `skill/task-board/` in the agent-task-board repo — edit
 there and copy the folder over the installed copy to keep them in sync.
 
-> **Rule (2026-11-09): the `## Blocked` section is NOT processed by the agent.**
-> Blocked tasks are excluded from stats totals, from `/done` matching, and from
-> Dream Cycle suggestions. Moving a task out of Blocked is the user's call only.
+> **Rule (2026-11-09): the `## STASH` section is NOT processed by the agent.**
+> STASH tasks are excluded from stats totals, from `/done` matching, and from
+> Dream Cycle suggestions. Moving a task out of STASH is the user's call only.
 
 > **Rule (2026-11-10): before starting a task, move it to In Progress.**
 > Run `start "<text>"` as the first step of working on any Backlog task. The
 > script moves the line into `## In Progress` (creating the section if the
-> file has none). It refuses Blocked tasks with exit 2.
+> file has none). It refuses STASH tasks with exit 2.
 
 > **Rule (2026-11-10): re-read TODO.md after every completed task.**
 > The file is edited concurrently (user, browser, SSE). Never assume its
@@ -79,7 +79,7 @@ automatically.
 ## User Commands
 
 - `"/done <text>"` → run `done`. Script finds the best fuzzy match among
-  non-Blocked tasks and moves the line into `## Done`. On exit `2`, review the printed
+  non-STASH tasks and moves the line into `## Done`. On exit `2`, review the printed
   candidates: if one is clearly the task the user meant, re-run with its exact
   text; otherwise show the candidates and ask which one.
 - `"/undone <text>"` → run `undone`, moves the task back from Done to Backlog
@@ -95,7 +95,7 @@ automatically.
 ## Level 3: Dream Cycle (occasional sync)
 
 Once per session, after notable progress, compare what was actually done
-against pending tasks (Backlog / In Progress / other non-Done, non-Blocked
+against pending tasks (Backlog / In Progress / other non-Done, non-STASH
 sections). Suggest completion **only when confidence exceeds 80%** — the
 activity must clearly correspond to the task text (near-exact description
 match, all deliverables of the task exist and work, tests for it pass):
@@ -105,7 +105,7 @@ match, all deliverables of the task exist and work, tests for it pass):
 
 - User confirms (`y`/«да») → run `done` for that task → SSE updates the board.
 - User declines or ignores → do nothing, no repeats in this session.
-- Never propose anything from `## Blocked`, never touch Blocked tasks.
+- Never propose anything from `## STASH`, never touch STASH tasks.
 
 ## Confidence Ladder
 
@@ -118,5 +118,5 @@ match, all deliverables of the task exist and work, tests for it pass):
 ## Tests
 
 `python test/skill.py` in the agent-task-board repo exercises the script:
-stats with Blocked exclusion, done/undone matching, ambiguity and refusal
+stats with STASH exclusion, done/undone matching, ambiguity and refusal
 exit codes, CRLF preservation, missing file.
