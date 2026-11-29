@@ -560,7 +560,8 @@
     boardEl.innerHTML = names.map((name) => {
       const sec = board.sections.find((s) => s.name === name) || { name, tasks: [] };
       return '<section class="col" data-section="' + esc(name) + '">' +
-        '<h2>' + esc(name) +
+        '<h2><span class="h2-left">' + esc(name) +
+        '<span class="count">' + sec.tasks.length + '</span></span>' +
         '<span class="h2-right">' +
         '<button class="add-btn" data-section="' + esc(name) +
         '" title="Add task" aria-label="add task">+</button>' +
@@ -570,7 +571,7 @@
           : '') +
         '<button class="sort-btn" data-section="' + esc(name) +
         '" title="Sort by priority" aria-label="sort by priority">⇅</button>' +
-        '<span class="count">' + sec.tasks.length + '</span></span></h2>' +
+        '</span></h2>' +
         '<form class="add" data-section="' + esc(name) + '" hidden>' +
         '<input placeholder="+ Add task" maxlength="600" spellcheck="false"></form>' +
         '<div class="list" data-section="' + esc(name) + '">' +

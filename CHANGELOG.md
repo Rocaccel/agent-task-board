@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-29
+
+### Changed
+
+- Счётчик задач в заголовке колонки перенесён к названию секции (`app.js`, `todo.css`).
+
 ## [0.10.0] - 2026-11-29
 
 ### Added
@@ -23,5 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.11.0
 [0.10.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.10.0

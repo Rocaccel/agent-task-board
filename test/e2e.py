@@ -327,13 +327,16 @@ def main():
             check("insertion marker disappears when the drag ends",
                   isinstance(mark, dict) and mark["goneAfterDragEnd"], mark)
 
-            # 2. manual sort button sits right of + and re-orders the column
+            # 2. manual sort button sits right of + and re-orders the column;
+            #    the counter sits next to the section name now
             head = page.evaluate(
                 """() => [...document.querySelectorAll(
                     '.col[data-section="Backlog"] .h2-right > *')]
                     .map((e) => e.className)""")
             check("sort button sits right of +",
-                  head == ["add-btn", "sort-btn", "count"], head)
+                  head == ["add-btn", "sort-btn"], head)
+            check("counter sits next to the section name",
+                  page.locator('.col[data-section="Backlog"] .h2-left .count').count() == 1)
             page.locator('.sort-btn[data-section="Backlog"]').click()
             time.sleep(0.6)
             bl = section_text(project1_dir, "Backlog")
@@ -351,7 +354,9 @@ def main():
                     '.col[data-section="Done"] .h2-right > *')]
                     .map((e) => e.className)""")
             check("clear button sits between + and ⇅ on Done",
-                  head == ["add-btn", "clear-btn", "sort-btn", "count"], head)
+                  head == ["add-btn", "clear-btn", "sort-btn"], head)
+            check("Done counter sits next to the section name",
+                  page.locator('.col[data-section="Done"] .h2-left .count').count() == 1)
             check("clear button only on Done",
                   page.locator('.col[data-section="Backlog"] .clear-btn').count() == 0)
 
