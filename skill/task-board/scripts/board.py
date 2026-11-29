@@ -289,7 +289,7 @@ def remove_line(lines, idx):
         lines.pop(idx)
 
 
-def insert_task(lines, task_line, section, create_before):
+def insert_task(lines, task_line, section, create_before, at_top=False):
     """Insert task_line into `section` (by ## heading, case-insensitive).
 
     The section is created ahead of the first heading named in `create_before`
@@ -318,10 +318,23 @@ def insert_task(lines, task_line, section, create_before):
         if HEAD_RE.match(lines[j]):
             end = j
             break
+    first_task = None
     last_task = None
     for j in range(ip + 1, end):
         if TASK_RE.match(lines[j]):
+            if first_task is None:
+                first_task = j
             last_task = j
+    if at_top:
+        if first_task is not None:
+            lines.insert(first_task, task_line)
+        elif ip + 1 < end and lines[ip + 1].strip() == "":
+            # blank line already follows the heading
+            lines[ip + 2:ip + 2] = [task_line, ""]
+        else:
+            # heading directly followed by the next section
+            lines[ip + 1:ip + 1] = ["", task_line, ""]
+        return
     if last_task is not None:
         lines.insert(last_task + 1, task_line)
     elif ip + 1 < end and lines[ip + 1].strip() == "":
@@ -369,7 +382,7 @@ def plan_add(lines, text, section):
         return 1, None, "section required"
     if "\n" in section or "\r" in section:
         return 1, None, "section must be a single line"
-    insert_task(lines, "- " + text, section, ())
+    insert_task(lines, "- " + text, section, (), at_top=True)
     return 0, lines, "added to %s: %s" % (section, text)
 
 

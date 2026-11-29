@@ -65,6 +65,7 @@ python scripts/board.py undone "<text>" [--project NAME]
 - `add "<text>"` → add a new task to a section. `--section` defaults to
   `Backlog`. Creates the section when missing. Use it to put a new card on the
   board; use `start`/`done`/`undone` only for moving an existing task.
+- Новая карточка добавляется в начало выбранной секции.
 - Exit codes: `0` — ok, `1` — error (file missing / no active tasks),
   `2` — ambiguous match (candidates with scores printed).
 

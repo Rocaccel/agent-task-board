@@ -220,12 +220,12 @@ check('buildBoard for a missing file has no sections', () => {
 check('add appends to the named section, creating it when missing', () => {
   const doc = lib.parseTodo(CANON);
   lib.applyAction(doc, { action: 'add', section: 'Backlog', text: 'New one' });
-  eq(doc.sections[0].lines, ['- Alpha @high', '- Beta', '- New one', '']);
+  eq(doc.sections[0].lines, ['- New one', '- Alpha @high', '- Beta', '']);
   lib.applyAction(doc, { action: 'add', section: 'Fresh', text: 'Brand new' });
   eq(doc.sections[2].name, 'Fresh');
   eq(doc.sections[2].lines, ['- Brand new', '']);
   lib.applyAction(doc, { action: 'add', section: 'DONE', text: 'To done' });
-  eq(doc.sections[1].lines, ['- Gamma @low', '- To done', '']);
+  eq(doc.sections[1].lines, ['- To done', '- Gamma @low', '']);
 });
 
 check('add refuses a newline or an empty section name', () => {

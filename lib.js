@@ -367,7 +367,8 @@ function applyAction(doc, body) {
       if (/[\r\n]/.test(text)) throw new HttpError(400, 'text must be a single line');
       const sec = findSection(doc, section) || addSection(doc, section);
       const tasks = tasksOf(sec);
-      sec.lines.splice(insertLineFor(sec, tasks.length, tasks), 0, '- ' + text);
+      // New cards land at the top of their column.
+      sec.lines.splice(insertLineFor(sec, 0, tasks), 0, '- ' + text);
       break;
     }
     default:
