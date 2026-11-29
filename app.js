@@ -37,10 +37,10 @@
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const tagsOf = (text) => text.match(/@[\w:-]+/g) || [];
   const PRIO_TAG = /^@(high|mid|medium|low)$/;
-  const stripTags = (text) => text.replace(/@[\w:-]+/g, '').replace(/\s+/g, ' ').trim();
   // Служебные теги времени: хранятся в конце строки задачи, не отображаются
   // как обычные теги и не попадают в поле редактирования.
   const SYS_TAG_RE = /@(?:created|edited):\S*/g;
+  const stripTags = (text) => text.replace(SYS_TAG_RE, '').replace(/@[\w:-]+/g, '').replace(/\s+/g, ' ').trim();
   const stripSysTags = (text) => text.replace(SYS_TAG_RE, '').replace(/\s+/g, ' ').trim();
   function fmtTs(iso) {
     const d = new Date(iso);
@@ -495,8 +495,7 @@
       esc(fmtTs(tsRaw)) + '</span>' : '';
     return '<div class="' + cls.join(' ') + '" draggable="true" data-section="' +
       esc(section) + '" data-index="' + task.index + '" data-raw="' + esc(task.text) + '">' +
-      '<div class="body"><span class="text">' + esc(stripTags(task.text)) + '</span>' + tagsHtml + '</div>' +
-      tsHtml +
+      '<div class="body"><span class="text">' + esc(stripTags(task.text)) + '</span>' + tagsHtml + tsHtml + '</div>' +
       '<div class="ctrls">' +
       '<button class="edit-btn" title="edit" aria-label="edit">✎</button>' +
       '<span class="handle" title="drag">⠿</span>' +

@@ -321,9 +321,11 @@ button:hover { filter: brightness(1.1); }
 .task.prio-medium { border-left-color: var(--medium); }
 .task.prio-low { border-left-color: var(--low); }
 
-.body { flex: 1; min-width: 0; }
+.body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 
-.tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+.text { display: block; }
+
+.tags { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 
 .tag {
   padding: 1px 7px;
