@@ -50,6 +50,10 @@ there and copy the folder over the installed copy to keep them in sync.
 > `@mid`, then `@low`, then untagged cards — ties keep file order. If no
 > Backlog task carries a priority tag at all, simply work in file order.
 
+> **Rule (2026-11-29): task texts come from `board_list`, not from `stats`.**
+> `stats` returns counts. `board_list` returns the task texts grouped by
+> section, with optional `section` filter, `include_stash` and `limit`.
+
 ## Script
 
 All commands go through the script — do not hand-edit `TODO.md` for these flows:
@@ -69,12 +73,26 @@ python scripts/board.py undone "<text>" [--project NAME]
 - Exit codes: `0` — ok, `1` — error (file missing / no active tasks),
   `2` — ambiguous match (candidates with scores printed).
 
+## MCP tools
+
+The `task-board` MCP server (from the agent-task-board-mcp repo) exposes the
+same board flows as tools. When the server is connected, prefer the tools:
+
+- `board_stats` — counts per section; STASH excluded.
+- `board_list` — task texts grouped by section; optional `section` filter,
+  optional `include_stash`, optional `limit`.
+- `board_add`, `board_edit`, `board_delete`, `board_start`, `board_done`,
+  `board_undone` — add / edit / delete / move / finish / reopen.
+
+The script stays the fallback for shells where the MCP server is not running.
+
 ## Level 1: Startup Stats (project entry)
 
 On entering a project that has `TODO.md`, run `stats` and show its output to
-the user verbatim. If the session produced notable activity (files created,
-tests run, commits), append a one-line "Recent activity:" note under it, e.g.
-`— created server.js → matches "build kanban server"`. Nothing else fires
+the user verbatim. Then list the task texts with `board_list` (grouped by
+section, STASH unless asked). If the session produced notable activity (files
+created, tests run, commits), append a one-line "Recent activity:" note under it,
+e.g. `— created server.js → matches "build kanban server"`. Nothing else fires
 automatically.
 
 ## User Commands

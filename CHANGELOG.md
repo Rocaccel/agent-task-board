@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Скилл `task-board`: описаны MCP-инструменты доски, включая `board_list` — тексты задач теперь берутся через него.
 - Каноническая секция `## Blocked` переименована в `## STASH` (сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя).
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
