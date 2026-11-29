@@ -1,0 +1,14 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Скоростные проверки доски: замер времени ответов API, лог в `test/speed.log`, сравнение с предыдущим прогоном.
+
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.5.0...HEAD
