@@ -353,12 +353,15 @@ def main():
                 """() => [...document.querySelectorAll(
                     '.col[data-section="Done"] .h2-right > *')]
                     .map((e) => e.className)""")
-            check("clear button sits between + and ⇅ on Done",
-                  head == ["add-btn", "clear-btn", "sort-btn"], head)
+            check("clear button sits between ⇅ on Done (no + button)",
+                  head == ["clear-btn", "sort-btn"], head)
             check("Done counter sits next to the section name",
                   page.locator('.col[data-section="Done"] .h2-left .count').count() == 1)
             check("clear button only on Done",
                   page.locator('.col[data-section="Backlog"] .clear-btn').count() == 0)
+            check("+ button only on Backlog",
+                  page.locator('.col[data-section="In Progress"] .add-btn').count() == 0 and
+                  page.locator('.col[data-section="Done"] .add-btn').count() == 0)
 
             # 5. the confirm modal cancels the clear; accepting empties Done,
             #     the section header must stay for later moves into Done

@@ -559,12 +559,17 @@
       : CANONICAL.slice();
     boardEl.innerHTML = names.map((name) => {
       const sec = board.sections.find((s) => s.name === name) || { name, tasks: [] };
+      const isDone = name.trim().toLowerCase() === 'done';
+      const isInProgress = name.trim().toLowerCase() === 'in progress';
+      const canAdd = !isDone && !isInProgress;
       return '<section class="col" data-section="' + esc(name) + '">' +
         '<h2><span class="h2-left">' + esc(name) +
         '<span class="count">' + sec.tasks.length + '</span></span>' +
         '<span class="h2-right">' +
-        '<button class="add-btn" data-section="' + esc(name) +
-        '" title="Add task" aria-label="add task">+</button>' +
+        (canAdd
+          ? '<button class="add-btn" data-section="' + esc(name) +
+            '" title="Add task" aria-label="add task">+</button>'
+          : '') +
         (name.trim().toLowerCase() === 'done'
           ? '<button class="clear-btn" data-section="' + esc(name) +
             '" title="Clear all completed tasks" aria-label="clear all completed">✕</button>'
@@ -572,8 +577,10 @@
         '<button class="sort-btn" data-section="' + esc(name) +
         '" title="Sort by priority" aria-label="sort by priority">⇅</button>' +
         '</span></h2>' +
-        '<form class="add" data-section="' + esc(name) + '" hidden>' +
-        '<input placeholder="+ Add task" maxlength="600" spellcheck="false"></form>' +
+        (canAdd
+          ? '<form class="add" data-section="' + esc(name) + '" hidden>' +
+            '<input placeholder="+ Add task" maxlength="600" spellcheck="false"></form>'
+          : '') +
         '<div class="list" data-section="' + esc(name) + '">' +
         sec.tasks.map((t) => taskHtml(t, name)).join('') + '</div>' +
         '</section>';
