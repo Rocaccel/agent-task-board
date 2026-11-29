@@ -1104,6 +1104,15 @@ def main():
             check("failed-load notice does not fade by itself",
                   page.locator("#notice").is_visible())
 
+            # New: when the folder is gone, the UI must offer to recreate the project
+            # or to close its tab.
+            check('failed load shows Create project button',
+                  page.locator('#recreate-project').is_visible(),
+                  'button id="recreate-project" type="button"')
+            check('failed load shows Close tab button',
+                  page.locator('#close-failed-tab').is_visible(),
+                  'button id="close-failed-tab" class="ghost" type="button"')
+
             # Retry re-issues the load for the same project: bring the folder
             # back and the board loads without a page reload
             project1_dir.mkdir(parents=True, exist_ok=True)
@@ -1128,6 +1137,37 @@ def main():
                   and page.locator("#retry-load").count() == 0
                   and page.locator("#notice").is_hidden(),
                   (clicked, loaded, page.locator("#board").inner_text()[:80]))
+
+            # New: recreating the project brings the board back without a reload.
+            check('recreate button is gone after load',
+                  page.locator('#recreate-project').count() == 0)
+            shutil.rmtree(project1_dir, ignore_errors=True)
+            page.reload()
+            page.locator("#recreate-project").wait_for(state="visible", timeout=4000)
+            page.click("#recreate-project")
+            loaded2 = False
+            end = time.time() + 5.0
+            while time.time() < end:
+                if page.locator("#board .col").count() == 4:
+                    loaded2 = True
+                    break
+                time.sleep(0.2)
+            check('Create project recreates the folder and loads the board',
+                  loaded2 and page.locator('#retry-load').count() == 0
+                  and page.locator('#notice').is_hidden(),
+                  (loaded2, page.locator('#board').inner_text()[:80]))
+
+            # New: closing the failed tab closes every tab.
+            shutil.rmtree(project1_dir, ignore_errors=True)
+            page.reload()
+            page.locator("#close-failed-tab").wait_for(state="visible", timeout=4000)
+            page.click("#close-failed-tab")
+            check('closing failed tab closes every tab',
+                  page.locator('.tab').count() == 0,
+                  'tabs: ' + str(page.locator('.tab').count()))
+            check('empty board shown after closing last tab',
+                  page.locator('#board .empty').is_visible()
+                  and 'No project open' in page.locator('#board').inner_text())
 
             # 42. verify project list in modal still works after all this
             page.click("#add-tab")

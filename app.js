@@ -194,7 +194,13 @@
         if (seq !== loadSeq) return;
         // the project failed to load (folder gone, server error): the board
         // must not keep showing the previous project's cards
-        failedLoad = { project: projectName, message: err.message };
+        // "project not found" means the folder is gone for good: besides
+        // Retry the tab offers to recreate the project or to close itself.
+        failedLoad = {
+          project: projectName,
+          message: err.message,
+          notFound: err.status === 400 && /^project not found/.test(err.message),
+        };
         renderFailed();
         notice('Failed to load ' + projectName + ': ' + err.message, true, true);
       });
@@ -202,10 +208,19 @@
 
   function renderFailed() {
     statsEl.innerHTML = '';
+    // A gone folder gets two extra ways out: recreate the project (a fresh
+    // canonical TODO.md, the tab stays) or close the tab. Any other failure
+    // (server error, bad name) keeps Retry alone — recreating would not help.
+    const extra = failedLoad.notFound
+      ? '<div class="failed-actions">' +
+        '<button id="recreate-project" type="button">Create project</button>' +
+        '<button id="close-failed-tab" class="ghost" type="button">Close tab</button>' +
+        '</div>'
+      : '';
     boardEl.innerHTML =
       '<div class="empty failed"><p>Failed to load ' + esc(failedLoad.project) + '</p>' +
       '<p class="reason">' + esc(failedLoad.message) + '</p>' +
-      '<button id="retry-load" type="button">Retry</button></div>';
+      '<button id="retry-load" type="button">Retry</button>' + extra + '</div>';
   }
 
   function addProjectTab(project) {
@@ -235,6 +250,7 @@
       history.replaceState(null, '', u);
       renderTabs();
       renderEmpty();
+      noticeEl.hidden = true;
       return;
     }
     saveTabs();
@@ -760,6 +776,22 @@
     }
     if (e.target.id === 'retry-load') {
       loadBoard(); // re-issue the load request for the same project
+      return;
+    }
+    if (e.target.id === 'recreate-project') {
+      // The folder is gone: recreate it with a canonical TODO.md, then load.
+      api('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: failedLoad.project }),
+      }, 'cannot create project')
+        .then(() => loadBoard())
+        .catch((err) => notice(err.message, true, true));
+      return;
+    }
+    if (e.target.id === 'close-failed-tab') {
+      const idx = tabs.findIndex((t) => t.name === failedLoad.project);
+      if (idx >= 0) doCloseTab(idx);
       return;
     }
     if (Date.now() - lastDragEnd < 250) return;

@@ -388,6 +388,8 @@ button:hover { filter: brightness(1.1); }
 #empty-add { font-size: 15px; padding: 10px 18px; }
 .empty.failed .reason { color: var(--high); font-size: 14px; }
 #retry-load { font-size: 15px; padding: 10px 18px; }
+.failed-actions { display: flex; gap: 10px; }
+.failed-actions button { font-size: 15px; padding: 10px 18px; }
 
 /* ---------- projects modal ---------- */
 
