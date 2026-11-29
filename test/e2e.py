@@ -201,10 +201,11 @@ def section_line(project_dir, section, needle):
 
 
 def wait_line(project_dir, section, needle, expected, timeout=4.0):
-    """Poll until the section's line containing `needle` equals `expected`."""
+    """Poll until the section's line containing `needle` starts with `expected`.
+    Servers may append service metadata (e.g. @created) to the task line."""
     end = time.time() + timeout
     while time.time() < end:
-        if section_line(project_dir, section, needle) == expected:
+        if section_line(project_dir, section, needle).startswith(expected):
             return True
         time.sleep(0.1)
     return False

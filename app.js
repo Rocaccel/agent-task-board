@@ -38,6 +38,17 @@
   const tagsOf = (text) => text.match(/@[\w:-]+/g) || [];
   const PRIO_TAG = /^@(high|mid|medium|low)$/;
   const stripTags = (text) => text.replace(/@[\w:-]+/g, '').replace(/\s+/g, ' ').trim();
+  // Служебные теги времени: хранятся в конце строки задачи, не отображаются
+  // как обычные теги и не попадают в поле редактирования.
+  const SYS_TAG_RE = /@(?:created|edited):\S*/g;
+  const stripSysTags = (text) => text.replace(SYS_TAG_RE, '').replace(/\s+/g, ' ').trim();
+  function fmtTs(iso) {
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit'
+    });
+  }
   const tabName = (f) => {
     const parts = f.split(/[\\/]+/).filter(Boolean);
     return parts[parts.length - 1] || f;
@@ -470,14 +481,22 @@
     const prio = tags.find((t) => PRIO_TAG.test(t));
     const cls = ['task'];
     if (prio) cls.push('prio-' + prio.slice(1));
-    const tagsHtml = tags.length
-      ? '<span class="tags">' + tags.map((t) =>
+    const showTags = tags.filter((t) => !/^@(?:created|edited):/i.test(t));
+    const tagsHtml = showTags.length
+      ? '<span class="tags">' + showTags.map((t) =>
           '<i class="tag ' + (PRIO_TAG.test(t) ? 'prio ' + t.slice(1) : 'agent') +
           '">' + esc(t) + '</i>').join('') + '</span>'
       : '';
+    const edited = tags.find((t) => /^@edited:/i.test(t));
+    const created = tags.find((t) => /^@created:/i.test(t));
+    const tsRaw = (edited || created || '').replace(/^@(?:created|edited):/i, '');
+    const tsHtml = tsRaw ? '<span class="ts" title="' +
+      esc((edited ? 'отредактировано' : 'создано') + ' ' + tsRaw) + '">' +
+      esc(fmtTs(tsRaw)) + '</span>' : '';
     return '<div class="' + cls.join(' ') + '" draggable="true" data-section="' +
       esc(section) + '" data-index="' + task.index + '" data-raw="' + esc(task.text) + '">' +
       '<div class="body"><span class="text">' + esc(stripTags(task.text)) + '</span>' + tagsHtml + '</div>' +
+      tsHtml +
       '<div class="ctrls">' +
       '<button class="edit-btn" title="edit" aria-label="edit">✎</button>' +
       '<span class="handle" title="drag">⠿</span>' +
@@ -617,7 +636,7 @@
     const editBtn = task.querySelector('.edit-btn');
     const input = document.createElement('textarea');
     input.className = 'edit';
-    input.value = task.dataset.raw;
+    input.value = stripSysTags(task.dataset.raw);
     input.maxLength = 600;
     input.spellcheck = false;
     body.innerHTML = '';
@@ -645,8 +664,8 @@
       });
     }
     function commit() {
-      const text = input.value.trim().replace(/[\r\n]+/g, ' ');
-      if (!text || text === task.dataset.raw) {
+      const text = stripSysTags(input.value.trim().replace(/[\r\n]+/g, ' '));
+      if (!text || text === stripSysTags(task.dataset.raw)) {
         cancel();
         return;
       }

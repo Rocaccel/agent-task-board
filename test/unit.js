@@ -220,12 +220,18 @@ check('buildBoard for a missing file has no sections', () => {
 check('add appends to the named section, creating it when missing', () => {
   const doc = lib.parseTodo(CANON);
   lib.applyAction(doc, { action: 'add', section: 'Backlog', text: 'New one' });
-  eq(doc.sections[0].lines, ['- New one', '- Alpha @high', '- Beta', '']);
+  eq(doc.sections[0].lines[0].startsWith('- New one @created:'), true,
+    doc.sections[0].lines[0]);
+  eq(doc.sections[0].lines.slice(1), ['- Alpha @high', '- Beta', '']);
   lib.applyAction(doc, { action: 'add', section: 'Fresh', text: 'Brand new' });
   eq(doc.sections[2].name, 'Fresh');
-  eq(doc.sections[2].lines, ['- Brand new', '']);
+  eq(doc.sections[2].lines[0].startsWith('- Brand new @created:'), true,
+    doc.sections[2].lines[0]);
+  eq(doc.sections[2].lines.slice(1), ['']);
   lib.applyAction(doc, { action: 'add', section: 'DONE', text: 'To done' });
-  eq(doc.sections[1].lines, ['- To done', '- Gamma @low', '']);
+  eq(doc.sections[1].lines[0].startsWith('- To done @created:'), true,
+    doc.sections[1].lines[0]);
+  eq(doc.sections[1].lines.slice(1), ['- Gamma @low', '']);
 });
 
 check('add refuses a newline or an empty section name', () => {
@@ -241,13 +247,29 @@ check('add refuses a newline or an empty section name', () => {
 check('edit rewrites the task line and drops a legacy checkbox', () => {
   const doc = lib.parseTodo('# T\n\n## S\n- [x] old\n- keep\n');
   lib.applyAction(doc, { action: 'edit', section: 'S', index: 0, text: 'new' });
-  eq(doc.sections[0].lines[0], '- new');
+  eq(doc.sections[0].lines[0].startsWith('- new @created:'), true,
+    doc.sections[0].lines[0]);
+  eq(doc.sections[0].lines[0].includes('@edited:'), true,
+    doc.sections[0].lines[0]);
   lib.applyAction(doc, { action: 'edit', section: 'S', index: 1, text: 'renamed' });
-  eq(doc.sections[0].lines[1], '- renamed');
+  eq(doc.sections[0].lines[1].startsWith('- renamed @created:'), true,
+    doc.sections[0].lines[1]);
+  eq(doc.sections[0].lines[1].includes('@edited:'), true,
+    doc.sections[0].lines[1]);
   throwsHttp(() => lib.applyAction(
     doc, { action: 'edit', section: 'S', index: 0, text: 'a\nb' }), 400, 'single line');
   throwsHttp(() => lib.applyAction(
     doc, { action: 'edit', section: 'S', index: 9, text: 'x' }), 400, 'task not found');
+});
+
+check('edit preserves @created and refreshes @edited', () => {
+  const doc = lib.parseTodo('# T\n\n## S\n- task @created:2020-01-01T00:00:00.000Z\n');
+  const before = doc.sections[0].lines[0];
+  lib.applyAction(doc, { action: 'edit', section: 'S', index: 0, text: 'task' });
+  const after = doc.sections[0].lines[0];
+  eq(after.startsWith('- task @created:2020-01-01T00:00:00.000Z'), true, after);
+  const edited = after.match(/@edited:(\S+)/)[1];
+  eq(edited > '2020-01-01T00:00:00.000Z', true, after);
 });
 
 check('task text rejects a carriage return', () => {
@@ -362,7 +384,7 @@ check('mutate applies the action, writes the file and returns the board', () => 
     dir, { action: 'add', section: 'Backlog', text: 'New one' });
   eq(fs.readFileSync(path.join(dir, 'TODO.md'), 'utf8'), text);
   eq(board.exists, true);
-  eq(board.sections[0].tasks.some((t) => t.text === 'New one'), true);
+  eq(board.sections[0].tasks.some((t) => t.text.startsWith('New one')), true);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

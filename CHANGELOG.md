@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-30
+
+### Added
+
+- Метка времени создания/редактирования карточки: `@created` и `@edited` хранятся в строке задачи, отображаются в карточке рядом с тегом, прижатые к правому краю (`lib.js`, `app.js`, `todo.css`, скилл `task-board`).
+
 ## [0.13.0] - 2026-11-30
 
 ### Changed
@@ -41,8 +47,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.14.0
 [0.13.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.13.0
+[0.12.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.12.0
+[0.11.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.11.0
+[0.10.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.10.0
 [0.12.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.12.0
 [0.11.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.11.0
 [0.10.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.10.0

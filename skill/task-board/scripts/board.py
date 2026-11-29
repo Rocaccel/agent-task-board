@@ -28,6 +28,7 @@ import os
 import re
 import sys
 import time
+from datetime import datetime, timezone
 
 STASH = "Stash"  # section name (case-insensitive) the agent must never touch
 DONE = "Done"
@@ -382,7 +383,8 @@ def plan_add(lines, text, section):
         return 1, None, "section required"
     if "\n" in section or "\r" in section:
         return 1, None, "section must be a single line"
-    insert_task(lines, "- " + text, section, (), at_top=True)
+    now = datetime.now(timezone.utc).isoformat()
+    insert_task(lines, "- " + text + " @created:" + now, section, (), at_top=True)
     return 0, lines, "added to %s: %s" % (section, text)
 
 
