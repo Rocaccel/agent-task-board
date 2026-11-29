@@ -143,7 +143,7 @@ def main():
         check("first read of a new project answers canonical board",
               code == 200 and first.get("exists") is True
               and len(first.get("sections", [])) == 4
-              and all(s["name"] in ["Backlog", "In Progress", "Done", "STASH"] for s in first.get("sections", []))
+              and all(s["name"] in ["Backlog", "In Progress", "Done", "Stash"] for s in first.get("sections", []))
               and all(len(s["tasks"]) == 0 for s in first.get("sections", [])),
               (code, body))
         code, body = post_raw(project_name, json.dumps(

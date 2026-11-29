@@ -12,14 +12,14 @@ below reaches the open browser over SSE automatically — no server calls needed
 Canonical source: `skill/task-board/` in the agent-task-board repo — edit
 there and copy the folder over the installed copy to keep them in sync.
 
-> **Rule (2026-11-09): the `## STASH` section is NOT processed by the agent.**
-> STASH tasks are excluded from stats totals, from `/done` matching, and from
-> Dream Cycle suggestions. Moving a task out of STASH is the user's call only.
+> **Rule (2026-11-09): the `## Stash` section is NOT processed by the agent.**
+> Stash tasks are excluded from stats totals, from `/done` matching, and from
+> Dream Cycle suggestions. Moving a task out of Stash is the user's call only.
 
 > **Rule (2026-11-10): before starting a task, move it to In Progress.**
 > Run `start "<text>"` as the first step of working on any Backlog task. The
 > script moves the line into `## In Progress` (creating the section if the
-> file has none). It refuses STASH tasks with exit 2.
+> file has none). It refuses Stash tasks with exit 2.
 
 > **Rule (2026-11-10): re-read TODO.md after every completed task.**
 > The file is edited concurrently (user, browser, SSE). Never assume its
@@ -78,7 +78,7 @@ python scripts/board.py undone "<text>" [--project NAME]
 The `task-board` MCP server (from the agent-task-board-mcp repo) exposes the
 same board flows as tools. When the server is connected, prefer the tools:
 
-- `board_stats` — counts per section; STASH excluded.
+- `board_stats` — counts per section; Stash excluded.
 - `board_list` — task texts grouped by section; optional `section` filter,
   optional `include_stash`, optional `limit`.
 - `board_add`, `board_edit`, `board_delete`, `board_start`, `board_done`,
@@ -90,7 +90,7 @@ The script stays the fallback for shells where the MCP server is not running.
 
 On entering a project that has `TODO.md`, run `stats` and show its output to
 the user verbatim. Then list the task texts with `board_list` (grouped by
-section, STASH unless asked). If the session produced notable activity (files
+section, Stash unless asked). If the session produced notable activity (files
 created, tests run, commits), append a one-line "Recent activity:" note under it,
 e.g. `— created server.js → matches "build kanban server"`. Nothing else fires
 automatically.
@@ -98,7 +98,7 @@ automatically.
 ## User Commands
 
 - `"/done <text>"` → run `done`. Script finds the best fuzzy match among
-  non-STASH tasks and moves the line into `## Done`. On exit `2`, review the printed
+  non-Stash tasks and moves the line into `## Done`. On exit `2`, review the printed
   candidates: if one is clearly the task the user meant, re-run with its exact
   text; otherwise show the candidates and ask which one.
 - `"/undone <text>"` → run `undone`, moves the task back from Done to Backlog
@@ -114,7 +114,7 @@ automatically.
 ## Level 3: Dream Cycle (occasional sync)
 
 Once per session, after notable progress, compare what was actually done
-against pending tasks (Backlog / In Progress / other non-Done, non-STASH
+against pending tasks (Backlog / In Progress / other non-Done, non-Stash
 sections). Suggest completion **only when confidence exceeds 80%** — the
 activity must clearly correspond to the task text (near-exact description
 match, all deliverables of the task exist and work, tests for it pass):
@@ -124,7 +124,7 @@ match, all deliverables of the task exist and work, tests for it pass):
 
 - User confirms (`y`/«да») → run `done` for that task → SSE updates the board.
 - User declines or ignores → do nothing, no repeats in this session.
-- Never propose anything from `## STASH`, never touch STASH tasks.
+- Never propose anything from `## Stash`, never touch Stash tasks.
 
 ## Confidence Ladder
 
@@ -137,5 +137,5 @@ match, all deliverables of the task exist and work, tests for it pass):
 ## Tests
 
 `python test/skill.py` in the agent-task-board repo exercises the script:
-stats with STASH exclusion, done/undone matching, ambiguity and refusal
+stats with Stash exclusion, done/undone matching, ambiguity and refusal
 exit codes, CRLF preservation, missing file.

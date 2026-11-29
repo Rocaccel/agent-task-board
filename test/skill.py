@@ -95,14 +95,14 @@ def main():
         code, out = run("stats", project=get_project("stats"))
         check("stats exit 0", code == 0, code)
         check("stats shows project name", "Project: " + project_names["stats"] in out, out)
-        check("stats total excludes STASH",
+        check("stats total excludes Stash",
               "Tasks: 5 total" in out, out)  # 6 tasks - 1 stash
         check("stats done count", "Done: 1" in out, out)
         check("stats in-progress count", "In Progress: 1" in out, out)
         check("stats backlog count", "Backlog: 2" in out, out)
         check("stats extra section listed", "Review: 1" in out, out)
         check("stats stash shown separately and skipped",
-              "STASH: 1" in out and "not processed" in out, out)
+              "Stash: 1" in out and "not processed" in out, out)
 
         # ---- add: create a new task in a section ----
         code, out = run("add", "новая задача", "--section", "Backlog", project=get_project("add"))
@@ -128,7 +128,7 @@ def main():
               "[x]" not in text and "[ ]" not in text, text)
         check("done leaves other lines alone",
               "- write README" in text and "- init repo" in text)
-        check("done leaves STASH untouched",
+        check("done leaves Stash untouched",
               "- waiting for API keys @high" in text, text)
 
         code, out = run("done", "setup lint", project=get_project("done"))
@@ -154,11 +154,11 @@ def main():
         check("no match prints candidates", "0." in out, out)
         check("no match does not modify file", (project_dir / "TODO.md").read_bytes() == before)
 
-        # ---- STASH refusal: query matches a stash task only ----
+        # ---- Stash refusal: query matches a stash task only ----
         code, out = run("done", "waiting for API keys", project=get_project("stash"))
         check("stash task refused (exit 2)", code == 2, code)
         check("stash refusal explains the rule",
-              "STASH task" in out, out)
+              "Stash task" in out, out)
         project_dir = base_dir / project_names["stash"]
         check("stash refusal leaves file intact", (project_dir / "TODO.md").read_bytes() == before)
 
@@ -177,7 +177,7 @@ def main():
         check("start on already in-progress is a no-op",
               code == 0 and "already" in out, out)
         code, out = run("start", "waiting for API keys", project=get_project("start"))
-        check("start refuses stash task", code == 2 and "STASH task" in out, out)
+        check("start refuses stash task", code == 2 and "Stash task" in out, out)
         code, out = run("start", "check screenshots", project=get_project("start"))
         project_dir = base_dir / project_names["start"]
         text = (project_dir / "TODO.md").read_text(encoding="utf-8")
@@ -233,7 +233,7 @@ def main():
         ru_todo = ru_dir / "TODO.md"
         ru_todo.write_text(
             "# Задачи\n\n## Backlog\n- переименовать файл проекта\n"
-            "- добавить кнопку удаления\n\n## STASH\n- ждать ответа API\n",
+            "- добавить кнопку удаления\n\n## Stash\n- ждать ответа API\n",
             encoding="utf-8", newline="\n")
         code, out = run("done", "переименовать файл", project=ru_name)
         check("russian task matched", code == 0 and "переименовать файл проекта" in out, out)
@@ -242,7 +242,7 @@ def main():
               in ru_todo.read_text(encoding="utf-8").split("## Done")[1])
         code, out = run("done", "ждать ответа", project=ru_name)
         check("russian stash task refused",
-              code == 2 and "STASH task" in out, out)
+              code == 2 and "Stash task" in out, out)
         code, out = run("stats", project=ru_name)
         check("russian stats with canonical TODO.md",
               code == 0 and "Tasks: 2 total" in out and "Done: 1" in out, out)
@@ -366,7 +366,7 @@ def main():
                     "In Progress: %d" % count("in progress"),
                     "Backlog: %d" % count("backlog")]
             if count("stash"):
-                want.append("STASH: %d" % count("stash"))
+                want.append("Stash: %d" % count("stash"))
             for s in secs:
                 n = s["name"].lower()
                 if n not in ("done", "in progress", "backlog", "stash"):

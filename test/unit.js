@@ -151,19 +151,19 @@ check('addSection appends with a blank line after the previous section', () => {
 
 check('addSection puts a canonical section before the next canonical one', () => {
   const doc = lib.parseTodo(
-    '# T\n\n## Backlog\n- a\n\n## STASH\n- b\n');
+    '# T\n\n## Backlog\n- a\n\n## Stash\n- b\n');
   lib.addSection(doc, 'Done');
   const names = doc.sections.map((s) => s.name);
-  eq(names, ['Backlog', 'Done', 'STASH']);
+  eq(names, ['Backlog', 'Done', 'Stash']);
   const out = lib.serialize(doc);
-  eq(out.indexOf('## Done') < out.indexOf('## STASH'), true);
+  eq(out.indexOf('## Done') < out.indexOf('## Stash'), true);
 });
 
-check('addSection appends a custom section after STASH', () => {
+check('addSection appends a custom section after Stash', () => {
   const doc = lib.parseTodo(
-    '# T\n\n## Backlog\n- a\n\n## STASH\n- b\n');
+    '# T\n\n## Backlog\n- a\n\n## Stash\n- b\n');
   lib.addSection(doc, 'Review');
-  eq(doc.sections.map((s) => s.name), ['Backlog', 'STASH', 'Review']);
+  eq(doc.sections.map((s) => s.name), ['Backlog', 'Stash', 'Review']);
 });
 
 check('insertLineFor places tasks by ordinal, then after the last task', () => {
@@ -372,7 +372,7 @@ check('mutate creates the canonical board when the file is missing', () => {
     dir, { action: 'add', section: 'Backlog', text: 'First' });
   eq(board.exists, true);
   eq(board.sections.map((s) => s.name),
-    ['Backlog', 'In Progress', 'Done', 'STASH']);
+    ['Backlog', 'In Progress', 'Done', 'Stash']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

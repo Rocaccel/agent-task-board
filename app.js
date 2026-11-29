@@ -1,5 +1,5 @@
 (() => {
-  const CANONICAL = ['Backlog', 'In Progress', 'Done', 'STASH'];
+  const CANONICAL = ['Backlog', 'In Progress', 'Done', 'Stash'];
   const $ = (s) => document.querySelector(s);
   const boardEl = $('#board');
   const statsEl = $('#stats');

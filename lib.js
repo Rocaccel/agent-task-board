@@ -10,7 +10,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const FILE_NAMES = ['TODO.md']; // the only board file name
-const CANONICAL_SECTIONS = ['Backlog', 'In Progress', 'Done', 'STASH'];
+const CANONICAL_SECTIONS = ['Backlog', 'In Progress', 'Done', 'Stash'];
 // Task line: "- text". Legacy checkbox ("- [ ] text" / "- [x] text") still
 // parses, but state comes from the section alone and any rewrite drops it.
 const TASK_RE = /^(\s*-\s+)(?:\[([ xX])\]\s+)?(.*)$/;
@@ -137,7 +137,7 @@ function sortSectionByPriority(sec) {
 
 // Create a missing section, keeping markdown separation tidy. Placement
 // matches the skill script: a canonical section goes before the first
-// section ordered after it (Done lands before STASH), anything custom
+// section ordered after it (Done lands before Stash), anything custom
 // goes at the end.
 function addSection(doc, name) {
   const canon = CANONICAL_SECTIONS.map((s) => s.toLowerCase());

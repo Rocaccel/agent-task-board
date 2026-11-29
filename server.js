@@ -81,7 +81,7 @@ async function ensureGlobalProject() {
   }
   await fs.promises.mkdir(path.join(BASE_DIR, GLOBAL_PROJECT), { recursive: true });
   const todoPath = path.join(BASE_DIR, GLOBAL_PROJECT, FILE_NAMES[0]);
-  const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## STASH\n';
+  const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Stash\n';
   await fs.promises.writeFile(todoPath, canonical, 'utf8');
 }
 const globalReady = ensureGlobalProject();
@@ -105,7 +105,7 @@ async function requireProject(name, create = false) {
       await fs.promises.mkdir(p, { recursive: true });
       // Create canonical TODO.md
       const todoPath = path.join(p, FILE_NAMES[0]);
-      const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## STASH\n';
+      const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Stash\n';
       await fs.promises.writeFile(todoPath, canonical, 'utf8');
       return p;
     }
@@ -159,7 +159,7 @@ async function createProject(body) {
     await fs.promises.stat(todoPath);
   } catch (err) {
     if (err.code === 'ENOENT') {
-      const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## STASH\n';
+      const canonical = '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Stash\n';
       await fs.promises.writeFile(todoPath, canonical, 'utf8');
     } else throw err;
   }

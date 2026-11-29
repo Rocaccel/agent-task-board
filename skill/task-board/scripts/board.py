@@ -2,7 +2,7 @@
 """Task board CLI for the OpenCode integration skill.
 
 Commands:
-    stats            show task stats for a project (STASH excluded)
+    stats            show task stats for a project (Stash excluded)
     add <text>       add a new task to a section (default: Backlog)
     start <text>     move the matching task to In Progress (before working on it)
     done <text>      move the matching task into the Done section
@@ -29,7 +29,7 @@ import re
 import sys
 import time
 
-STASH = "stash"  # section name (case-insensitive) the agent must never touch
+STASH = "Stash"  # section name (case-insensitive) the agent must never touch
 DONE = "Done"
 BACKLOG = "Backlog"
 IN_PROGRESS = "In Progress"
@@ -163,12 +163,12 @@ def normalize(text):
 
 
 def active_tasks(tasks):
-    """Everything except the STASH section."""
-    return [t for t in tasks if t["section"].lower() != STASH]
+    """Everything except the Stash section."""
+    return [t for t in tasks if t["section"].lower() != STASH.lower()]
 
 
 def blocked_tasks(tasks):
-    return [t for t in tasks if t["section"].lower() == STASH]
+    return [t for t in tasks if t["section"].lower() == STASH.lower()]
 
 
 def match(tasks, query):
@@ -236,7 +236,7 @@ def cmd_stats(args):
         n = sum(1 for t in other if t["section"] == s)
         print("  📋 %s: %d" % (s, n))
     if blocked:
-        print("\n🚫 STASH: %d \u2014 not processed by the agent" % len(blocked))
+        print("\n🚫 Stash: %d \u2014 not processed by the agent" % len(blocked))
     return 0
 
 
@@ -253,7 +253,7 @@ def plan_done(lines, text, done):
             out.append("  %.2f  %s (%s)" % (score, t["text"], t["section"]))
         b_best, _ = match(blocked_tasks(tasks), text)
         if b_best is not None:
-            out.append("note: '%s' matches a STASH task, which the agent "
+            out.append("note: '%s' matches a Stash task, which the agent "
                        "does not process" % b_best["text"])
         return 2, None, "\n".join(out)
     in_done = best["section"].strip().lower() == DONE.lower()
@@ -267,11 +267,11 @@ def plan_done(lines, text, done):
     task_line = plain(lines[best["line"]])
     remove_line(lines, best["line"])
     if done:
-        insert_task(lines, task_line, DONE, (STASH,))
+        insert_task(lines, task_line, DONE, (STASH.lower(),))
         out = "moved to Done: %s" % best["text"]
     else:
         insert_task(lines, task_line, BACKLOG,
-                    (IN_PROGRESS.lower(), DONE.lower(), STASH))
+                    (IN_PROGRESS.lower(), DONE.lower(), STASH.lower()))
         out = "moved back to Backlog: %s" % best["text"]
     return 0, lines, out
 
@@ -358,7 +358,7 @@ def plan_start(lines, text):
             out.append("  %.2f  %s (%s)" % (score, t["text"], t["section"]))
         b_best, _ = match(blocked_tasks(tasks), text)
         if b_best is not None:
-            out.append("note: '%s' matches a STASH task, which the agent "
+            out.append("note: '%s' matches a Stash task, which the agent "
                        "does not process" % b_best["text"])
         return 2, None, "\n".join(out)
     if best["section"].lower() == "in progress":
@@ -366,7 +366,7 @@ def plan_start(lines, text):
 
     task_line = plain(lines[best["line"]])
     remove_line(lines, best["line"])
-    insert_task(lines, task_line, IN_PROGRESS, (DONE.lower(), STASH))
+    insert_task(lines, task_line, IN_PROGRESS, (DONE.lower(), STASH.lower()))
     return 0, lines, "moved to In Progress: %s" % best["text"]
 
 
