@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-30
+
+### Changed
+
+- Заголовок доски больше не переносится на новую строку: вкладки остаются в одной строке с `<header>` и прокручиваются по горизонтали, когда места не хватает (`todo.css`).
+
 ## [0.11.0] - 2026-11-29
 
 ### Changed
@@ -29,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.12.0
 [0.11.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.11.0
 [0.10.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.10.0

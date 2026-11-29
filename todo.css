@@ -29,7 +29,7 @@ header {
   display: flex;
   align-items: center;
   gap: 16px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   padding: 12px 20px;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
@@ -51,6 +51,8 @@ header {
   overflow-y: hidden;
   scrollbar-width: thin;
   margin-bottom: -13px; /* weld the tab strip to the header's bottom edge */
+  flex: 1;
+  min-width: 0;
 }
 
 .tab {
