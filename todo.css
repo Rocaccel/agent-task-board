@@ -450,13 +450,28 @@ button:hover { filter: brightness(1.1); }
   box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
 }
 
-/* Settings dialog: vertical tab rail on the left, content on the right. */
+/* Settings dialog: vertical tab rail on the left, content on the right,
+   persistent action buttons in the footer below. */
 #settings-modal .dialog {
-  flex-direction: row;
+  flex-direction: column;
   align-items: stretch;
   gap: 0;
   width: min(680px, 100%);
   height: min(70vh, 660px);
+}
+#settings-panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+}
+#settings-footer {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  justify-content: flex-end;
 }
 #settings-nav {
   flex: none;

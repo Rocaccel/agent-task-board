@@ -1023,6 +1023,7 @@
     } catch (err) {
       body.innerHTML = '<p class="error">Failed to load: ' + esc(err.message) + '</p>';
     }
+    renderSettingsFooter();
   }
 
   // Poll the config endpoint while the old process exits and the new one
@@ -1160,11 +1161,7 @@
     if (remote) {
       body.innerHTML = `
         <p class="hint">Server settings are available only on the local machine.</p>
-        <div class="actions">
-          <button id="settings-cancel" type="button" class="ghost">Close</button>
-        </div>
       `;
-      $('#settings-cancel').addEventListener('click', closeSettingsModal);
       return;
     }
     const urls = lanUrls.length
@@ -1201,19 +1198,7 @@
         <p class="hint">Restart the server to apply a change to this setting.</p>
         <p class="hint">${addressesHint} ${urls}</p>
       </div>
-      <div class="setting-row">
-        <label>Server</label>
-        <div class="setting-inline">
-          <button id="settings-restart" type="button" class="ghost">Restart server</button>
-          <p class="hint">Restarts the server with the saved settings. The board reconnects automatically.</p>
-        </div>
-      </div>
       <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
-      <div class="actions">
-        <button id="settings-save" type="button">Save</button>
-        <button id="settings-cancel" type="button" class="ghost">Cancel</button>
-        <button id="settings-close" type="button" class="ghost">Close</button>
-      </div>
     `;
     const input = $('#base-dir');
     const pinInput = $('#pin-code');
@@ -1227,11 +1212,6 @@
       pinReveal.textContent = visible ? '👁' : '🙈';
       pinReveal.setAttribute('aria-pressed', visible);
     });
-    const saveBtn = $('#settings-save');
-    const cancelBtn = $('#settings-cancel');
-    const restartBtn = $('#settings-restart');
-    const errorEl = $('#settings-error');
-
     // Folder picker using webkitdirectory (Chromium/Edge). The browser does
     // not expose the picked folder's absolute path, so the value lands on the
     // input as the first file's path with its file name stripped — the user
@@ -1254,38 +1234,62 @@
       picker.click();
       document.body.removeChild(picker);
     });
+  }
 
-    saveBtn.addEventListener('click', async () => {
-      const dir = input.value.trim();
-      if (!dir) {
-        errorEl.textContent = 'Directory path required';
-        errorEl.hidden = false;
-        return;
-      }
-      saveBtn.disabled = true;
-      errorEl.hidden = true;
-      try {
-        await api('/api/config', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            baseDir: dir,
-            lanAccess: lanInput.checked,
-            pin: pinInput.value.trim(),
-          }),
-        }, 'cannot save settings');
-        notice('Settings saved. Restart the server for changes to take effect.', false, true);
-        closeSettingsModal();
-      } catch (err) {
-        errorEl.textContent = err.message;
-        errorEl.hidden = false;
-      } finally {
-        saveBtn.disabled = false;
-      }
-    });
+  // Persistent action buttons shown on every settings tab, detached from
+  // #settings-body so they stay visible when the user switches tabs.
+  function renderSettingsFooter() {
+    const footer = $('#settings-footer');
+    const remote = settingsView && settingsView.remote === true;
+    footer.innerHTML = `
+      <div class="settings-footer-actions">
+        ${!remote ? '<button id="settings-save" type="button">Save</button>' : ''}
+        <button id="settings-cancel" type="button" class="ghost">Cancel</button>
+        <button id="settings-close" type="button" class="ghost">Close</button>
+        ${!remote ? '<button id="settings-restart" type="button" class="ghost">Restart server</button>' : ''}
+      </div>
+    `;
+    const saveBtn = $('#settings-save');
+    const cancelBtn = $('#settings-cancel');
+    const restartBtn = $('#settings-restart');
 
-    cancelBtn.addEventListener('click', closeSettingsModal);
-    restartBtn.addEventListener('click', restartServer);
+    if (saveBtn) {
+      saveBtn.addEventListener('click', async () => {
+        const input = $('#base-dir');
+        if (!input) { closeSettingsModal(); return; }
+        const dir = input.value.trim();
+        if (!dir) {
+          const el = $('#settings-error');
+          if (el) { el.textContent = 'Directory path required'; el.hidden = false; }
+          return;
+        }
+        const pinInput = $('#pin-code');
+        const lanInput = $('#lan-access');
+        saveBtn.disabled = true;
+        const errorEl = $('#settings-error');
+        if (errorEl) errorEl.hidden = true;
+        try {
+          await api('/api/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              baseDir: dir,
+              lanAccess: lanInput ? lanInput.checked : false,
+              pin: pinInput ? pinInput.value.trim() : '',
+            }),
+          }, 'cannot save settings');
+          notice('Settings saved. Restart the server for changes to take effect.', false, true);
+          closeSettingsModal();
+        } catch (err) {
+          const el = $('#settings-error');
+          if (el) { el.textContent = err.message; el.hidden = false; }
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+    }
+    if (cancelBtn) cancelBtn.addEventListener('click', closeSettingsModal);
+    if (restartBtn) restartBtn.addEventListener('click', restartServer);
   }
 
   settingsModal.addEventListener('click', (e) => {

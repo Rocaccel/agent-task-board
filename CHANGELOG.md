@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-01
+
+### Changed
+
+- Кнопки действий в окне настроек (Сохранить, Отмена, Закрыть, Restart server) вынесены из `#settings-body` в постоянную панель под содержимым, поэтому они видны на каждой вкладке настроек (`app.js`, `todo.css`, `index.html`).
+
 ## [0.19.0] - 2026-12-01
 
 ### Added
@@ -106,7 +112,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.20.0
 [0.19.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.19.0
 [0.18.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.18.1
 [0.18.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.18.0
