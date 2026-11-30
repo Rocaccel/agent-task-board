@@ -10,7 +10,7 @@
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#установка)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
 
-**v0.14.2**
+**v0.15.0**
 
 [Возможности](#возможности) • [Как работает](#как-работает) • [Установка](#установка) • [Настройка](#настройка) • [Использование](#использование) • [Интеграция с агентом](#интеграция-с-агентом) • [API](#api) • [Тесты](#тесты)
 
@@ -113,9 +113,17 @@ node server.js
 
 ### Каталог задач
 
-Путь к проектам зафиксирован в сервере:
-`%USERPROFILE%\agent-task-board\<project>\TODO.md`.
-Этот путь нельзя задать переменной окружения.
+Путь к проектам по умолчанию — `%USERPROFILE%\agent-task-board\<project>\TODO.md`.
+
+Задайте нужный каталог через переменную окружения `TODO_BASE_DIR`:
+
+```powershell
+$env:TODO_BASE_DIR = 'C:\some\other\path'
+node server.js
+```
+
+Либо задайте его через настройки доски: **⚙ → Board settings → Projects directory → Save**, после чего перезапустите сервер. Изменения из UI записываются в `%USERPROFILE%\.task-board\config.json`. Пример вида лежит в репозитории как `config.example.json`. Переменная окружения имеет приоритет над файлом настроек.
+
 Проект `global` создаётся автоматически и не удаляется.
 
 ### Автозапуск на Windows

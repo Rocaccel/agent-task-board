@@ -553,6 +553,19 @@ button:hover { filter: brightness(1.1); }
 .ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
 .ghost:hover { color: var(--text); border-color: var(--muted); filter: none; }
 
+/* Settings modal */
+.setting-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.setting-row label { font-weight: 600; font-size: 13px; color: var(--text); }
+.path-input-row { display: flex; gap: 8px; }
+.path-input-row input { flex: 1; min-width: 0; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font: inherit; }
+.path-input-row input:focus { outline: none; border-color: var(--accent); }
+.path-input-row button { flex: none; width: 38px; height: 38px; padding: 0; font-size: 16px; }
+.hint { margin: 4px 0 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.hint code { background: var(--card); padding: 1px 4px; border-radius: 3px; font-size: 11px; color: var(--accent); }
+#settings-error { color: var(--high); font-size: 12px; margin-top: 8px; }
+.muted { color: var(--muted); }
+.error { color: var(--high); }
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

@@ -24,8 +24,29 @@ const MAX_BODY = 1e6;
 // Overridable so tests can reach the cap without opening dozens of streams.
 const MAX_SSE_CLIENTS = Number(process.env.MAX_SSE_CLIENTS) || 64;
 
-// Base directory for all projects: %USERPROFILE%\agent-task-board\
-const BASE_DIR = path.join(os.homedir(), 'agent-task-board');
+// Config file for base directory setting: user-local, never in the repo
+const CONFIG_DIR = path.join(os.homedir(), '.task-board');
+const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
+
+// Resolve base directory: env var > user config > default
+function resolveBaseDir() {
+  const envDir = process.env.TODO_BASE_DIR;
+  if (envDir) return path.resolve(envDir);
+  try {
+    const cfg = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+    if (cfg && typeof cfg.baseDir === 'string' && cfg.baseDir.trim()) {
+      // Resolve %USERPROFILE% placeholder to home directory
+      let p = cfg.baseDir.trim();
+      if (p.includes('%USERPROFILE%')) {
+        p = p.replace(/%USERPROFILE%/gi, os.homedir());
+      }
+      return path.resolve(p);
+    }
+  } catch {}
+  return path.join(os.homedir(), 'agent-task-board');
+}
+
+const BASE_DIR = resolveBaseDir();
 const GLOBAL_PROJECT = 'global';
 const GLOBAL_PATH = path.join(BASE_DIR, GLOBAL_PROJECT);
 
@@ -518,6 +539,39 @@ const server = http.createServer(async (req, res) => {
       }
       throw new HttpError(405, 'method not allowed');
     }
+    // Config API: GET /api/config returns current baseDir; POST /api/config validates and saves it.
+    if (url.pathname === '/api/config') {
+      if (req.method === 'GET') {
+        assertOrigin(req);
+        return sendJson(res, 200, { baseDir: BASE_DIR });
+      }
+      if (req.method === 'POST') {
+        assertMutationRequest(req);
+        const body = await readJsonBody(req);
+        const dir = typeof body.baseDir === 'string' ? body.baseDir.trim() : '';
+        if (!dir) throw new HttpError(400, 'baseDir required');
+        let resolved = dir;
+        if (resolved.includes('%USERPROFILE%')) {
+          resolved = resolved.replace(/%USERPROFILE%/gi, os.homedir());
+        }
+        const absDir = path.resolve(resolved);
+        // Validate: must exist and be a writable directory
+        try {
+          const st = await fs.promises.lstat(absDir);
+          if (!st.isDirectory()) throw new HttpError(400, 'baseDir must be a directory');
+          await fs.promises.access(absDir, fs.constants.W_OK);
+        } catch (err) {
+          if (err instanceof HttpError) throw err;
+          throw new HttpError(400, 'baseDir not found or not writable: ' + err.code);
+        }
+        // Write user-local config.json (env var still takes precedence on next restart)
+        await fs.promises.mkdir(CONFIG_DIR, { recursive: true });
+        await fs.promises.writeFile(CONFIG_FILE, JSON.stringify({ baseDir: absDir }, null, 2), 'utf8');
+        return sendJson(res, 200, { baseDir: absDir, restartRequired: true });
+      }
+      throw new HttpError(405, 'method not allowed');
+    }
+
     // Diagnostic (loopback + Host-checked): live resources, so tests can
     // observe the watcher and connection lifecycle.
     if (url.pathname === '/api/state') {

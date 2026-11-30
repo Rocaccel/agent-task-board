@@ -49,6 +49,23 @@ def post_raw(project, payload, origin=None, ctype="application/json"):
         return 0, ""
 
 
+def post_config(payload, origin=None, ctype="application/json"):
+    """POST to the config API bypassing the browser, to probe guards and saves."""
+    headers = {"Content-Type": ctype}
+    if origin:
+        headers["Origin"] = origin
+    req = urllib.request.Request(
+        "http://localhost:%d/api/config" % PORT,
+        data=payload.encode("utf-8"), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+    except OSError:
+        return 0, ""
+
+
 def delete_project(name):
     """DELETE /api/projects with a JSON body, returning (status, body)."""
     req = urllib.request.Request(
@@ -426,6 +443,7 @@ def main():
         extra_name = "extra-test-" + str(int(time.time() * 1000))[-6:]
         code, body = project_request("POST", {"name": extra_name})
         extra_dir = base / extra_name
+        extra_dir.mkdir(exist_ok=True)
         (extra_dir / "notes.txt").write_text("note", encoding="utf-8")
         (extra_dir / "nested").mkdir()
         (extra_dir / "nested" / "deep.txt").write_text("deep", encoding="utf-8")
@@ -433,6 +451,39 @@ def main():
         check("project with nested files deleted", code == 200
               and json.loads(body).get("deleted") is True, (code, body))
         check("project folder with nested files gone", not extra_dir.exists())
+
+        # 9. Base directory settings: GET returns the resolved base, POST
+        #    validates and persists it (user-local config), refuses bad input
+        cfg_dir = pathlib.Path(tempfile.mkdtemp(prefix="tb-cfg-"))
+        (cfg_dir / "TODO.md").write_text(
+            "# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Stash\n",
+            encoding="utf-8")
+        code, body = get_raw("/api/config")
+        check("GET /api/config returns 200 with baseDir",
+              code == 200 and isinstance(json.loads(body).get("baseDir"), str)
+              and json.loads(body).get("baseDir") != "", (code, body))
+        code, body = post_config(json.dumps({"baseDir": str(cfg_dir)}))
+        check("POST /api/config with valid dir saves",
+              code == 200 and json.loads(body).get("baseDir") == str(cfg_dir)
+              and json.loads(body).get("restartRequired") is True, (code, body))
+        check("POST /api/config with empty baseDir refused",
+              post_config(json.dumps({"baseDir": ""}))[0] == 400)
+        check("POST /api/config with missing dir refused",
+              post_config(json.dumps(
+                  {"baseDir": str(cfg_dir / "no-such-dir")}))[0] == 400)
+        check("POST /api/config with file as dir refused",
+              post_config(json.dumps({"baseDir": __file__}))[0] == 400)
+        check("POST /api/config cross-origin refused",
+              post_config(json.dumps({"baseDir": str(cfg_dir)}),
+                      origin="https://evil.example")[0] == 403)
+
+        # restore: drop the user-local config so the test run leaves no state
+        try:
+            os.remove(pathlib.Path.home() / ".task-board" / "config.json")
+        except OSError:
+            pass
+
+        shutil.rmtree(cfg_dir, ignore_errors=True)
 
         print("\n%d/%d passed" % (passed, passed + failed))
         return 1 if failed else 0

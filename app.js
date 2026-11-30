@@ -986,10 +986,96 @@
 
   function openSettingsModal() {
     openModal(settingsModal, settingsClose);
+    loadSettings();
   }
 
   function closeSettingsModal() {
     closeModal(settingsModal);
+  }
+
+  async function loadSettings() {
+    const body = $('#settings-body');
+    body.innerHTML = '<p class="muted">Loading…</p>';
+    try {
+      const res = await api('/api/config', undefined, 'cannot load settings');
+      renderSettings(res.baseDir);
+    } catch (err) {
+      body.innerHTML = '<p class="error">Failed to load: ' + esc(err.message) + '</p>';
+    }
+  }
+
+  function renderSettings(baseDir) {
+    const body = $('#settings-body');
+    body.innerHTML = `
+      <div class="setting-row">
+        <label for="base-dir">Projects directory</label>
+        <div class="path-input-row">
+          <input id="base-dir" type="text" value="${esc(baseDir)}" spellcheck="false" autocomplete="off">
+          <button id="browse-dir" type="button" class="ghost" title="Choose folder">📁</button>
+        </div>
+        <p class="hint">Changes require server restart to take effect. Environment variable <code>TODO_BASE_DIR</code> overrides this setting.</p>
+      </div>
+      <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
+      <div class="actions">
+        <button id="settings-save" type="button">Save</button>
+        <button id="settings-cancel" type="button" class="ghost">Cancel</button>
+      </div>
+    `;
+    const input = $('#base-dir');
+    const browseBtn = $('#browse-dir');
+    const saveBtn = $('#settings-save');
+    const cancelBtn = $('#settings-cancel');
+    const errorEl = $('#settings-error');
+
+    // Folder picker using webkitdirectory (Chromium/Edge). The browser does
+    // not expose the picked folder's absolute path, so the value lands on the
+    // input as the first file's path with its file name stripped — the user
+    // can still edit the path afterwards.
+    browseBtn.addEventListener('click', () => {
+      const picker = document.createElement('input');
+      picker.type = 'file';
+      picker.webkitdirectory = true;
+      picker.style.display = 'none';
+      picker.addEventListener('change', () => {
+        const file = picker.files && picker.files[0];
+        const rel = file ? file.webkitRelativePath : '';
+        const dir = rel && rel.includes('/') ? rel.split('/').slice(0, -1).join('/') : '';
+        if (dir) {
+          input.value = dir;
+          input.focus();
+        }
+      });
+      document.body.appendChild(picker);
+      picker.click();
+      document.body.removeChild(picker);
+    });
+
+    saveBtn.addEventListener('click', async () => {
+      const dir = input.value.trim();
+      if (!dir) {
+        errorEl.textContent = 'Directory path required';
+        errorEl.hidden = false;
+        return;
+      }
+      saveBtn.disabled = true;
+      errorEl.hidden = true;
+      try {
+        await api('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ baseDir: dir }),
+        }, 'cannot save settings');
+        notice('Settings saved. Restart the server for changes to take effect.', false, true);
+        closeSettingsModal();
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.hidden = false;
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    cancelBtn.addEventListener('click', closeSettingsModal);
   }
 
   settingsClose.addEventListener('click', closeSettingsModal);

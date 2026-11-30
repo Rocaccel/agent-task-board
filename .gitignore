@@ -1,8 +1,9 @@
 node_modules/
-__pycache__/
+__pycache/
 *.pyc
 .playwright-cli/
 .DS_Store
 Thumbs.db
 *.log
 start-server.bat
+config.json
