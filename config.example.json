@@ -1,4 +1,5 @@
 {
   "baseDir": "%USERPROFILE%\\agent-task-board",
-  "lanAccess": false
+  "lanAccess": false,
+  "pin": "0000"
 }

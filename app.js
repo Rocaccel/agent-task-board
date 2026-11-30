@@ -1000,7 +1000,7 @@
     try {
       const res = await api('/api/config', undefined, 'cannot load settings');
       settingsBootId = res.bootId || '';
-      renderSettings(res.baseDir, res.lanAccess === true, res.lanUrls || []);
+      renderSettings(res.baseDir, res.lanAccess === true, res.lanUrls || [], res.pin || '0000');
     } catch (err) {
       body.innerHTML = '<p class="error">Failed to load: ' + esc(err.message) + '</p>';
     }
@@ -1056,7 +1056,7 @@
     }
   }
 
-  function renderSettings(baseDir, lanAccess, lanUrls) {
+  function renderSettings(baseDir, lanAccess, lanUrls, pin) {
     const body = $('#settings-body');
     const urls = lanUrls.length
       ? lanUrls.map((u) => `<code>${esc(u)}</code>`).join(' ')
@@ -1074,12 +1074,23 @@
         <p class="hint">Changes require server restart to take effect. Environment variable <code>TODO_BASE_DIR</code> overrides this setting.</p>
       </div>
       <div class="setting-row">
+        <label for="pin-code">PIN code</label>
+        <div class="path-input-row">
+          <input id="pin-code" type="password" inputmode="numeric" maxlength="4"
+                 value="${esc(pin)}" spellcheck="false" autocomplete="off">
+          <button id="pin-reveal" type="button" class="ghost" title="Show PIN"
+                  aria-label="Show PIN" aria-pressed="false">👁</button>
+        </div>
+        <p class="hint">4 digits. <code>0000</code> turns protection off. Other devices must enter this PIN. Applies at once.</p>
+      </div>
+      <div class="setting-row">
         <label class="check-row" for="lan-access">
           <input id="lan-access" type="checkbox" ${lanAccess ? 'checked' : ''}>
           <span>Allow access from the local network</span>
         </label>
-        <p class="hint">The board has no password: everyone on your network can open and edit it. Restart the server to apply.</p>
-        <p class="hint">${addressesHint} ${urls}</p>      </div>
+        <p class="hint">Restart the server to apply a change to this setting.</p>
+        <p class="hint">${addressesHint} ${urls}</p>
+      </div>
       <div class="setting-row">
         <label>Server</label>
         <div class="setting-inline">
@@ -1094,8 +1105,17 @@
       </div>
     `;
     const input = $('#base-dir');
+    const pinInput = $('#pin-code');
+    const pinReveal = $('#pin-reveal');
     const lanInput = $('#lan-access');
     const browseBtn = $('#browse-dir');
+
+    pinReveal.addEventListener('click', () => {
+      const visible = pinInput.type === 'text';
+      pinInput.type = visible ? 'password' : 'text';
+      pinReveal.textContent = visible ? '👁' : '🙈';
+      pinReveal.setAttribute('aria-pressed', visible);
+    });
     const saveBtn = $('#settings-save');
     const cancelBtn = $('#settings-cancel');
     const restartBtn = $('#settings-restart');
@@ -1137,7 +1157,11 @@
         await api('/api/config', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ baseDir: dir, lanAccess: lanInput.checked }),
+          body: JSON.stringify({
+            baseDir: dir,
+            lanAccess: lanInput.checked,
+            pin: pinInput.value.trim(),
+          }),
         }, 'cannot save settings');
         notice('Settings saved. Restart the server for changes to take effect.', false, true);
         closeSettingsModal();

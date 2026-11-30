@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-11-30
+
+### Added
+
+- PIN-код для доступа из локальной сети: поле `PIN code` в настройках (4 цифры, `0000` — выкл.), маска с кнопкой «👁», применяется без рестарта; сервер выдаёт `HttpOnly` cookie на 30 дней, секрет сохраняется в `config.json`; rate-limit: 5 попыток/мин, блок на 5 мин после 10 ошибок (`server.js`, `app.js`, `todo.css`, `config.example.json`).
+
+### Changed
+
+- `GET /api/config` возвращает текущий `pin`; `POST /api/config` принимает и сохраняет `pin`; новые эндпоинты `/api/pin` для проверки PIN (`server.js`).
+- Документация: раздел про PIN-код и таблица API обновлена (`README.md`).
+
 ## [0.17.0] - 2026-11-30
 
 ### Added

@@ -4,6 +4,7 @@
 // serves the kanban UI, pushes updates over SSE. No dependencies, Node 18+.
 
 const http = require('http');
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -57,6 +58,26 @@ const BASE_DIR = resolveBaseDir(USER_CONFIG);
 // The API has no password, so network exposure is an explicit opt-in from
 // the settings window. Off means loopback only.
 const LAN_ACCESS = USER_CONFIG.lanAccess === true;
+
+// ---------- PIN gate ----------
+const PIN_COOKIE = 'tb_pin';
+const PIN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const PIN_MAX_AGE = PIN_TTL_MS / 1000;
+const PIN_MAX_HITS = 5;
+const PIN_BLOCK_AFTER = 10;
+const PIN_BLOCK_MS = 5 * 60 * 1000;
+const pinAttempts = new Map(); // remote address -> { hits, failures, blockedUntil }
+
+// User-visible PIN: "0000" means protection is off.
+let currentPin = typeof USER_CONFIG.pin === 'string' && /^\d{4}$/.test(USER_CONFIG.pin.trim())
+  ? USER_CONFIG.pin.trim()
+  : '0000';
+// Session cookie is signed with this secret; it persists on the first save.
+let sessionSecret = typeof USER_CONFIG.sessionSecret === 'string' &&
+  /^[0-9a-f]{64}$/i.test(USER_CONFIG.sessionSecret)
+  ? USER_CONFIG.sessionSecret
+  : crypto.randomBytes(32).toString('hex');
+
 const GLOBAL_PROJECT = 'global';
 const GLOBAL_PATH = path.join(BASE_DIR, GLOBAL_PROJECT);
 
@@ -111,6 +132,172 @@ function isAllowedOrigin(origin) {
     return false;
   }
   return url.protocol === 'http:' && isAllowedHost(url.host);
+}
+
+// ---------- PIN gate helpers ----------
+
+function readCookie(header, name) {
+  for (const part of String(header || '').split(';')) {
+    const cut = part.indexOf('=');
+    if (cut === -1) continue;
+    if (part.slice(0, cut).trim() === name) return part.slice(cut + 1).trim();
+  }
+  return '';
+}
+
+function safeEqual(left, right) {
+  const a = Buffer.from(String(left));
+  const b = Buffer.from(String(right));
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function signPinSession(expires) {
+  return crypto.createHmac('sha256', sessionSecret)
+    .update('tb-pin:' + currentPin + ':' + expires)
+    .digest('base64url');
+}
+
+function hasPinSession(req) {
+  const raw = readCookie(req.headers.cookie, PIN_COOKIE);
+  const cut = raw.lastIndexOf('.');
+  if (cut <= 0) return false;
+  const expires = Number(raw.slice(0, cut));
+  if (!Number.isFinite(expires) || expires <= Date.now()) return false;
+  return safeEqual(raw.slice(cut + 1), signPinSession(expires));
+}
+
+function isLoopbackRequest(req) {
+  const addr = req.socket.remoteAddress || '';
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
+
+function pinRequired(req) {
+  return currentPin !== '0000' && !isLoopbackRequest(req) && !hasPinSession(req);
+}
+
+function pinBlocked(ip) {
+  const st = pinAttempts.get(ip);
+  if (!st) return false;
+  const now = Date.now();
+  if (st.blockedUntil > now) return true;
+  st.hits = st.hits.filter((t) => now - t < PIN_WINDOW_MS);
+  return st.hits.length >= PIN_MAX_HITS;
+}
+
+function recordPinFailure(ip) {
+  let st = pinAttempts.get(ip);
+  if (!st) {
+    st = { hits: [], failures: 0, blockedUntil: 0 };
+    pinAttempts.set(ip, st);
+  }
+  const now = Date.now();
+  st.hits = st.hits.filter((t) => now - t < PIN_WINDOW_MS);
+  st.hits.push(now);
+  st.failures++;
+  if (st.failures >= PIN_BLOCK_AFTER) {
+    st.blockedUntil = now + PIN_BLOCK_MS;
+    st.failures = 0;
+  }
+}
+
+async function saveUserConfig(next) {
+  await fs.promises.mkdir(CONFIG_DIR, { recursive: true });
+  const cfg = readUserConfig();
+  await fs.promises.writeFile(
+    CONFIG_FILE,
+    JSON.stringify({ ...cfg, ...next }, null, 2),
+    'utf8',
+  );
+}
+
+function ensureSessionSecret() {
+  if (currentPin === '0000' || USER_CONFIG.sessionSecret) return;
+  try {
+    saveUserConfig({ sessionSecret });
+  } catch (err) {
+    logError('config', 'cannot save session secret: ' + (err.code || err.name));
+  }
+}
+
+// Constants shared with PIN logic.
+const PIN_WINDOW_MS = 60 * 1000;
+
+// Self-contained PIN entry page shown to LAN clients without a session.
+const PIN_PAGE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Board — PIN</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --border:#2a2f3a; --text:#e6e9ef;
+          --muted:#8b93a3; --accent:#4f8cff; --high:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center;
+         justify-content:center; background:var(--bg); color:var(--text);
+         font:14px/1.45 "Segoe UI", system-ui, -apple-ui, sans-serif; }
+  main { width:320px; padding:24px; background:var(--panel);
+         border:1px solid var(--border); border-radius:10px; }
+  h1 { margin:0 0 6px; font-size:18px; }
+  p { margin:0 0 16px; color:var(--muted); font-size:13px; }
+  input { width:100%; padding:10px 12px; background:var(--bg);
+          border:1px solid var(--border); border-radius:6px; color:var(--text);
+          font:16px/1 inherit; letter-spacing:6px; text-align:center; }
+  input:focus { outline:none; border-color:var(--accent); }
+  button { width:100%; margin-top:12px; padding:10px 14px; border:0;
+           border-radius:6px; background:var(--accent); color:#fff;
+           font:inherit; font-weight:600; cursor:pointer; }
+  button:hover { filter:brightness(1.1); }
+  #err { margin:12px 0 0; color:var(--high); font-size:12px; }
+  #err[hidden] { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Task Board</h1>
+  <p>Enter the 4-digit PIN set on the server.</p>
+  <form id="form">
+    <input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}"
+           maxlength="4" autocomplete="off" autofocus aria-label="PIN code">
+    <button type="submit">Open board</button>
+  </form>
+  <p id="err" role="alert" hidden></p>
+</main>
+<script>
+  var form = document.getElementById('form');
+  var input = document.getElementById('pin');
+  var err = document.getElementById('err');
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    err.hidden = true;
+    fetch('/api/pin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: input.value.trim() })
+    }).then(function (r) {
+      if (r.ok) { location.reload(); return null; }
+      return r.json().catch(function () { return {}; });
+    }).then(function (data) {
+      if (!data) return;
+      err.textContent = data.error || 'Wrong PIN';
+      err.hidden = false;
+      input.select();
+    }).catch(function () {
+      err.textContent = 'Cannot reach the server';
+      err.hidden = false;
+    });
+  });
+</script>
+</body>
+</html>`;
+
+function sendPinPage(res) {
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(PIN_PAGE);
 }
 
 function isGlobalProject(name) {
@@ -564,6 +751,47 @@ const server = http.createServer(async (req, res) => {
   try {
     assertLocalHost(req);
     const url = new URL(req.url, 'http://localhost');
+
+    // PIN entry page is the only unguarded public door for LAN clients.
+    if (url.pathname === '/api/pin') {
+      if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
+      assertMutationRequest(req);
+      const body = await readJsonBody(req);
+      if (currentPin === '0000') throw new HttpError(400, 'PIN is not set');
+      const ip = req.socket.remoteAddress || 'unknown';
+      if (pinBlocked(ip)) throw new HttpError(429, 'too many attempts, try again later');
+      const given = typeof body.pin === 'string' ? body.pin.trim() : '';
+      if (!safeEqual(given, currentPin)) {
+        recordPinFailure(ip);
+        throw new HttpError(401, 'wrong PIN');
+      }
+      pinAttempts.delete(ip);
+      const expires = Date.now() + PIN_TTL_MS;
+      res.setHeader('Set-Cookie',
+        PIN_COOKIE + '=' + expires + '.' + signPinSession(expires) +
+        '; Path=/; Max-Age=' + PIN_MAX_AGE + '; HttpOnly; SameSite=Lax');
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // Everything below requires this machine or a signed-in LAN client.
+    if (pinRequired(req)) {
+      if (req.method === 'GET' &&
+          (url.pathname === '/' || url.pathname === '/index.html')) {
+        return sendPinPage(res);
+      }
+      if (req.method === 'GET' && url.pathname === '/favicon.svg') {
+        return serveStatic(url.pathname, res);
+      }
+      if (req.method === 'GET' && url.pathname.startsWith('/api/')) {
+        throw new HttpError(401, 'PIN required');
+      }
+      if (url.pathname === '/events') {
+        throw new HttpError(401, 'PIN required');
+      }
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('PIN required');
+      return;
+    }
     // A foreign page can still fire these GETs (img tags, no-cors fetch):
     // they open a watcher, pin a slot or read paths — same Origin rule.
     if (url.pathname === '/events') {
@@ -626,6 +854,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, {
           baseDir: BASE_DIR,
           lanAccess: LAN_ACCESS,
+          pin: currentPin,
           lanUrls: lanAddresses().map((ip) => `http://${ip}:${PORT}/`),
           bootId: BOOT_ID,
         });
@@ -642,6 +871,13 @@ const server = http.createServer(async (req, res) => {
           }
           lanAccess = body.lanAccess;
         }
+        let pin = currentPin;
+        if (body.pin !== undefined) {
+          if (typeof body.pin !== 'string' || !/^\d{4}$/.test(body.pin.trim())) {
+            throw new HttpError(400, 'pin must be 4 digits');
+          }
+          pin = body.pin.trim();
+        }
         let resolved = dir;
         if (resolved.includes('%USERPROFILE%')) {
           resolved = resolved.replace(/%USERPROFILE%/gi, os.homedir());
@@ -656,14 +892,17 @@ const server = http.createServer(async (req, res) => {
           if (err instanceof HttpError) throw err;
           throw new HttpError(400, 'baseDir not found or not writable: ' + err.code);
         }
-        // Write user-local config.json (env var still takes precedence on next restart)
-        await fs.promises.mkdir(CONFIG_DIR, { recursive: true });
-        await fs.promises.writeFile(
-          CONFIG_FILE,
-          JSON.stringify({ baseDir: absDir, lanAccess }, null, 2),
-          'utf8',
-        );
-        return sendJson(res, 200, { baseDir: absDir, lanAccess, restartRequired: true });
+        // Write user-local config.json (env var still takes precedence on next restart).
+        // The PIN applies at once; only the bind address and the folder need a restart.
+        await saveUserConfig({
+          baseDir: absDir,
+          lanAccess,
+          pin,
+          sessionSecret: USER_CONFIG.sessionSecret || sessionSecret,
+        });
+        currentPin = pin;
+        const restartRequired = absDir !== BASE_DIR || lanAccess !== LAN_ACCESS;
+        return sendJson(res, 200, { baseDir: absDir, lanAccess, pin, restartRequired });
       }
       throw new HttpError(405, 'method not allowed');
     }
