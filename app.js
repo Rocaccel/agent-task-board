@@ -1000,7 +1000,7 @@
     try {
       const res = await api('/api/config', undefined, 'cannot load settings');
       settingsBootId = res.bootId || '';
-      renderSettings(res.baseDir);
+      renderSettings(res.baseDir, res.lanAccess === true, res.lanUrls || []);
     } catch (err) {
       body.innerHTML = '<p class="error">Failed to load: ' + esc(err.message) + '</p>';
     }
@@ -1056,8 +1056,14 @@
     }
   }
 
-  function renderSettings(baseDir) {
+  function renderSettings(baseDir, lanAccess, lanUrls) {
     const body = $('#settings-body');
+    const urls = lanUrls.length
+      ? lanUrls.map((u) => `<code>${esc(u)}</code>`).join(' ')
+      : '<span class="muted">no network address found</span>';
+    const addressesHint = lanAccess
+      ? 'Open from another device:'
+      : 'After enabling, open from another device:';
     body.innerHTML = `
       <div class="setting-row">
         <label for="base-dir">Projects directory</label>
@@ -1067,6 +1073,13 @@
         </div>
         <p class="hint">Changes require server restart to take effect. Environment variable <code>TODO_BASE_DIR</code> overrides this setting.</p>
       </div>
+      <div class="setting-row">
+        <label class="check-row" for="lan-access">
+          <input id="lan-access" type="checkbox" ${lanAccess ? 'checked' : ''}>
+          <span>Allow access from the local network</span>
+        </label>
+        <p class="hint">The board has no password: everyone on your network can open and edit it. Restart the server to apply.</p>
+        <p class="hint">${addressesHint} ${urls}</p>      </div>
       <div class="setting-row">
         <label>Server</label>
         <div class="setting-inline">
@@ -1081,6 +1094,7 @@
       </div>
     `;
     const input = $('#base-dir');
+    const lanInput = $('#lan-access');
     const browseBtn = $('#browse-dir');
     const saveBtn = $('#settings-save');
     const cancelBtn = $('#settings-cancel');
@@ -1123,7 +1137,7 @@
         await api('/api/config', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ baseDir: dir }),
+          body: JSON.stringify({ baseDir: dir, lanAccess: lanInput.checked }),
         }, 'cannot save settings');
         notice('Settings saved. Restart the server for changes to take effect.', false, true);
         closeSettingsModal();

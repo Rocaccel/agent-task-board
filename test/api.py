@@ -488,7 +488,11 @@ def main():
         check("project folder with nested files gone", not extra_dir.exists())
 
         # 9. Base directory settings: GET returns the resolved base, POST
-        #    validates and persists it (user-local config), refuses bad input
+        #    validates and persists it (user-local config), refuses bad input.
+        #    The user's config is saved and restored: a test run must not wipe
+        #    the real settings.
+        cfg_path = pathlib.Path.home() / ".task-board" / "config.json"
+        saved_cfg = cfg_path.read_text(encoding="utf-8") if cfg_path.exists() else None
         cfg_dir = pathlib.Path(tempfile.mkdtemp(prefix="tb-cfg-"))
         (cfg_dir / "TODO.md").write_text(
             "# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Stash\n",
@@ -497,6 +501,9 @@ def main():
         check("GET /api/config returns 200 with baseDir",
               code == 200 and isinstance(json.loads(body).get("baseDir"), str)
               and json.loads(body).get("baseDir") != "", (code, body))
+        check("GET /api/config reports lanAccess and lanUrls",
+              code == 200 and isinstance(json.loads(body).get("lanAccess"), bool)
+              and isinstance(json.loads(body).get("lanUrls"), list), (code, body))
         code, body = post_config(json.dumps({"baseDir": str(cfg_dir)}))
         check("POST /api/config with valid dir saves",
               code == 200 and json.loads(body).get("baseDir") == str(cfg_dir)
@@ -508,13 +515,19 @@ def main():
                   {"baseDir": str(cfg_dir / "no-such-dir")}))[0] == 400)
         check("POST /api/config with file as dir refused",
               post_config(json.dumps({"baseDir": __file__}))[0] == 400)
+        check("POST /api/config with non-boolean lanAccess refused",
+              post_config(json.dumps(
+                  {"baseDir": str(cfg_dir), "lanAccess": "yes"}))[0] == 400)
         check("POST /api/config cross-origin refused",
               post_config(json.dumps({"baseDir": str(cfg_dir)}),
                       origin="https://evil.example")[0] == 403)
 
-        # restore: drop the user-local config so the test run leaves no state
+        # restore: put the user's settings back exactly as they were
         try:
-            os.remove(pathlib.Path.home() / ".task-board" / "config.json")
+            if saved_cfg is None:
+                os.remove(cfg_path)
+            else:
+                cfg_path.write_text(saved_cfg, encoding="utf-8")
         except OSError:
             pass
 

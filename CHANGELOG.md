@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-11-30
+
+### Added
+
+- Доступ к доске из локальной сети: галочка «Allow access from the local network» в окне настроек, адреса для подключения показываются рядом, настройка хранится в `config.json` как `lanAccess` (`server.js`, `app.js`, `todo.css`, `config.example.json`).
+
+### Changed
+
+- В режиме локальной сети сервер слушает все интерфейсы, а проверки `Host` и `Origin` разрешают адреса этого компьютера; посторонние имена и источники по-прежнему отклоняются (`server.js`).
+- Тесты `api.py` сохраняют и возвращают пользовательский `config.json` вместо удаления.
+
 ## [0.16.0] - 2026-11-30
 
 ### Added
@@ -72,7 +83,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.17.0
 [0.16.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.16.0
 [0.15.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.15.0
 [0.14.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.14.2

@@ -498,5 +498,16 @@ check('server restart endpoint is guarded and spawns a detached copy', () => {
   eq(src.includes('TB_RESTART_WAIT'), true, 'port wait flag missing');
 });
 
+// LAN access is opt-in: the default bind stays loopback, the toggle lives in
+// the user config, and the Host/Origin allow-list grows only when it is on.
+check('server opens the LAN only when the setting is on', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  eq(src.includes('USER_CONFIG.lanAccess === true'), true, 'lanAccess setting missing');
+  eq(src.includes("LAN_ACCESS ? '0.0.0.0' : '127.0.0.1'"), true, 'bind host must follow the setting');
+  eq(src.includes('lanUrls'), true, 'settings API must expose LAN addresses');
+  eq(src.includes('function isAllowedOrigin'), true, 'origin guard missing');
+  eq(src.includes('function allowedHostNames'), true, 'host allow-list missing');
+});
+
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);

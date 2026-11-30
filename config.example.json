@@ -1,3 +1,4 @@
 {
-  "baseDir": "%USERPROFILE%\\agent-task-board"
+  "baseDir": "%USERPROFILE%\\agent-task-board",
+  "lanAccess": false
 }

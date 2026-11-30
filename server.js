@@ -14,12 +14,6 @@ const {
 } = require('./lib');
 
 const PORT = Number(process.env.PORT) || 3000;
-// The UI is served from loopback only; state-changing calls must come from it.
-const ALLOWED_ORIGINS = new Set([
-  `http://localhost:${PORT}`,
-  `http://127.0.0.1:${PORT}`,
-  `http://[::1]:${PORT}`,
-]);
 const MAX_BODY = 1e6;
 // Live SSE ceiling: every connection pins a folder watcher and a socket.
 // Overridable so tests can reach the cap without opening dozens of streams.
@@ -29,31 +23,95 @@ const BOOT_ID = Date.now().toString(36) + '-' + Math.random().toString(36).slice
 // A restarted child may start before the old process releases the port.
 const RESTART_WAIT_MS = process.env.TB_RESTART_WAIT ? 15000 : 0;
 
-// Config file for base directory setting: user-local, never in the repo
+// Config file for user settings: user-local, never in the repo
 const CONFIG_DIR = path.join(os.homedir(), '.task-board');
 const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
 
-// Resolve base directory: env var > user config > default
-function resolveBaseDir() {
-  const envDir = process.env.TODO_BASE_DIR;
-  if (envDir) return path.resolve(envDir);
+function readUserConfig() {
   try {
     const cfg = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-    if (cfg && typeof cfg.baseDir === 'string' && cfg.baseDir.trim()) {
-      // Resolve %USERPROFILE% placeholder to home directory
-      let p = cfg.baseDir.trim();
-      if (p.includes('%USERPROFILE%')) {
-        p = p.replace(/%USERPROFILE%/gi, os.homedir());
-      }
-      return path.resolve(p);
+    return cfg && typeof cfg === 'object' ? cfg : {};
+  } catch {
+    return {};
+  }
+}
+
+const USER_CONFIG = readUserConfig();
+
+// Resolve base directory: env var > user config > default
+function resolveBaseDir(cfg) {
+  const envDir = process.env.TODO_BASE_DIR;
+  if (envDir) return path.resolve(envDir);
+  if (typeof cfg.baseDir === 'string' && cfg.baseDir.trim()) {
+    // Resolve %USERPROFILE% placeholder to home directory
+    let p = cfg.baseDir.trim();
+    if (p.includes('%USERPROFILE%')) {
+      p = p.replace(/%USERPROFILE%/gi, os.homedir());
     }
-  } catch {}
+    return path.resolve(p);
+  }
   return path.join(os.homedir(), 'agent-task-board');
 }
 
-const BASE_DIR = resolveBaseDir();
+const BASE_DIR = resolveBaseDir(USER_CONFIG);
+// The API has no password, so network exposure is an explicit opt-in from
+// the settings window. Off means loopback only.
+const LAN_ACCESS = USER_CONFIG.lanAccess === true;
 const GLOBAL_PROJECT = 'global';
 const GLOBAL_PATH = path.join(BASE_DIR, GLOBAL_PROJECT);
+
+// IPv4 addresses this machine has on its network interfaces. Read on each
+// call: a laptop changes networks while the server keeps running.
+function lanAddresses() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const addr of list || []) {
+      if (addr.family === 'IPv4' && !addr.internal) out.push(addr.address);
+    }
+  }
+  return out;
+}
+
+// Names a browser may use to reach this board. Loopback always works; with
+// LAN access on, this machine's IPv4 addresses and hostname are added too.
+// DNS rebinding stays blocked: a hostile domain resolving to a LAN IP still
+// sends its own name in Host, and that name is not on the list.
+const LOOPBACK_NAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
+let lanNamesCache = null;
+let lanNamesAt = 0;
+
+function allowedHostNames() {
+  if (!LAN_ACCESS) return LOOPBACK_NAMES;
+  // Addresses change when a laptop joins another network; refresh them now
+  // and then instead of on every request.
+  const now = Date.now();
+  if (lanNamesCache && now - lanNamesAt < 30000) return lanNamesCache;
+  const names = new Set(LOOPBACK_NAMES);
+  for (const ip of lanAddresses()) names.add(ip);
+  const host = os.hostname().toLowerCase();
+  if (host) names.add(host);
+  lanNamesCache = names;
+  lanNamesAt = now;
+  return names;
+}
+
+function isAllowedHost(host) {
+  const value = String(host || '').toLowerCase();
+  const cut = value.lastIndexOf(':');
+  const name = cut === -1 ? value : value.slice(0, cut);
+  const port = cut === -1 ? '' : value.slice(cut + 1);
+  return port === String(PORT) && allowedHostNames().has(name);
+}
+
+function isAllowedOrigin(origin) {
+  let url;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
+  }
+  return url.protocol === 'http:' && isAllowedHost(url.host);
+}
 
 function isGlobalProject(name) {
   const p = projectPath(name);
@@ -358,10 +416,10 @@ function sendJson(res, status, obj) {
 // posting from the user's browser is refused) and the body must be real JSON
 // — application/json forces a CORS preflight a hostile page cannot send
 // as a "simple request". Requests without an Origin (curl, tests) pass the
-// first check; the server binds to loopback anyway.
+// first check; the Host guard still limits which names reach the server.
 function assertOrigin(req) {
   const origin = req.headers.origin;
-  if (origin !== undefined && !ALLOWED_ORIGINS.has(origin)) {
+  if (origin !== undefined && !isAllowedOrigin(origin)) {
     throw new HttpError(403, 'cross-origin requests are not allowed');
   }
 }
@@ -475,15 +533,13 @@ async function sse(req, res, url) {
   sendEvent(res, { type: 'board', board });
 }
 
-// DNS rebinding: a hostile domain re-resolved to 127.0.0.1 would make these
-// requests same-origin in the victim's browser and bypass CORS entirely —
-// refuse any Host that is not loopback with this port.
+// DNS rebinding: a hostile domain re-resolved to 127.0.0.1 or a LAN address
+// would make these requests same-origin in the victim's browser and bypass
+// CORS entirely — refuse any Host that is not an allowed name with this port.
 function assertLocalHost(req) {
-  const host = (req.headers.host || '').toLowerCase();
-  const ok = host === 'localhost:' + PORT ||
-    host === '127.0.0.1:' + PORT ||
-    host === '[::1]:' + PORT;
-  if (!ok) throw new HttpError(400, 'invalid host');
+  if (!isAllowedHost(req.headers.host)) {
+    throw new HttpError(400, 'invalid host');
+  }
 }
 
 // Start a detached copy of this script. The caller exits right after the
@@ -562,17 +618,30 @@ const server = http.createServer(async (req, res) => {
       }
       throw new HttpError(405, 'method not allowed');
     }
-    // Config API: GET /api/config returns current baseDir; POST /api/config validates and saves it.
+    // Config API: GET /api/config returns current settings; POST validates
+    // and saves them to the user-local config.json.
     if (url.pathname === '/api/config') {
       if (req.method === 'GET') {
         assertOrigin(req);
-        return sendJson(res, 200, { baseDir: BASE_DIR, bootId: BOOT_ID });
+        return sendJson(res, 200, {
+          baseDir: BASE_DIR,
+          lanAccess: LAN_ACCESS,
+          lanUrls: lanAddresses().map((ip) => `http://${ip}:${PORT}/`),
+          bootId: BOOT_ID,
+        });
       }
       if (req.method === 'POST') {
         assertMutationRequest(req);
         const body = await readJsonBody(req);
         const dir = typeof body.baseDir === 'string' ? body.baseDir.trim() : '';
         if (!dir) throw new HttpError(400, 'baseDir required');
+        let lanAccess = LAN_ACCESS;
+        if (body.lanAccess !== undefined) {
+          if (typeof body.lanAccess !== 'boolean') {
+            throw new HttpError(400, 'lanAccess must be true or false');
+          }
+          lanAccess = body.lanAccess;
+        }
         let resolved = dir;
         if (resolved.includes('%USERPROFILE%')) {
           resolved = resolved.replace(/%USERPROFILE%/gi, os.homedir());
@@ -589,8 +658,12 @@ const server = http.createServer(async (req, res) => {
         }
         // Write user-local config.json (env var still takes precedence on next restart)
         await fs.promises.mkdir(CONFIG_DIR, { recursive: true });
-        await fs.promises.writeFile(CONFIG_FILE, JSON.stringify({ baseDir: absDir }, null, 2), 'utf8');
-        return sendJson(res, 200, { baseDir: absDir, restartRequired: true });
+        await fs.promises.writeFile(
+          CONFIG_FILE,
+          JSON.stringify({ baseDir: absDir, lanAccess }, null, 2),
+          'utf8',
+        );
+        return sendJson(res, 200, { baseDir: absDir, lanAccess, restartRequired: true });
       }
       throw new HttpError(405, 'method not allowed');
     }
@@ -647,8 +720,8 @@ setInterval(() => {
   }
 }, 25000).unref();
 
-// loopback only: the API can read and rewrite files anywhere on disk and has
-// no auth, so it must never be reachable from the LAN
+// Loopback by default: the API can rewrite files in the projects directory and
+// has no auth. LAN access is an explicit opt-in and binds all interfaces.
 // Wait for the global project: otherwise the first request can arrive before
 // its folder exists.
 function listen(attempt = 0) {
@@ -662,9 +735,15 @@ function listen(attempt = 0) {
     process.exit(1);
   };
   server.once('error', onError);
-  server.listen(PORT, '127.0.0.1', () => {
+  const host = LAN_ACCESS ? '0.0.0.0' : '127.0.0.1';
+  server.listen(PORT, host, () => {
     server.removeListener('error', onError);
     console.log(`Task Board: http://localhost:${PORT}/`);
+    if (LAN_ACCESS) {
+      for (const ip of lanAddresses()) {
+        console.log(`Task Board (LAN): http://${ip}:${PORT}/`);
+      }
+    }
   });
 }
 
