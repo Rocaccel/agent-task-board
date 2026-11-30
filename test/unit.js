@@ -487,5 +487,16 @@ check('server logs watcher failures instead of swallowing them', () => {
   eq(src.includes('retryWatch('), true, 'watcher failures should retry');
 });
 
+// The restart route is a state-changing call: it must pass the same Origin
+// and JSON guards as the board API, and the replacement must outlive this
+// process (detached) while it waits for the port.
+check('server restart endpoint is guarded and spawns a detached copy', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  eq(src.includes("url.pathname === '/api/restart'"), true, 'restart route missing');
+  eq(src.includes('assertMutationRequest(req)'), true, 'mutation guards missing');
+  eq(src.includes('detached: true'), true, 'detached child missing');
+  eq(src.includes('TB_RESTART_WAIT'), true, 'port wait flag missing');
+});
+
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);

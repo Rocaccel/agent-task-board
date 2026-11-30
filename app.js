@@ -32,6 +32,7 @@
   let failedLoad = null; // copy of a failed load: { project, message } for Retry
   let pendingBoard = null; // external SSE update deferred while an input is open
   let tabDragIdx = null;   // index of the tab being dragged
+  let settingsBootId = ''; // boot id of the server that rendered the settings
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -998,9 +999,60 @@
     body.innerHTML = '<p class="muted">Loading…</p>';
     try {
       const res = await api('/api/config', undefined, 'cannot load settings');
+      settingsBootId = res.bootId || '';
       renderSettings(res.baseDir);
     } catch (err) {
       body.innerHTML = '<p class="error">Failed to load: ' + esc(err.message) + '</p>';
+    }
+  }
+
+  // Poll the config endpoint while the old process exits and the new one
+  // starts. A new bootId means the replacement server is answering.
+  async function probeConfig() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2000);
+    try {
+      const r = await fetch('/api/config', { signal: controller.signal });
+      return r.ok ? await r.json() : null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function waitForRestart(oldBootId) {
+    const deadline = Date.now() + 20000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const res = await probeConfig();
+      if (res && res.bootId && res.bootId !== oldBootId) return true;
+    }
+    return false;
+  }
+
+  async function restartServer() {
+    const btn = $('#settings-restart');
+    const errorEl = $('#settings-error');
+    if (!btn) return;
+    btn.disabled = true;
+    btn.textContent = 'Restarting…';
+    errorEl.hidden = true;
+    try {
+      await api('/api/restart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      }, 'cannot restart server');
+      closeSettingsModal();
+      notice('Server restarting…', false, true);
+      if (await waitForRestart(settingsBootId)) location.reload();
+      else notice('Server did not come back after restart', true, true);
+    } catch (err) {
+      errorEl.textContent = err.message;
+      errorEl.hidden = false;
+      btn.disabled = false;
+      btn.textContent = 'Restart server';
     }
   }
 
@@ -1015,6 +1067,13 @@
         </div>
         <p class="hint">Changes require server restart to take effect. Environment variable <code>TODO_BASE_DIR</code> overrides this setting.</p>
       </div>
+      <div class="setting-row">
+        <label>Server</label>
+        <div class="setting-inline">
+          <button id="settings-restart" type="button" class="ghost">Restart server</button>
+          <p class="hint">Restarts the server with the saved settings. The board reconnects automatically.</p>
+        </div>
+      </div>
       <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
       <div class="actions">
         <button id="settings-save" type="button">Save</button>
@@ -1025,6 +1084,7 @@
     const browseBtn = $('#browse-dir');
     const saveBtn = $('#settings-save');
     const cancelBtn = $('#settings-cancel');
+    const restartBtn = $('#settings-restart');
     const errorEl = $('#settings-error');
 
     // Folder picker using webkitdirectory (Chromium/Edge). The browser does
@@ -1076,6 +1136,7 @@
     });
 
     cancelBtn.addEventListener('click', closeSettingsModal);
+    restartBtn.addEventListener('click', restartServer);
   }
 
   settingsClose.addEventListener('click', closeSettingsModal);

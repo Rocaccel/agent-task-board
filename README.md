@@ -10,7 +10,7 @@
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#установка)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
 
-**v0.15.0**
+**v0.16.0**
 
 [Возможности](#возможности) • [Как работает](#как-работает) • [Установка](#установка) • [Настройка](#настройка) • [Использование](#использование) • [Интеграция с агентом](#интеграция-с-агентом) • [API](#api) • [Тесты](#тесты)
 
@@ -122,9 +122,15 @@ $env:TODO_BASE_DIR = 'C:\some\other\path'
 node server.js
 ```
 
-Либо задайте его через настройки доски: **⚙ → Board settings → Projects directory → Save**, после чего перезапустите сервер. Изменения из UI записываются в `%USERPROFILE%\.task-board\config.json`. Пример вида лежит в репозитории как `config.example.json`. Переменная окружения имеет приоритет над файлом настроек.
+Либо задайте его через настройки доски: **⚙ → Board settings → Projects directory → Save**, после чего нажмите **Restart server** в том же окне. Изменения из UI записываются в `%USERPROFILE%\.task-board\config.json`. Пример вида лежит в репозитории как `config.example.json`. Переменная окружения имеет приоритет над файлом настроек.
 
 Проект `global` создаётся автоматически и не удаляется.
+
+### Перезапуск
+
+Кнопка **⚙ → Board settings → Restart server** перезапускает сервер с текущими настройками.
+Доска переподключается автоматически.
+Кнопка полезна после смены каталога задач.
 
 ### Автозапуск на Windows
 
@@ -246,6 +252,7 @@ python board.py undone "задача" --project my-proj
 | `GET` | `/api/projects` | список проектов |
 | `POST` | `/api/projects` | создать проект |
 | `DELETE` | `/api/projects` | удалить проект |
+| `POST` | `/api/restart` | перезапустить сервер |
 | `GET` | `/api/state` | живые соединения и последние отказы |
 
 Тело `POST /api/board`:
@@ -271,10 +278,10 @@ python board.py undone "задача" --project my-proj
 ## Тесты
 
 ```bash
-node test/unit.js          # 51 проверка доменной логики и структуры сервера
+node test/unit.js          # 53 проверки доменной логики и структуры сервера
 node test/speed.js          # замер времени ответов API на доске из 200 задач, лог и сравнение с прошлым прогоном
-python test/api.py         # 54 проверки HTTP-контракта, порт 3012
-python test/e2e.py         # 111 проверок интерфейса, порт 3011
+python test/api.py         # 67 проверок HTTP-контракта, порт 3012
+python test/e2e.py         # 123 проверки интерфейса, порт 3011
 python test/skill.py       # 65 проверок board.py, без дрейфа установленной копии
 node test/sse.js my-proj   # начальное состояние и пуш после правки файла
 python test/reconnect.py   # переподключение после рестарта сервера, порт 3010

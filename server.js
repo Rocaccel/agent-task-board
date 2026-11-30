@@ -7,6 +7,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { spawn } = require('child_process');
 const {
   HttpError, FILE_NAMES, readTodo, buildBoard, readBoard,
   mutate: libMutate,
@@ -23,6 +24,10 @@ const MAX_BODY = 1e6;
 // Live SSE ceiling: every connection pins a folder watcher and a socket.
 // Overridable so tests can reach the cap without opening dozens of streams.
 const MAX_SSE_CLIENTS = Number(process.env.MAX_SSE_CLIENTS) || 64;
+// Identifies this process instance: the UI waits for a new value after a restart.
+const BOOT_ID = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+// A restarted child may start before the old process releases the port.
+const RESTART_WAIT_MS = process.env.TB_RESTART_WAIT ? 15000 : 0;
 
 // Config file for base directory setting: user-local, never in the repo
 const CONFIG_DIR = path.join(os.homedir(), '.task-board');
@@ -481,6 +486,24 @@ function assertLocalHost(req) {
   if (!ok) throw new HttpError(400, 'invalid host');
 }
 
+// Start a detached copy of this script. The caller exits right after the
+// response, so the child waits for the port instead of failing at startup.
+function spawnRestart() {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, process.argv.slice(1), {
+      cwd: __dirname,
+      detached: true,
+      stdio: 'ignore',
+      env: { ...process.env, TB_RESTART_WAIT: '1' },
+    });
+    child.once('error', reject);
+    child.once('spawn', () => {
+      child.unref();
+      resolve(child);
+    });
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     assertLocalHost(req);
@@ -543,7 +566,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/config') {
       if (req.method === 'GET') {
         assertOrigin(req);
-        return sendJson(res, 200, { baseDir: BASE_DIR });
+        return sendJson(res, 200, { baseDir: BASE_DIR, bootId: BOOT_ID });
       }
       if (req.method === 'POST') {
         assertMutationRequest(req);
@@ -570,6 +593,20 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { baseDir: absDir, restartRequired: true });
       }
       throw new HttpError(405, 'method not allowed');
+    }
+    // Restart: spawn a detached copy of this process, then exit. The child
+    // retries the port until the old process releases it.
+    if (url.pathname === '/api/restart') {
+      if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
+      assertMutationRequest(req);
+      await readJsonBody(req);
+      const child = await spawnRestart();
+      res.on('finish', () => setTimeout(() => process.exit(0), 50));
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ restarting: true, pid: child.pid }));
+      // A client that never finishes reading must not keep the old process up.
+      setTimeout(() => process.exit(0), 1000).unref();
+      return;
     }
 
     // Diagnostic (loopback + Host-checked): live resources, so tests can
@@ -614,10 +651,23 @@ setInterval(() => {
 // no auth, so it must never be reachable from the LAN
 // Wait for the global project: otherwise the first request can arrive before
 // its folder exists.
+function listen(attempt = 0) {
+  const onError = (err) => {
+    // A restarted child can reach the port before the old process exits.
+    if (err.code === 'EADDRINUSE' && attempt * 100 < RESTART_WAIT_MS) {
+      setTimeout(() => listen(attempt + 1), 100);
+      return;
+    }
+    console.error('listen:', err.code || err.message);
+    process.exit(1);
+  };
+  server.once('error', onError);
+  server.listen(PORT, '127.0.0.1', () => {
+    server.removeListener('error', onError);
+    console.log(`Task Board: http://localhost:${PORT}/`);
+  });
+}
+
 globalReady
   .catch((err) => logError('startup', 'global project: ' + (err.code || err.name)))
-  .then(() => {
-    server.listen(PORT, '127.0.0.1', () => {
-      console.log(`Task Board: http://localhost:${PORT}/`);
-    });
-  });
+  .then(() => listen());

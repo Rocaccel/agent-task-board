@@ -1190,6 +1190,8 @@ def main():
             page.wait_for_selector("#settings-modal", state="visible")
             check("settings button opens settings modal",
                   page.locator("#settings-modal").is_visible())
+            check("settings shows restart server button",
+                  page.locator("#settings-restart").is_visible())
             page.keyboard.press("Escape")
             page.wait_for_selector("#settings-modal", state="hidden")
             check("Escape closes settings modal",

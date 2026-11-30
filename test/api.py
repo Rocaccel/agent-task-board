@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -64,6 +65,39 @@ def post_config(payload, origin=None, ctype="application/json"):
         return e.code, e.read().decode("utf-8")
     except OSError:
         return 0, ""
+
+
+def post_restart(payload="{}", origin=None, ctype="application/json"):
+    """POST to the restart API, returning (status, body)."""
+    headers = {"Content-Type": ctype}
+    if origin:
+        headers["Origin"] = origin
+    req = urllib.request.Request(
+        "http://localhost:%d/api/restart" % PORT,
+        data=payload.encode("utf-8"), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+    except OSError:
+        return 0, ""
+
+
+def wait_for_boot(old_boot, timeout=20):
+    """Poll /api/config until a restarted server reports a new bootId."""
+    end = time.time() + timeout
+    while time.time() < end:
+        code, body = get_raw("/api/config", timeout=2)
+        if code == 200:
+            try:
+                data = json.loads(body)
+            except ValueError:
+                data = {}
+            if data.get("bootId") and data["bootId"] != old_boot:
+                return data
+        time.sleep(0.2)
+    return None
 
 
 def delete_project(name):
@@ -128,6 +162,7 @@ def main():
     outside_dir = None
     link_path = None
     extra_dir = None
+    restart_pid = None
     env = dict(os.environ, PORT=str(PORT))
     srv = subprocess.Popen(["node", "server.js"], cwd=PROJECT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -485,9 +520,41 @@ def main():
 
         shutil.rmtree(cfg_dir, ignore_errors=True)
 
+        # 10. Restart endpoint: guarded like other mutations, then actually
+        #     replaces the process and reports a new bootId.
+        check("GET /api/restart refused with 405",
+              get_raw("/api/restart")[0] == 405)
+        check("POST /api/restart cross-origin refused",
+              post_restart(origin="https://evil.example")[0] == 403)
+        check("POST /api/restart non-JSON refused",
+              post_restart(ctype="text/plain")[0] == 415)
+        code, body = get_raw("/api/config")
+        old_boot = json.loads(body).get("bootId") if code == 200 else None
+        check("GET /api/config exposes bootId", bool(old_boot), (code, body))
+        code, body = post_restart()
+        restarted = json.loads(body) if code == 200 else {}
+        restart_pid = restarted.get("pid")
+        check("POST /api/restart answers restarting and a pid",
+              code == 200 and restarted.get("restarting") is True
+              and isinstance(restart_pid, int), (code, body))
+        try:
+            srv.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+        check("old server exits after restart", srv.poll() is not None)
+        fresh = wait_for_boot(old_boot) if old_boot else None
+        check("restarted server comes back with a new bootId",
+              fresh is not None, fresh)
+
         print("\n%d/%d passed" % (passed, passed + failed))
         return 1 if failed else 0
     finally:
+        if restart_pid:
+            try:
+                os.kill(restart_pid, signal.SIGTERM)
+            except OSError:
+                pass
+            time.sleep(0.5)
         srv.terminate()
         if link_path is not None:
             subprocess.run(["cmd", "/c", "rmdir", str(link_path)],
