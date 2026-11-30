@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-01
+
+### Added
+
+- В окне настроек появились вертикальные вкладки слева: General, Theme, System; содержимое меняется в зависимости от выбранной вкладки, выбор темы применяется сразу (`app.js`, `todo.css`, `index.html`).
+
 ## [0.18.1] - 2026-11-30
 
 ### Changed
@@ -100,7 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.19.0
 [0.18.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.18.1
 [0.18.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.18.0
 [0.17.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.17.0

@@ -18,7 +18,6 @@
   const createName = $('#create-name');
   const createError = $('#create-error');
   const settingsModal = $('#settings-modal');
-  const settingsClose = $('#settings-close');
 
   let tabs = [];
   let projectName = '';  // active tab's project name
@@ -33,6 +32,18 @@
   let pendingBoard = null; // external SSE update deferred while an input is open
   let tabDragIdx = null;   // index of the tab being dragged
   let settingsBootId = ''; // boot id of the server that rendered the settings
+  const SETTINGS_TABS = [
+    { id: 'general', label: 'General' },
+    { id: 'theme', label: 'Theme' },
+    { id: 'system', label: 'System' },
+  ];
+  const THEMES = {
+    dark: { label: 'Dark', vars: { '--bg': '#0f1115', '--panel': '#171a21', '--card': '#1e222b', '--card-hover': '#232833', '--border': '#2a2f3a', '--text': '#e6e9ef', '--muted': '#8b93a3', '--accent': '#4f8cff' } },
+    light: { label: 'Light', vars: { '--bg': '#eef1f6', '--panel': '#ffffff', '--card': '#ffffff', '--card-hover': '#f2f4f9', '--border': '#d8dee8', '--text': '#1b2333', '--muted': '#5a6375', '--accent': '#2f6fdd' } },
+  };
+  let settingsTab = 'general';
+  let settingsView = null; // last loaded server settings, kept for tab switches back to General
+  let themeId = 'dark';
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -986,7 +997,7 @@
   // ---------- settings modal ----------
 
   function openSettingsModal() {
-    openModal(settingsModal, settingsClose);
+    openModal(settingsModal);
     loadSettings();
   }
 
@@ -1000,7 +1011,15 @@
     try {
       const res = await api('/api/config', undefined, 'cannot load settings');
       settingsBootId = res.bootId || '';
-      renderSettings(res.baseDir, res.lanAccess === true, res.lanUrls || [], res.pin || '0000', res.remote === true);
+      settingsView = {
+        baseDir: res.baseDir,
+        lanAccess: res.lanAccess === true,
+        lanUrls: res.lanUrls || [],
+        pin: res.pin || '0000',
+        remote: res.remote === true,
+      };
+      renderSettingsTabs();
+      switchSettingsTab('general');
     } catch (err) {
       body.innerHTML = '<p class="error">Failed to load: ' + esc(err.message) + '</p>';
     }
@@ -1056,6 +1075,86 @@
     }
   }
 
+  function renderSettingsTabs() {
+    const nav = $('#settings-nav');
+    nav.innerHTML = SETTINGS_TABS.map((t) =>
+      '<button type="button" id="settings-tab-' + t.id + '" class="settings-tab' +
+      (t.id === settingsTab ? ' active' : '') +
+      '" data-settings-tab="' + t.id + '" role="tab" aria-selected="' + (t.id === settingsTab) + '">' +
+      esc(t.label) + '</button>'
+    ).join('');
+  }
+
+  $('#settings-nav').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-settings-tab]');
+    if (btn) switchSettingsTab(btn.dataset.settingsTab);
+  });
+
+  function switchSettingsTab(tab) {
+    if (!SETTINGS_TABS.some((t) => t.id === tab)) return;
+    settingsTab = tab;
+    document.querySelectorAll('#settings-nav [data-settings-tab]').forEach((btn) => {
+      const on = btn.dataset.settingsTab === tab;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (tab === 'general') {
+      if (settingsView) renderSettings(settingsView.baseDir, settingsView.lanAccess, settingsView.lanUrls, settingsView.pin, settingsView.remote);
+    } else if (tab === 'theme') {
+      renderSettingsTheme();
+    } else {
+      renderSettingsSystem();
+    }
+  }
+
+  function renderSettingsTheme() {
+    const body = $('#settings-body');
+    body.innerHTML = `
+      <h3>Theme</h3>
+      <div class="setting-row">
+        <label>Theme</label>
+        <div class="theme-options">
+          ${Object.keys(THEMES).map((id) => `
+            <button type="button" class="theme-opt${id === themeId ? ' active' : ''}" data-theme="${id}">
+              <span class="swatch" style="background: ${THEMES[id].vars['--bg']}"></span>
+              ${THEMES[id].label}
+            </button>`).join('')}
+        </div>
+        <p class="hint">Preview and apply instantly. The choice is saved in this browser.</p>
+      </div>
+    `;
+    body.querySelectorAll('.theme-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        themeId = btn.dataset.theme;
+        applyTheme(themeId);
+        renderSettingsTheme();
+      });
+    });
+  }
+
+  function applyTheme(id) {
+    const t = THEMES[id] || THEMES.dark;
+    const root = document.documentElement;
+    Object.keys(t.vars).forEach((k) => root.style.setProperty(k, t.vars[k]));
+    try { localStorage.setItem('tb-theme', id); } catch {}
+    themeId = id;
+  }
+
+  function renderSettingsSystem() {
+    const body = $('#settings-body');
+    body.innerHTML = `
+      <h3>System</h3>
+      <div class="setting-row">
+        <label>Server status</label>
+        <div class="setting-inline">
+          <span class="chip done">running</span>
+          <span class="chip">boot ${esc(settingsBootId || '')}</span>
+        </div>
+        <p class="hint">Restart the server from the General tab if a restart is needed.</p>
+      </div>
+    `;
+  }
+
   function renderSettings(baseDir, lanAccess, lanUrls, pin, remote) {
     const body = $('#settings-body');
     if (remote) {
@@ -1075,6 +1174,7 @@
       ? 'Open from another device:'
       : 'After enabling, open from another device:';
     body.innerHTML = `
+      <h3>General</h3>
       <div class="setting-row">
         <label for="base-dir">Projects directory</label>
         <div class="path-input-row">
@@ -1112,6 +1212,7 @@
       <div class="actions">
         <button id="settings-save" type="button">Save</button>
         <button id="settings-cancel" type="button" class="ghost">Cancel</button>
+        <button id="settings-close" type="button" class="ghost">Close</button>
       </div>
     `;
     const input = $('#base-dir');
@@ -1187,9 +1288,9 @@
     restartBtn.addEventListener('click', restartServer);
   }
 
-  settingsClose.addEventListener('click', closeSettingsModal);
   settingsModal.addEventListener('click', (e) => {
     if (e.target === settingsModal) closeSettingsModal();
+    else if (e.target.id === 'settings-close') closeSettingsModal();
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !modalStack.length) return;
@@ -1201,6 +1302,10 @@
   });
 
   // ---------- init ----------
+
+  // Restore the theme picked in the settings dialog, if any.
+  try { themeId = localStorage.getItem('tb-theme') || 'dark'; } catch {}
+  applyTheme(themeId);
 
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem('tb-tabs') || '[]'); } catch {}
