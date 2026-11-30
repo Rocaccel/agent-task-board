@@ -1000,7 +1000,7 @@
     try {
       const res = await api('/api/config', undefined, 'cannot load settings');
       settingsBootId = res.bootId || '';
-      renderSettings(res.baseDir, res.lanAccess === true, res.lanUrls || [], res.pin || '0000');
+      renderSettings(res.baseDir, res.lanAccess === true, res.lanUrls || [], res.pin || '0000', res.remote === true);
     } catch (err) {
       body.innerHTML = '<p class="error">Failed to load: ' + esc(err.message) + '</p>';
     }
@@ -1056,8 +1056,18 @@
     }
   }
 
-  function renderSettings(baseDir, lanAccess, lanUrls, pin) {
+  function renderSettings(baseDir, lanAccess, lanUrls, pin, remote) {
     const body = $('#settings-body');
+    if (remote) {
+      body.innerHTML = `
+        <p class="hint">Server settings are available only on the local machine.</p>
+        <div class="actions">
+          <button id="settings-cancel" type="button" class="ghost">Close</button>
+        </div>
+      `;
+      $('#settings-cancel').addEventListener('click', closeSettingsModal);
+      return;
+    }
     const urls = lanUrls.length
       ? lanUrls.map((u) => `<code>${esc(u)}</code>`).join(' ')
       : '<span class="muted">no network address found</span>';

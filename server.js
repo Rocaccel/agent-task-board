@@ -857,10 +857,14 @@ const server = http.createServer(async (req, res) => {
           pin: currentPin,
           lanUrls: lanAddresses().map((ip) => `http://${ip}:${PORT}/`),
           bootId: BOOT_ID,
+          remote: !isLoopbackRequest(req),
         });
       }
       if (req.method === 'POST') {
         assertMutationRequest(req);
+        if (!isLoopbackRequest(req)) {
+          throw new HttpError(403, 'server settings cannot be changed from a remote device');
+        }
         const body = await readJsonBody(req);
         const dir = typeof body.baseDir === 'string' ? body.baseDir.trim() : '';
         if (!dir) throw new HttpError(400, 'baseDir required');
@@ -911,6 +915,9 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/restart') {
       if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
       assertMutationRequest(req);
+      if (!isLoopbackRequest(req)) {
+        throw new HttpError(403, 'server cannot be restarted from a remote device');
+      }
       await readJsonBody(req);
       const child = await spawnRestart();
       res.on('finish', () => setTimeout(() => process.exit(0), 50));

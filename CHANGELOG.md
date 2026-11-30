@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-11-30
+
+### Changed
+
+- На странице, открытой с удалённого устройства, скрыты серверные настройки: выбор папки проектов, PIN-код, доступ по локальной сети и перезапуск сервера; API `/api/config` и `/api/restart` отклоняют эти действия с удалённого устройства (`server.js`, `app.js`).
+
 ## [0.18.0] - 2026-11-30
 
 ### Added
@@ -94,7 +100,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.18.1
+[0.18.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.18.0
 [0.17.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.17.0
 [0.16.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.16.0
 [0.15.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.15.0
