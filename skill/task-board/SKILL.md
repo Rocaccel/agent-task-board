@@ -6,7 +6,7 @@ description: OpenCode integration with the agent-task-board kanban over TODO.md 
 # Task Board Integration
 
 Keeps the `TODO.md` kanban in sync with what the agent actually did. The board
-server (`node server.js` in agent-task-board) watches the file, so every edit
+server (`task-board` in agent-task-board-go) watches the file, so every edit
 below reaches the open browser over SSE automatically — no server calls needed.
 
 Canonical source: `skill/task-board/` in the agent-task-board repo — edit
@@ -27,7 +27,7 @@ there and copy the folder over the installed copy to keep them in sync.
 > before picking the next task.
 
 > **Rule (2026-11-10): "запусти доску" → start the server and open the board.**
-> On this command the agent: (1) checks whether `node server.js` already
+> On this command the agent: (1) checks whether `task-board` already
 > listens on port 3000 (skip step 2 if yes), (2) starts it in the background
 > from the agent-task-board folder, (3) opens the board for the **current
 > project** in the default browser:
