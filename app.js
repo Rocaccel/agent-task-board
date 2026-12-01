@@ -1112,9 +1112,9 @@
     } else if (tab === 'theme') {
       renderSettingsTheme();
     } else if (tab === 'lan') {
-      if (settingsView) renderSettingsLan(settingsView.lanAccess, settingsView.lanUrls, settingsView.pin, settingsView.port);
+      if (settingsView) renderSettingsLan(settingsView.lanAccess, settingsView.lanUrls, settingsView.pin);
     } else if (tab === 'system') {
-      renderSettingsSystem();
+      if (settingsView) renderSettingsSystem(settingsView.port);
     }
   }
 
@@ -1151,7 +1151,7 @@
     themeId = id;
   }
 
-  function renderSettingsSystem() {
+  function renderSettingsSystem(port) {
     const remote = settingsView && settingsView.remote === true;
     const body = $('#settings-body');
     body.innerHTML = `
@@ -1163,6 +1163,10 @@
           <span class="chip">boot ${esc(settingsBootId || '')}</span>
         </div>
         <p class="hint">Use the button below to restart the server.</p>
+      </div>
+      <div class="setting-row">
+        <label>Server port</label>
+        <p class="hint">${esc(port)}</p>
       </div>
       ${!remote ? `
       <div class="setting-row">
@@ -1223,7 +1227,7 @@
     });
   }
 
-  function renderSettingsLan(lanAccess, lanUrls, pin, port) {
+  function renderSettingsLan(lanAccess, lanUrls, pin) {
     const body = $('#settings-body');
     const remote = settingsView && settingsView.remote === true;
     if (remote) {
@@ -1248,10 +1252,6 @@
         </label>
         <p class="hint">Restart the server to apply a change to this setting.</p>
         <p class="hint">${addressesHint} ${urls}</p>
-      </div>
-      <div class="setting-row">
-        <label>Server port</label>
-        <p class="hint">${esc(port)}</p>
       </div>
       <div class="setting-row">
         <label for="pin-code">PIN code</label>

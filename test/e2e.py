@@ -1206,13 +1206,15 @@ def main():
             page.wait_for_selector("#settings-body #lan-access", state="visible")
             check("lan tab renders the LAN access toggle",
                   page.locator("#lan-access").is_visible())
-            check("lan tab renders the server port",
-                  page.locator("#settings-body label", has_text="Server port").count() == 1)
+            check("lan tab hides the server port",
+                  page.locator("#settings-body label", has_text="Server port").count() == 0)
             check("lan tab is selected before system",
                   page.locator("#settings-tab-lan").get_attribute("aria-selected") == "true")
             page.locator("#settings-tab-system").click()
             check("system tab renders the server status",
                   page.locator("#settings-body .chip.done").is_visible())
+            check("system tab renders the server port",
+                  page.locator("#settings-body label", has_text="Server port").count() == 1)
             check("system tab shows the restart server button",
                   page.locator("#settings-restart").is_visible())
             page.keyboard.press("Escape")
