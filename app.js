@@ -1088,17 +1088,61 @@
     return false;
   }
 
+  function showSettingsError(message) {
+    const el = $('#settings-error');
+    if (el) {
+      el.textContent = message;
+      el.hidden = false;
+    } else {
+      notice(message, true, true);
+    }
+  }
+
+  // Read the settings of the open tab. Fields that are not in the DOM keep
+  // their loaded values, so saving from one tab never resets another tab.
+  function collectSettings() {
+    const input = $('#base-dir');
+    const dir = input ? input.value.trim() : (settingsView ? settingsView.baseDir : '');
+    if (!dir) return { error: 'Directory path required' };
+    const payload = { baseDir: dir };
+    const lanInput = $('#lan-access');
+    const pinInput = $('#pin-code');
+    const portInput = $('#server-port');
+    if (lanInput) payload.lanAccess = lanInput.checked;
+    if (pinInput && pinInput.value.trim()) payload.pin = pinInput.value.trim();
+    let port = null;
+    if (portInput && !portInput.disabled) {
+      port = Number(portInput.value);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        return { error: 'Port must be an integer from 1 to 65535' };
+      }
+      payload.port = port;
+    }
+    return { payload, port };
+  }
+
   async function restartServer() {
     const btn = $('#settings-restart');
-    const errorEl = $('#settings-error');
     if (!btn) return;
+    const { payload, port, error } = collectSettings();
+    if (error) {
+      showSettingsError(error);
+      return;
+    }
     btn.disabled = true;
     btn.textContent = 'Restarting…';
+    const errorEl = $('#settings-error');
     if (errorEl) errorEl.hidden = true;
-    const targetPort = settingsView && settingsView.savedPort
-      ? Number(settingsView.savedPort)
-      : currentPort();
+    const targetPort = port ||
+      (settingsView && settingsView.savedPort ? Number(settingsView.savedPort) : currentPort());
     try {
+      // Restart saves the open tab first: the new process reads config.json,
+      // so a port typed right before the click is not lost.
+      await api('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }, 'cannot save settings');
       // Ask the server to restart: it spawns a detached child and exits.
       // The old process exits ~50ms after sending the response, so the
       // fetch can fail with a network error — that is expected.
@@ -1122,12 +1166,7 @@
         notice('Server did not come back after restart', true, true);
       }
     } catch (err) {
-      if (errorEl) {
-        errorEl.textContent = err.message;
-        errorEl.hidden = false;
-      } else {
-        notice(err.message, true, true);
-      }
+      showSettingsError(err.message);
       btn.disabled = false;
       btn.textContent = 'Restart server';
     }
@@ -1204,11 +1243,11 @@
     const remote = settingsView && settingsView.remote === true;
     const body = $('#settings-body');
     const pending = Number(savedPort) !== Number(port);
-    let portHint = 'Restart the server after changing this setting.';
+    let portHint = 'The restart button saves this port and restarts the server.';
     if (portFromEnv) {
       portHint = 'The PORT environment variable overrides this setting.';
     } else if (pending) {
-      portHint = `Running on port ${esc(port)}. Restart the server to switch to ${esc(savedPort)}.`;
+      portHint = `Running on port ${esc(port)}. The restart button switches the server to ${esc(savedPort)}.`;
     }
     body.innerHTML = `
       <h3>System</h3>
@@ -1227,7 +1266,7 @@
           <input id="server-port" class="port-input" type="number" min="1" max="65535" step="1"
                  value="${esc(savedPort)}" spellcheck="false" autocomplete="off" ${portFromEnv ? 'disabled' : ''}>
         </div>
-        <p class="hint">${portHint}</p>
+        <p class="hint" id="port-hint">${portHint}</p>
       </div>
       <div class="setting-row">
         <label>Restart</label>
@@ -1237,6 +1276,18 @@
       <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
       `}
     `;
+    const portInput = $('#server-port');
+    const portHintEl = $('#port-hint');
+    if (portInput && !portInput.disabled && portHintEl) {
+      portInput.addEventListener('input', () => {
+        const value = Number(portInput.value);
+        if (Number.isInteger(value) && value >= 1 && value <= 65535 && value !== Number(port)) {
+          portHintEl.textContent = `The restart will switch the server from port ${port} to ${value}.`;
+        } else {
+          portHintEl.textContent = 'The restart button saves this port and restarts the server.';
+        }
+      });
+    }
     const restartBtn = $('#settings-restart');
     if (restartBtn) restartBtn.addEventListener('click', restartServer);
   }
@@ -1361,27 +1412,10 @@
 
     if (saveBtn) {
       saveBtn.addEventListener('click', async () => {
-        const input = $('#base-dir');
-        const dir = input ? input.value.trim() : (settingsView ? settingsView.baseDir : '');
-        if (!dir) {
-          const el = $('#settings-error');
-          if (el) { el.textContent = 'Directory path required'; el.hidden = false; }
+        const { payload, error } = collectSettings();
+        if (error) {
+          showSettingsError(error);
           return;
-        }
-        const payload = { baseDir: dir };
-        const pinInput = $('#pin-code');
-        const lanInput = $('#lan-access');
-        const portInput = $('#server-port');
-        if (lanInput) payload.lanAccess = lanInput.checked;
-        if (pinInput && pinInput.value.trim()) payload.pin = pinInput.value.trim();
-        if (portInput && !portInput.disabled) {
-          const port = Number(portInput.value);
-          if (!Number.isInteger(port) || port < 1 || port > 65535) {
-            const el = $('#settings-error');
-            if (el) { el.textContent = 'Port must be an integer from 1 to 65535'; el.hidden = false; }
-            return;
-          }
-          payload.port = port;
         }
         saveBtn.disabled = true;
         const errorEl = $('#settings-error');

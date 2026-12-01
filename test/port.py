@@ -166,18 +166,10 @@ try:
         check("port field is editable without PORT env",
               page.locator("#server-port").is_enabled())
         page.fill("#server-port", str(UI_PORT))
-        page.locator("#settings-save").click()
-        page.wait_for_selector("#settings-modal", state="hidden")
+        check("restart hint follows the typed port",
+              str(UI_PORT) in (page.text_content("#port-hint") or ""))
 
-        page.click("#settings-btn")
-        page.wait_for_selector("#settings-tab-system")
-        page.locator("#settings-tab-system").click()
-        page.wait_for_selector("#server-port")
-        check("saved port is shown before the restart",
-              page.input_value("#server-port") == str(UI_PORT))
-        check("pending port change is announced",
-              str(UI_PORT) in (page.text_content("#settings-body") or ""))
-
+        # One click on Restart must save the typed port and move the server.
         page.locator("#settings-restart").click()
         page.wait_for_url("http://localhost:%d/**" % UI_PORT, timeout=30000)
         check("browser follows the server to the new port",
@@ -188,6 +180,9 @@ try:
     cfg = json.loads(body) if code == 200 else {}
     check("UI restart moved the server to the new port",
           code == 200 and cfg.get("port") == UI_PORT, (code, body))
+    stored = json.loads(cfg_file.read_text(encoding="utf-8"))
+    check("UI restart saved the typed port",
+          stored.get("port") == UI_PORT, stored)
 finally:
     srv.terminate()
     try:

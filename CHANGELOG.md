@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-02
+
+### Changed
+
+- Кнопка Restart server сохраняет настройки открытой вкладки, включая новый порт, и сразу перезапускает сервер (`app.js`).
+- Подсказка под полем порта показывает, на какой порт переключится сервер (`app.js`).
+
 ## [0.28.0] - 2026-12-02
 
 ### Added
@@ -174,7 +181,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.28.1...HEAD
+[0.28.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.28.1
 [0.28.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.28.0
 [0.27.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.27.2
 [0.27.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.27.1
