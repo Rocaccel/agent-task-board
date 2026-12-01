@@ -1,0 +1,27 @@
+# Build output
+/bin/
+/task-board
+/task-board.exe
+
+# Go test artifacts
+*.test
+*.out
+coverage.html
+
+# Python test artifacts
+__pycache__/
+*.pyc
+.playwright-cli/
+
+# Local settings and logs
+config.json
+*.log
+test/speed.log
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/
