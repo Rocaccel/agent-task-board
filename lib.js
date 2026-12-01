@@ -95,17 +95,12 @@ function findSection(doc, name) {
 // Priority cycling on click: none -> @low -> @mid -> @high -> none.
 // @medium (legacy) counts as @mid.
 const PRIO_RE = /(^|\s)@(high|mid|medium|low)(?=\s|$)/i;
-// Служебные теги со временем создания/редактирования. Не приоритет,
-// не отображаются как обычные теги, хранятся в конце строки задачи.
+// Устаревшие служебные теги времени: доски старых версий хранили их в
+// строке задачи. Новые метки не пишутся, старые вычищаются при перезаписи.
 const SYS_TAG_RE = /@(?:created|edited):\S*/gi;
-const CREATED_TAG = /@created:\S*/i;
 
 function stripSysTags(text) {
   return text.replace(SYS_TAG_RE, '').replace(/\s+/g, ' ').trim();
-}
-function sysCreatedTag(text) {
-  const m = text.match(CREATED_TAG);
-  return m ? m[0] : '@created:' + new Date().toISOString();
 }
 
 function prioRank(text) {
@@ -326,11 +321,7 @@ function applyAction(doc, body) {
       if (/[\r\n]/.test(text)) throw new HttpError(400, 'text must be a single line');
       // the line came from tasksOf: TASK_RE always matches here
       const m = TASK_RE.exec(sec.lines[t.line]);
-      const now = new Date().toISOString();
-      const createdMatch = m[3].match(CREATED_TAG);
-      const created = createdMatch ? createdMatch[0].slice('@created:'.length) : now;
-      sec.lines[t.line] =
-        m[1] + stripSysTags(text) + ' @created:' + created + ' @edited:' + now;
+      sec.lines[t.line] = m[1] + stripSysTags(text);
       break;
     }
     case 'move': {
@@ -383,12 +374,11 @@ function applyAction(doc, body) {
       if (/[\r\n]/.test(text)) throw new HttpError(400, 'text must be a single line');
       const sec = findSection(doc, section) || addSection(doc, section);
       const tasks = tasksOf(sec);
-      // New cards land at the top of their column; время создания хранится
-      // в служебном теге, который UI не показывает как обычный тег.
+      // New cards land at the top of their column.
       sec.lines.splice(
         insertLineFor(sec, 0, tasks),
         0,
-        '- ' + text + ' @created:' + new Date().toISOString()
+        '- ' + stripSysTags(text)
       );
       break;
     }

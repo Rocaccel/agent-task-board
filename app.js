@@ -59,18 +59,11 @@
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const tagsOf = (text) => text.match(/@[\w:-]+/g) || [];
   const PRIO_TAG = /^@(high|mid|medium|low)$/;
-  // Служебные теги времени: хранятся в конце строки задачи, не отображаются
-  // как обычные теги и не попадают в поле редактирования.
+  // Устаревшие служебные теги времени: доски старых версий хранили их в
+  // строке задачи. Новые метки не пишутся, старые не показываются.
   const SYS_TAG_RE = /@(?:created|edited):\S*/g;
   const stripTags = (text) => text.replace(SYS_TAG_RE, '').replace(/@[\w:-]+/g, '').replace(/\s+/g, ' ').trim();
   const stripSysTags = (text) => text.replace(SYS_TAG_RE, '').replace(/\s+/g, ' ').trim();
-  function fmtTs(iso) {
-    const d = new Date(iso);
-    return d.toLocaleString(undefined, {
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit'
-    });
-  }
   const tabName = (f) => {
     const parts = f.split(/[\\/]+/).filter(Boolean);
     return parts[parts.length - 1] || f;
@@ -509,15 +502,7 @@
           '<i class="tag ' + (PRIO_TAG.test(t) ? 'prio ' + t.slice(1) : 'agent') +
           '">' + esc(t) + '</i>').join('') + '</span>'
       : '';
-    const edited = tags.find((t) => /^@edited:/i.test(t));
-    const created = tags.find((t) => /^@created:/i.test(t));
-    const tsRaw = (edited || created || '').replace(/^@(?:created|edited):/i, '');
-    const tsHtml = tsRaw ? '<span class="ts" title="' +
-      esc((edited ? 'отредактировано' : 'создано') + ' ' + tsRaw) + '">' +
-      esc(fmtTs(tsRaw)) + '</span>' : '';
-    // Tag and time share one row: tag left, time pushed to the right.
-    const metaHtml = (tagsHtml || tsHtml)
-      ? '<div class="meta">' + tagsHtml + tsHtml + '</div>' : '';
+    const metaHtml = tagsHtml ? '<div class="meta">' + tagsHtml + '</div>' : '';
     return '<div class="' + cls.join(' ') + '" draggable="true" data-section="' +
       esc(section) + '" data-index="' + task.index + '" data-raw="' + esc(task.text) + '">' +
       '<div class="body"><span class="text">' + esc(stripTags(task.text)) + '</span>' + metaHtml + '</div>' +

@@ -325,7 +325,7 @@ button:hover { filter: brightness(1.1); }
 
 .text { display: block; }
 
-/* One row under the text: the tag sits left, the timestamp is pushed right. */
+/* One row under the text for the tags. */
 .meta { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 
 .tags { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
@@ -343,13 +343,6 @@ button:hover { filter: brightness(1.1); }
 .tag.prio.medium { background: rgba(255, 235, 59, .15); color: var(--medium); }
 .tag.prio.low { background: rgba(106, 168, 255, .15); color: var(--low); }
 .tag.agent { background: rgba(79, 140, 255, .15); color: var(--accent); }
-.task .ts {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--muted);
-  white-space: nowrap;
-  padding: 0 6px;
-}
 
 .ctrls {
   display: flex;
