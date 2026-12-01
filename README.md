@@ -10,7 +10,7 @@
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#установка)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
 
-**v0.28.2**
+**v0.28.3**
 
 [Возможности](#возможности) • [Как работает](#как-работает) • [Установка](#установка) • [Настройка](#настройка) • [Использование](#использование) • [Интеграция с агентом](#интеграция-с-агентом) • [API](#api) • [Тесты](#тесты)
 
@@ -350,7 +350,7 @@ node test/speed.js          # замер времени ответов API на 
 python test/api.py         # 69 проверок HTTP-контракта, порт 3012
 python test/lan.py         # 18 проверок доступа из локальной сети: режимы, Host/Origin, порт 3013
 python test/port.py        # 22 проверки смены порта и перехода сервера, порты 3014–3016
-python test/e2e.py         # 135 проверок интерфейса, порт 3011
+python test/e2e.py         # 137 проверок интерфейса, порт 3011
 python test/skill.py       # 65 проверок board.py, без дрейфа установленной копии
 node test/sse.js my-proj   # начальное состояние и пуш после правки файла
 python test/reconnect.py   # переподключение после рестарта сервера, порт 3010

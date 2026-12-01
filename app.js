@@ -1,5 +1,14 @@
 (() => {
   const CANONICAL = ['Backlog', 'In Progress', 'Done', 'Stash'];
+  // Same rule as the server: a project name is a folder name, not a path.
+  // Legacy builds saved full paths as tabs; only the folder name is usable.
+  const PROJECT_NAME_RE = /^[\p{L}\p{N}_-]+$/u;
+  function normalizeTabName(name) {
+    const raw = String(name || '').trim();
+    if (PROJECT_NAME_RE.test(raw)) return raw;
+    const base = raw.split(/[\\/]/).filter(Boolean).pop() || '';
+    return PROJECT_NAME_RE.test(base) ? base : '';
+  }
   const $ = (s) => document.querySelector(s);
   const boardEl = $('#board');
   const statsEl = $('#stats');
@@ -1460,7 +1469,13 @@
   try { saved = JSON.parse(localStorage.getItem('tb-tabs') || '[]'); } catch {}
   // purge the pre-tabs key: it used to resurrect a closed tab after F5
   localStorage.removeItem('tb-folder');
-  const urlProject = new URLSearchParams(location.search).get('project');
+  const urlProjectRaw = new URLSearchParams(location.search).get('project');
+  const urlProject = urlProjectRaw && PROJECT_NAME_RE.test(urlProjectRaw) ? urlProjectRaw : '';
+  if (urlProjectRaw && !urlProject) {
+    const u = new URL(location.href);
+    u.searchParams.delete('project');
+    history.replaceState(null, '', u);
+  }
   // A reload must not re-seed a tab from a stale ?project= left in the URL —
   // another board tab's F5 used to resurrect a project the user closed.
   // Fresh navigation (typed URL, agent link, bookmark) still opens it.
@@ -1470,9 +1485,18 @@
     // We don't know the path yet; will fetch from server after init
     saved.unshift({ name: urlProject, path: '' });
   }
-  // Migrate old string tabs to objects
-  tabs = saved.map((t) => typeof t === 'string' ? { name: t, path: '' } : t)
-    .filter((t) => t && typeof t.name === 'string' && t.name);
+  // Migrate old string tabs to objects and turn legacy path names into
+  // folder names. Drop duplicates and names that can never load.
+  const seenTabNames = new Set();
+  tabs = saved.map((t) => (typeof t === 'string' ? { name: t, path: '' } : t))
+    .map((t) => (t && typeof t.name === 'string'
+      ? { ...t, name: normalizeTabName(t.name) }
+      : null))
+    .filter((t) => {
+      if (!t || !t.name || seenTabNames.has(t.name)) return false;
+      seenTabNames.add(t.name);
+      return true;
+    });
   saveTabs();
 
   if (!tabs.length) {

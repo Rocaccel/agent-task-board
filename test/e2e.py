@@ -1226,6 +1226,24 @@ def main():
             check("Escape closes settings modal",
                   page.locator("#settings-modal").is_hidden())
 
+            # 44. tabs saved as full paths by an older build must fall back to
+            # the folder name instead of failing with "invalid project name"
+            page.evaluate("""(name) => {
+                localStorage.setItem('tb-tabs', JSON.stringify([
+                    {name: 'C:/legacy/folder/' + name, path: 'C:/legacy/folder/' + name},
+                ]));
+            }""", project1_name)
+            page.reload()
+            page.wait_for_selector("#tab-list .tab")
+            names = page.evaluate(
+                "() => [...document.querySelectorAll('#tab-list .tab .name')].map((e) => e.textContent)")
+            check("legacy path tabs fall back to the folder name",
+                  names == [project1_name], names)
+            notice_text = page.evaluate(
+                "() => { const n = document.querySelector('#notice'); return n.hidden ? '' : n.textContent; }")
+            check("legacy path tab loads without an invalid-name error",
+                  "invalid project name" not in notice_text, notice_text)
+
             print("\n%d/%d passed" % (sum(r[1] for r in results), len(results)))
             return 1 if any(not r[1] for r in results) else 0
     finally:
