@@ -1250,7 +1250,7 @@
         <div class="setting-inline">
           <span class="chip done">running</span>
         </div>
-        <p class="hint">Use the button below to restart the server.</p>
+        ${remote ? '' : '<p class="hint">Use the button below to restart the server.</p>'}
       </div>
       ${remote ? '' : `
       <div class="setting-row">
