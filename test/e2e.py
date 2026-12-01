@@ -1215,6 +1215,10 @@ def main():
                   page.locator("#settings-body .chip.done").is_visible())
             check("system tab renders the server port",
                   page.locator("#settings-body label", has_text="Server port").count() == 1)
+            check("system tab shows the port as a number field",
+                  page.locator("#server-port").get_attribute("type") == "number")
+            check("PORT env var locks the port field",
+                  page.locator("#server-port").is_disabled())
             check("system tab shows the restart server button",
                   page.locator("#settings-restart").is_visible())
             page.keyboard.press("Escape")

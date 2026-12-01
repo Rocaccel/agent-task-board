@@ -14,7 +14,6 @@ const {
   mutate: libMutate,
 } = require('./lib');
 
-const PORT = Number(process.env.PORT) || 3000;
 const MAX_BODY = 1e6;
 // Live SSE ceiling: every connection pins a folder watcher and a socket.
 // Overridable so tests can reach the cap without opening dozens of streams.
@@ -38,6 +37,17 @@ function readUserConfig() {
 }
 
 const USER_CONFIG = readUserConfig();
+
+// Port: a valid PORT env var wins, then the saved setting, then 3000.
+function parsePort(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : 0;
+}
+
+const PORT_FROM_ENV = parsePort(process.env.PORT);
+const PORT = PORT_FROM_ENV || parsePort(USER_CONFIG.port) || 3000;
+// Port stored in config.json: what the next restart will listen on.
+let configuredPort = parsePort(USER_CONFIG.port) || PORT;
 
 // Resolve base directory: env var > user config > default
 function resolveBaseDir(cfg) {
@@ -856,6 +866,9 @@ const server = http.createServer(async (req, res) => {
           lanAccess: LAN_ACCESS,
           pin: currentPin,
           port: PORT,
+          // With PORT set the env var wins, so the saved value cannot apply.
+          savedPort: PORT_FROM_ENV ? PORT : configuredPort,
+          portFromEnv: PORT_FROM_ENV > 0,
           lanUrls: lanAddresses().map((ip) => `http://${ip}:${PORT}/`),
           bootId: BOOT_ID,
           remote: !isLoopbackRequest(req),
@@ -883,6 +896,13 @@ const server = http.createServer(async (req, res) => {
           }
           pin = body.pin.trim();
         }
+        let port = configuredPort;
+        if (body.port !== undefined) {
+          if (!Number.isInteger(body.port) || body.port < 1 || body.port > 65535) {
+            throw new HttpError(400, 'port must be an integer from 1 to 65535');
+          }
+          port = body.port;
+        }
         let resolved = dir;
         if (resolved.includes('%USERPROFILE%')) {
           resolved = resolved.replace(/%USERPROFILE%/gi, os.homedir());
@@ -903,11 +923,18 @@ const server = http.createServer(async (req, res) => {
           baseDir: absDir,
           lanAccess,
           pin,
+          port,
           sessionSecret: USER_CONFIG.sessionSecret || sessionSecret,
         });
         currentPin = pin;
-        const restartRequired = absDir !== BASE_DIR || lanAccess !== LAN_ACCESS;
-        return sendJson(res, 200, { baseDir: absDir, lanAccess, pin, restartRequired });
+        configuredPort = port;
+        const restartRequired = absDir !== BASE_DIR || lanAccess !== LAN_ACCESS ||
+          (port !== PORT && !PORT_FROM_ENV);
+        return sendJson(res, 200, {
+          baseDir: absDir, lanAccess, pin, port: PORT,
+          savedPort: PORT_FROM_ENV ? PORT : port,
+          portFromEnv: PORT_FROM_ENV > 0, restartRequired,
+        });
       }
       throw new HttpError(405, 'method not allowed');
     }

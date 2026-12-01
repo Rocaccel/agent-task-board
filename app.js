@@ -1018,6 +1018,8 @@
         lanUrls: res.lanUrls || [],
         pin: res.pin || '0000',
         port: res.port,
+        savedPort: res.savedPort || res.port,
+        portFromEnv: res.portFromEnv === true,
         remote: res.remote === true,
       };
       renderSettingsTabs();
@@ -1043,10 +1045,43 @@
     }
   }
 
-  async function waitForRestart(oldBootId) {
+  function currentPort() {
+    const port = Number(location.port);
+    if (port) return port;
+    return location.protocol === 'https:' ? 443 : 80;
+  }
+
+  function portOrigin(port) {
+    return location.protocol + '//' + location.hostname + ':' + port;
+  }
+
+  // The page cannot read the JSON of a server on another port (no CORS),
+  // so a changed port is probed for reachability only: an opaque no-cors
+  // response still resolves once the new server answers.
+  async function probePort(port) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2000);
+    try {
+      await fetch(portOrigin(port) + '/api/config', {
+        mode: 'no-cors', cache: 'no-store', signal: controller.signal,
+      });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function waitForRestart(oldBootId, targetPort) {
     const deadline = Date.now() + 20000;
+    const changed = Number(targetPort) !== currentPort();
     while (Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 300));
+      if (changed) {
+        if (await probePort(targetPort)) return true;
+        continue;
+      }
       const res = await probeConfig();
       if (res && res.bootId && res.bootId !== oldBootId) return true;
     }
@@ -1059,7 +1094,10 @@
     if (!btn) return;
     btn.disabled = true;
     btn.textContent = 'Restarting…';
-    errorEl.hidden = true;
+    if (errorEl) errorEl.hidden = true;
+    const targetPort = settingsView && settingsView.savedPort
+      ? Number(settingsView.savedPort)
+      : currentPort();
     try {
       // Ask the server to restart: it spawns a detached child and exits.
       // The old process exits ~50ms after sending the response, so the
@@ -1074,11 +1112,22 @@
         if (!(err instanceof TypeError)) throw err;
       }
       notice('Server restarting…', false, true);
-      if (await waitForRestart(settingsBootId)) location.reload();
-      else notice('Server did not come back after restart', true, true);
+      if (await waitForRestart(settingsBootId, targetPort)) {
+        if (targetPort !== currentPort()) {
+          location.replace(portOrigin(targetPort) + location.pathname + location.search + location.hash);
+        } else {
+          location.reload();
+        }
+      } else {
+        notice('Server did not come back after restart', true, true);
+      }
     } catch (err) {
-      errorEl.textContent = err.message;
-      errorEl.hidden = false;
+      if (errorEl) {
+        errorEl.textContent = err.message;
+        errorEl.hidden = false;
+      } else {
+        notice(err.message, true, true);
+      }
       btn.disabled = false;
       btn.textContent = 'Restart server';
     }
@@ -1114,7 +1163,7 @@
     } else if (tab === 'lan') {
       if (settingsView) renderSettingsLan(settingsView.lanAccess, settingsView.lanUrls, settingsView.pin);
     } else if (tab === 'system') {
-      if (settingsView) renderSettingsSystem(settingsView.port);
+      if (settingsView) renderSettingsSystem(settingsView.port, settingsView.savedPort, settingsView.portFromEnv);
     }
   }
 
@@ -1151,9 +1200,16 @@
     themeId = id;
   }
 
-  function renderSettingsSystem(port) {
+  function renderSettingsSystem(port, savedPort, portFromEnv) {
     const remote = settingsView && settingsView.remote === true;
     const body = $('#settings-body');
+    const pending = Number(savedPort) !== Number(port);
+    let portHint = 'Restart the server after changing this setting.';
+    if (portFromEnv) {
+      portHint = 'The PORT environment variable overrides this setting.';
+    } else if (pending) {
+      portHint = `Running on port ${esc(port)}. Restart the server to switch to ${esc(savedPort)}.`;
+    }
     body.innerHTML = `
       <h3>System</h3>
       <div class="setting-row">
@@ -1164,17 +1220,22 @@
         </div>
         <p class="hint">Use the button below to restart the server.</p>
       </div>
+      ${remote ? '' : `
       <div class="setting-row">
-        <label>Server port</label>
-        <p class="hint">${esc(port)}</p>
+        <label for="server-port">Server port</label>
+        <div class="path-input-row">
+          <input id="server-port" class="port-input" type="number" min="1" max="65535" step="1"
+                 value="${esc(savedPort)}" spellcheck="false" autocomplete="off" ${portFromEnv ? 'disabled' : ''}>
+        </div>
+        <p class="hint">${portHint}</p>
       </div>
-      ${!remote ? `
       <div class="setting-row">
         <label>Restart</label>
         <button id="settings-restart" type="button">Restart server</button>
         <p class="hint">The page will reload automatically once the server comes back.</p>
       </div>
-      ` : ''}
+      <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
+      `}
     `;
     const restartBtn = $('#settings-restart');
     if (restartBtn) restartBtn.addEventListener('click', restartServer);
@@ -1301,29 +1362,41 @@
     if (saveBtn) {
       saveBtn.addEventListener('click', async () => {
         const input = $('#base-dir');
-        if (!input) { closeSettingsModal(); return; }
-        const dir = input.value.trim();
+        const dir = input ? input.value.trim() : (settingsView ? settingsView.baseDir : '');
         if (!dir) {
           const el = $('#settings-error');
           if (el) { el.textContent = 'Directory path required'; el.hidden = false; }
           return;
         }
+        const payload = { baseDir: dir };
         const pinInput = $('#pin-code');
         const lanInput = $('#lan-access');
+        const portInput = $('#server-port');
+        if (lanInput) payload.lanAccess = lanInput.checked;
+        if (pinInput && pinInput.value.trim()) payload.pin = pinInput.value.trim();
+        if (portInput && !portInput.disabled) {
+          const port = Number(portInput.value);
+          if (!Number.isInteger(port) || port < 1 || port > 65535) {
+            const el = $('#settings-error');
+            if (el) { el.textContent = 'Port must be an integer from 1 to 65535'; el.hidden = false; }
+            return;
+          }
+          payload.port = port;
+        }
         saveBtn.disabled = true;
         const errorEl = $('#settings-error');
         if (errorEl) errorEl.hidden = true;
         try {
-          await api('/api/config', {
+          const saved = await api('/api/config', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              baseDir: dir,
-              lanAccess: lanInput ? lanInput.checked : false,
-              pin: pinInput ? pinInput.value.trim() : '',
-            }),
+            body: JSON.stringify(payload),
           }, 'cannot save settings');
-          notice('Settings saved. Restart the server for changes to take effect.', false, true);
+          if (saved && saved.restartRequired) {
+            notice('Settings saved. Restart the server for changes to take effect.', false, true);
+          } else {
+            notice('Settings saved.', false, true);
+          }
           closeSettingsModal();
         } catch (err) {
           const el = $('#settings-error');

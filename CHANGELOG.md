@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-02
+
+### Added
+
+- Порт сервера можно менять в закладке System окна настроек (`server.js`, `app.js`).
+- После перезапуска сервер слушает новый порт, а открытая страница сама переходит на него (`app.js`).
+- Порт из `config.json` используется при запуске; переменная `PORT` по-прежнему имеет приоритет (`server.js`).
+- Тест смены порта через API и интерфейс (`test/port.py`).
+
+### Fixed
+
+- Сохранение настроек не зависит от открытой закладки: общие поля больше не сбрасываются (`app.js`).
+- Кнопка перезапуска в закладке System не падала без блока ошибки (`app.js`).
+
 ## [0.27.2] - 2026-12-01
 
 ### Changed
@@ -160,7 +174,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.27.2...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.28.0
 [0.27.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.27.2
 [0.27.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.27.1
 [0.27.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.27.0
