@@ -1105,7 +1105,7 @@
     } else if (tab === 'theme') {
       renderSettingsTheme();
     } else if (tab === 'lan') {
-      if (settingsView) renderSettingsLan(settingsView.lanAccess, settingsView.lanUrls);
+      if (settingsView) renderSettingsLan(settingsView.lanAccess, settingsView.lanUrls, settingsView.pin);
     } else if (tab === 'system') {
       renderSettingsSystem();
     }
@@ -1187,29 +1187,11 @@
         </div>
         <p class="hint">Changes require server restart to take effect. Environment variable <code>TODO_BASE_DIR</code> overrides this setting.</p>
       </div>
-      <div class="setting-row">
-        <label for="pin-code">PIN code</label>
-        <div class="path-input-row">
-          <input id="pin-code" type="password" inputmode="numeric" maxlength="4"
-                 value="${esc(pin)}" spellcheck="false" autocomplete="off">
-          <button id="pin-reveal" type="button" class="ghost" title="Show PIN"
-                  aria-label="Show PIN" aria-pressed="false">👁</button>
-        </div>
-        <p class="hint">4 digits. <code>0000</code> turns protection off. Other devices must enter this PIN. Applies at once.</p>
-      </div>
       <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
     `;
     const input = $('#base-dir');
-    const pinInput = $('#pin-code');
-    const pinReveal = $('#pin-reveal');
     const browseBtn = $('#browse-dir');
 
-    pinReveal.addEventListener('click', () => {
-      const visible = pinInput.type === 'text';
-      pinInput.type = visible ? 'password' : 'text';
-      pinReveal.textContent = visible ? '👁' : '🙈';
-      pinReveal.setAttribute('aria-pressed', visible);
-    });
     // Folder picker using webkitdirectory (Chromium/Edge). The browser does
     // not expose the picked folder's absolute path, so the value lands on the
     // input as the first file's path with its file name stripped — the user
@@ -1234,7 +1216,7 @@
     });
   }
 
-  function renderSettingsLan(lanAccess, lanUrls) {
+  function renderSettingsLan(lanAccess, lanUrls, pin) {
     const body = $('#settings-body');
     const remote = settingsView && settingsView.remote === true;
     if (remote) {
@@ -1249,6 +1231,7 @@
     const addressesHint = lanAccess
       ? 'Open from another device:'
       : 'After enabling, open from another device:';
+    const pinDisabled = lanAccess ? '' : 'disabled';
     body.innerHTML = `
       <h3>Lan</h3>
       <div class="setting-row">
@@ -1259,7 +1242,35 @@
         <p class="hint">Restart the server to apply a change to this setting.</p>
         <p class="hint">${addressesHint} ${urls}</p>
       </div>
+      <div class="setting-row">
+        <label for="pin-code">PIN code</label>
+        <div class="path-input-row">
+          <input id="pin-code" type="password" inputmode="numeric" maxlength="4"
+                 value="${esc(pin)}" spellcheck="false" autocomplete="off" ${pinDisabled}>
+          <button id="pin-reveal" type="button" class="ghost" title="Show PIN"
+                  aria-label="Show PIN" aria-pressed="false" ${pinDisabled}>👁</button>
+        </div>
+        <p class="hint">4 digits. <code>0000</code> turns protection off. Other devices must enter this PIN. Applies at once.</p>
+        <p class="hint">The PIN can be changed only while LAN access is enabled.</p>
+      </div>
     `;
+    const lanInput = $('#lan-access');
+    const pinInput = $('#pin-code');
+    const pinReveal = $('#pin-reveal');
+
+    lanInput.addEventListener('click', () => {
+      const on = lanInput.checked;
+      pinInput.disabled = !on;
+      pinReveal.disabled = !on;
+    });
+
+    pinReveal.addEventListener('click', () => {
+      if (pinInput.disabled) return;
+      const visible = pinInput.type === 'text';
+      pinInput.type = visible ? 'password' : 'text';
+      pinReveal.textContent = visible ? '👁' : '🙈';
+      pinReveal.setAttribute('aria-pressed', visible);
+    });
   }
 
   // Persistent action buttons shown on every settings tab, detached from
