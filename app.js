@@ -1324,10 +1324,6 @@
     }
     if (cancelBtn) cancelBtn.addEventListener('click', closeSettingsModal);
   }
-
-  settingsModal.addEventListener('click', (e) => {
-    if (e.target === settingsModal) closeSettingsModal();
-  });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !modalStack.length) return;
     const top = modalStack[modalStack.length - 1].modal;
