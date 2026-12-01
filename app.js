@@ -1245,7 +1245,6 @@
       <div class="settings-footer-actions">
         ${!remote ? '<button id="settings-save" type="button">Save</button>' : ''}
         <button id="settings-cancel" type="button" class="ghost">Cancel</button>
-        <button id="settings-close" type="button" class="ghost">Close</button>
         ${!remote ? '<button id="settings-restart" type="button" class="ghost">Restart server</button>' : ''}
       </div>
     `;
@@ -1294,7 +1293,6 @@
 
   settingsModal.addEventListener('click', (e) => {
     if (e.target === settingsModal) closeSettingsModal();
-    else if (e.target.id === 'settings-close') closeSettingsModal();
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !modalStack.length) return;

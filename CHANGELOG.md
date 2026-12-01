@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- Кнопка Close убрана из подвала окна настроек; закрытие осталось через кнопку Отмена, клик вне модального окна и клавишу Escape (`app.js`).
+
 ## [0.20.0] - 2026-12-01
 
 ### Changed
