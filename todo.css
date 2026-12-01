@@ -632,6 +632,11 @@ button:hover { filter: brightness(1.1); }
 .muted { color: var(--muted); }
 .error { color: var(--high); }
 
+input:disabled, button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Theme picker inside the Theme tab */
 .theme-options { display: flex; gap: 8px; flex-wrap: wrap; }
 .theme-opt {
