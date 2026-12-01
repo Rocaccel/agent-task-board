@@ -1142,6 +1142,7 @@
   }
 
   function renderSettingsSystem() {
+    const remote = settingsView && settingsView.remote === true;
     const body = $('#settings-body');
     body.innerHTML = `
       <h3>System</h3>
@@ -1151,9 +1152,18 @@
           <span class="chip done">running</span>
           <span class="chip">boot ${esc(settingsBootId || '')}</span>
         </div>
-        <p class="hint">Restart the server from the General tab if a restart is needed.</p>
+        <p class="hint">Use the button below to restart the server.</p>
       </div>
+      ${!remote ? `
+      <div class="setting-row">
+        <label>Restart</label>
+        <button id="settings-restart-system" type="button">Restart server</button>
+        <p class="hint">The page will reload automatically once the server comes back.</p>
+      </div>
+      ` : ''}
     `;
+    const restartBtn = $('#settings-restart-system');
+    if (restartBtn) restartBtn.addEventListener('click', restartServer);
   }
 
   function renderSettings(baseDir, lanAccess, lanUrls, pin, remote) {
@@ -1245,12 +1255,10 @@
       <div class="settings-footer-actions">
         ${!remote ? '<button id="settings-save" type="button">Save</button>' : ''}
         <button id="settings-cancel" type="button" class="ghost">Cancel</button>
-        ${!remote ? '<button id="settings-restart" type="button" class="ghost">Restart server</button>' : ''}
       </div>
     `;
     const saveBtn = $('#settings-save');
     const cancelBtn = $('#settings-cancel');
-    const restartBtn = $('#settings-restart');
 
     if (saveBtn) {
       saveBtn.addEventListener('click', async () => {
@@ -1288,7 +1296,6 @@
       });
     }
     if (cancelBtn) cancelBtn.addEventListener('click', closeSettingsModal);
-    if (restartBtn) restartBtn.addEventListener('click', restartServer);
   }
 
   settingsModal.addEventListener('click', (e) => {
