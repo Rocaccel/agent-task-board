@@ -37,14 +37,30 @@ func Serve(cliPort int, cliBaseDir string) error {
 	gate := newPinGate(s.sessionSecret, s.currentPin)
 
 	mux := http.NewServeMux()
-	mux.Handle("/api/pin", makePinHandler(gate, s))
-	mux.Handle("/api/projects", makeProjectsHandler(s))
-	mux.Handle("/api/board", makeBoardHandler(gate, s))
-	mux.Handle("/api/config", makeConfigHandler(gate, s))
-	mux.Handle("/api/restart", makeRestartHandler(s, gate))
-	mux.Handle("/api/state", makeStateHandler(s))
-	mux.Handle("/events", makeSSEHandler(gate, s))
-	mux.Handle("/", makeStaticHandler(s))
+	mux.HandleFunc("/api/pin", func(w http.ResponseWriter, r *http.Request) {
+		makePinHandler(gate, s).ServeHTTP(w, r)
+	})
+	mux.HandleFunc("/api/projects", func(w http.ResponseWriter, r *http.Request) {
+		makeProjectsHandler(s).ServeHTTP(w, r)
+	})
+	mux.HandleFunc("/api/board", func(w http.ResponseWriter, r *http.Request) {
+		makeBoardHandler(gate, s).ServeHTTP(w, r)
+	})
+	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
+		makeConfigHandler(gate, s).ServeHTTP(w, r)
+	})
+	mux.HandleFunc("/api/restart", func(w http.ResponseWriter, r *http.Request) {
+		makeRestartHandler(s, gate).ServeHTTP(w, r)
+	})
+	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
+		makeStateHandler(s).ServeHTTP(w, r)
+	})
+	mux.HandleFunc("/events", func(w http.ResponseWriter, r *http.Request) {
+		makeSSEHandler(gate, s).ServeHTTP(w, r)
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		makeStaticHandler(s).ServeHTTP(w, r)
+	})
 
 	addr := fmt.Sprintf("%s:%d", listenHost(s.lanAccess), s.port)
 	server := &http.Server{
