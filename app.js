@@ -1017,6 +1017,7 @@
         lanAccess: res.lanAccess === true,
         lanUrls: res.lanUrls || [],
         pin: res.pin || '0000',
+        port: res.port,
         remote: res.remote === true,
       };
       renderSettingsTabs();
@@ -1105,7 +1106,7 @@
     } else if (tab === 'theme') {
       renderSettingsTheme();
     } else if (tab === 'lan') {
-      if (settingsView) renderSettingsLan(settingsView.lanAccess, settingsView.lanUrls, settingsView.pin);
+      if (settingsView) renderSettingsLan(settingsView.lanAccess, settingsView.lanUrls, settingsView.pin, settingsView.port);
     } else if (tab === 'system') {
       renderSettingsSystem();
     }
@@ -1216,7 +1217,7 @@
     });
   }
 
-  function renderSettingsLan(lanAccess, lanUrls, pin) {
+  function renderSettingsLan(lanAccess, lanUrls, pin, port) {
     const body = $('#settings-body');
     const remote = settingsView && settingsView.remote === true;
     if (remote) {
@@ -1241,6 +1242,10 @@
         </label>
         <p class="hint">Restart the server to apply a change to this setting.</p>
         <p class="hint">${addressesHint} ${urls}</p>
+      </div>
+      <div class="setting-row">
+        <label>Server port</label>
+        <p class="hint">${esc(port)}</p>
       </div>
       <div class="setting-row">
         <label for="pin-code">PIN code</label>

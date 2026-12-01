@@ -855,6 +855,7 @@ const server = http.createServer(async (req, res) => {
           baseDir: BASE_DIR,
           lanAccess: LAN_ACCESS,
           pin: currentPin,
+          port: PORT,
           lanUrls: lanAddresses().map((ip) => `http://${ip}:${PORT}/`),
           bootId: BOOT_ID,
           remote: !isLoopbackRequest(req),
