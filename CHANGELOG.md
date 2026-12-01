@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-01
+
 ### Changed
 
-- Ширина навигации настроек `#settings-nav` уменьшена на 20% (172px -> 138px).
-- Кнопка Restart server перенесена из общего подвала окна настроек во вкладку System; она не показывается на удалённом доступе (`app.js`).
+- Кнопка Restart server перенесена из общего подвала окна настроек во вкладку System; на удалённом доступе она не показывается (`app.js`).
+- Ширина навигации настроек `#settings-nav` уменьшена на 20% (172px -> 138px) (`app.js`, `todo.css`).
+- Добавлена закладка Lan перед System; в неё перенесены настройки доступа из сети: переключатель LAN и адреса сервера (`app.js`).
 
 ### Removed
 
@@ -121,7 +124,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.23.0
 [0.20.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.20.0
 [0.19.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.19.0
 [0.18.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.18.1

@@ -35,6 +35,7 @@
   const SETTINGS_TABS = [
     { id: 'general', label: 'General' },
     { id: 'theme', label: 'Theme' },
+    { id: 'lan', label: 'Lan' },
     { id: 'system', label: 'System' },
   ];
   const THEMES = {
@@ -1103,7 +1104,9 @@
       if (settingsView) renderSettings(settingsView.baseDir, settingsView.lanAccess, settingsView.lanUrls, settingsView.pin, settingsView.remote);
     } else if (tab === 'theme') {
       renderSettingsTheme();
-    } else {
+    } else if (tab === 'lan') {
+      if (settingsView) renderSettingsLan(settingsView.lanAccess, settingsView.lanUrls);
+    } else if (tab === 'system') {
       renderSettingsSystem();
     }
   }
@@ -1157,12 +1160,12 @@
       ${!remote ? `
       <div class="setting-row">
         <label>Restart</label>
-        <button id="settings-restart-system" type="button">Restart server</button>
+        <button id="settings-restart" type="button">Restart server</button>
         <p class="hint">The page will reload automatically once the server comes back.</p>
       </div>
       ` : ''}
     `;
-    const restartBtn = $('#settings-restart-system');
+    const restartBtn = $('#settings-restart');
     if (restartBtn) restartBtn.addEventListener('click', restartServer);
   }
 
@@ -1174,12 +1177,6 @@
       `;
       return;
     }
-    const urls = lanUrls.length
-      ? lanUrls.map((u) => `<code>${esc(u)}</code>`).join(' ')
-      : '<span class="muted">no network address found</span>';
-    const addressesHint = lanAccess
-      ? 'Open from another device:'
-      : 'After enabling, open from another device:';
     body.innerHTML = `
       <h3>General</h3>
       <div class="setting-row">
@@ -1200,20 +1197,11 @@
         </div>
         <p class="hint">4 digits. <code>0000</code> turns protection off. Other devices must enter this PIN. Applies at once.</p>
       </div>
-      <div class="setting-row">
-        <label class="check-row" for="lan-access">
-          <input id="lan-access" type="checkbox" ${lanAccess ? 'checked' : ''}>
-          <span>Allow access from the local network</span>
-        </label>
-        <p class="hint">Restart the server to apply a change to this setting.</p>
-        <p class="hint">${addressesHint} ${urls}</p>
-      </div>
       <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
     `;
     const input = $('#base-dir');
     const pinInput = $('#pin-code');
     const pinReveal = $('#pin-reveal');
-    const lanInput = $('#lan-access');
     const browseBtn = $('#browse-dir');
 
     pinReveal.addEventListener('click', () => {
@@ -1244,6 +1232,34 @@
       picker.click();
       document.body.removeChild(picker);
     });
+  }
+
+  function renderSettingsLan(lanAccess, lanUrls) {
+    const body = $('#settings-body');
+    const remote = settingsView && settingsView.remote === true;
+    if (remote) {
+      body.innerHTML = `
+        <p class="hint">Server settings are available only on the local machine.</p>
+      `;
+      return;
+    }
+    const urls = lanUrls.length
+      ? lanUrls.map((u) => `<code>${esc(u)}</code>`).join(' ')
+      : '<span class="muted">no network address found</span>';
+    const addressesHint = lanAccess
+      ? 'Open from another device:'
+      : 'After enabling, open from another device:';
+    body.innerHTML = `
+      <h3>Lan</h3>
+      <div class="setting-row">
+        <label class="check-row" for="lan-access">
+          <input id="lan-access" type="checkbox" ${lanAccess ? 'checked' : ''}>
+          <span>Allow access from the local network</span>
+        </label>
+        <p class="hint">Restart the server to apply a change to this setting.</p>
+        <p class="hint">${addressesHint} ${urls}</p>
+      </div>
+    `;
   }
 
   // Persistent action buttons shown on every settings tab, detached from

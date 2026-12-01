@@ -1190,21 +1190,29 @@ def main():
             page.wait_for_selector("#settings-modal", state="visible")
             check("settings button opens settings modal",
                   page.locator("#settings-modal").is_visible())
-            check("settings shows restart server button",
-                  page.locator("#settings-restart").is_visible())
-            check("settings shows LAN access toggle",
-                  page.locator("#lan-access").is_visible())
             check("settings shows vertical tab rail on the left",
                   page.locator("#settings-nav").is_visible())
             check("general tab is the default settings tab",
                   page.locator("#settings-tab-general").get_attribute("aria-selected") == "true")
+            check("general tab hides the restart server button",
+                  page.locator("#settings-restart").is_hidden())
+            check("general tab hides the LAN access toggle",
+                  page.locator("#lan-access").is_hidden())
             page.locator("#settings-tab-theme").click()
             page.wait_for_selector("#settings-body .theme-options", state="visible")
             check("theme tab renders the theme picker",
                   page.locator("#settings-body .theme-opt").count() == 2)
+            page.locator("#settings-tab-lan").click()
+            page.wait_for_selector("#settings-body #lan-access", state="visible")
+            check("lan tab renders the LAN access toggle",
+                  page.locator("#lan-access").is_visible())
+            check("lan tab is selected before system",
+                  page.locator("#settings-tab-lan").get_attribute("aria-selected") == "true")
             page.locator("#settings-tab-system").click()
             check("system tab renders the server status",
                   page.locator("#settings-body .chip.done").is_visible())
+            check("system tab shows the restart server button",
+                  page.locator("#settings-restart").is_visible())
             page.keyboard.press("Escape")
             page.wait_for_selector("#settings-modal", state="hidden")
             check("Escape closes settings modal",
