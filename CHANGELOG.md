@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-01
+
+### Changed
+
+- Расстояние между кнопками в футере окна настроек сделано таким же, как в модальном окне Confirm: 8 px (`todo.css`).
+
 ## [0.23.0] - 2026-12-01
 
 ### Changed
@@ -124,7 +130,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.23.1...HEAD
+[0.23.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.23.1
+[0.23.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.23.0
 [0.23.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.23.0
 [0.20.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.20.0
 [0.19.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.19.0
