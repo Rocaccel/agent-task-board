@@ -1061,12 +1061,18 @@
     btn.textContent = 'Restarting…';
     errorEl.hidden = true;
     try {
-      await api('/api/restart', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-      }, 'cannot restart server');
-      closeSettingsModal();
+      // Ask the server to restart: it spawns a detached child and exits.
+      // The old process exits ~50ms after sending the response, so the
+      // fetch can fail with a network error — that is expected.
+      try {
+        await api('/api/restart', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        }, 'cannot restart server');
+      } catch (err) {
+        if (!(err instanceof TypeError)) throw err;
+      }
       notice('Server restarting…', false, true);
       if (await waitForRestart(settingsBootId)) location.reload();
       else notice('Server did not come back after restart', true, true);

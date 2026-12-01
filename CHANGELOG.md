@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-01
+
+### Fixed
+
+- Перезапуск сервера из окна настроек: клиент не падал с сетевой ошибкой, когда старый процесс завершался до конца ответа, и ждал возврата сервера (`app.js`).
+
 ## [0.27.0] - 2026-12-01
 
 ### Changed
@@ -148,7 +154,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.27.1...HEAD
+[0.27.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.27.1
 [0.27.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.27.0
 [0.26.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.26.0
 [0.25.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.25.0
