@@ -14,7 +14,8 @@ import time
 import urllib.error
 import urllib.request
 
-PROJECT = pathlib.Path(__file__).resolve().parents[1]
+PROJECT = pathlib.Path(__file__).resolve().parents[2]
+GO_BINARY = PROJECT / "task-board.exe"
 PORT = 3013
 
 passed = failed = skipped = 0
@@ -99,7 +100,7 @@ def start_server(home):
                USERPROFILE=str(home),
                HOME=str(home),
                TODO_BASE_DIR=str(BASE))
-    srv = subprocess.Popen(["node", "server.js"], cwd=PROJECT, env=env,
+    srv = subprocess.Popen([str(GO_BINARY), "serve"], cwd=PROJECT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not wait_ready():
         srv.terminate()

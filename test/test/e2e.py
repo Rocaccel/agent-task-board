@@ -18,13 +18,14 @@ import urllib.request
 
 from playwright.sync_api import sync_playwright
 
-PROJECT = pathlib.Path(__file__).resolve().parents[1]
+PROJECT = pathlib.Path(__file__).resolve().parents[2]
+GO_BINARY = PROJECT / "task-board.exe"
 PORT = 3011
 BASE_URL = "http://localhost:%d/" % PORT
 # skill script ships in the repo (override with env SKILL_BOARD_PY to test
 # the installed copy)
 BOARD_PY = os.environ.get("SKILL_BOARD_PY") or str(
-    pathlib.Path(__file__).resolve().parents[1] /
+    pathlib.Path(__file__).resolve().parents[2] /
     "skill" / "task-board" / "scripts" / "board.py")
 
 CANON = """# Tasks
@@ -268,7 +269,7 @@ def main():
             shutil.rmtree(p, ignore_errors=True)
 
     env = dict(os.environ, PORT=str(PORT), MAX_SSE_CLIENTS="5")
-    srv = subprocess.Popen(["node", "server.js"], cwd=PROJECT, env=env,
+    srv = subprocess.Popen([str(GO_BINARY), "serve"], cwd=PROJECT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.0)
     try:

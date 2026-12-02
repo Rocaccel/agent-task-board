@@ -16,7 +16,8 @@ import urllib.request
 
 from playwright.sync_api import sync_playwright
 
-PROJECT = pathlib.Path(__file__).resolve().parents[1]
+PROJECT = pathlib.Path(__file__).resolve().parents[2]
+GO_BINARY = PROJECT / "task-board.exe"
 PORT = 3014
 NEW_PORT = 3015
 UI_PORT = 3016
@@ -103,7 +104,7 @@ cfg_file.write_text(json.dumps(
 env = dict(os.environ, USERPROFILE=str(home), HOME=str(home),
            TODO_BASE_DIR=str(BASE))
 env.pop("PORT", None)
-srv = subprocess.Popen(["node", "server.js"], cwd=PROJECT, env=env,
+srv = subprocess.Popen([str(GO_BINARY), "serve"], cwd=PROJECT, env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 new_pid = None
 try:

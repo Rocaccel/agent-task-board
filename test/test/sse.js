@@ -26,7 +26,8 @@ function restore() {
 }
 
 const req = http.get(
-  { host: 'localhost', port: 3000, path: '/events?project=' + encodeURIComponent(project) },
+  { host: 'localhost', port: Number(process.env.PORT) || 3000,
+    path: '/events?project=' + encodeURIComponent(project) },
   (res) => {
     if (res.statusCode !== 200) {
       console.log('FAIL connect | status ' + res.statusCode);

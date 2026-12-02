@@ -9,7 +9,8 @@ import urllib.parse
 
 from playwright.sync_api import sync_playwright
 
-PROJECT = str(pathlib.Path(__file__).resolve().parents[1])
+PROJECT = str(pathlib.Path(__file__).resolve().parents[2])
+GO_BINARY = str(pathlib.Path(PROJECT) / "task-board.exe")
 PORT = 3010
 FIXTURE = "# Tasks\n\n## Backlog\n- Reconnect probe @low\n"
 
@@ -28,7 +29,7 @@ def check(name, ok, detail=""):
 def start_server():
     env = dict(os.environ, PORT=str(PORT))
     return subprocess.Popen(
-        ["node", "server.js"], cwd=PROJECT, env=env,
+        [GO_BINARY, "serve"], cwd=PROJECT, env=env,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

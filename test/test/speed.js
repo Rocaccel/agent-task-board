@@ -9,7 +9,8 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 
-const PROJECT = path.join(__dirname, '..');
+const PROJECT = path.join(__dirname, '..', '..');
+const BINARY = path.join(PROJECT, process.platform === 'win32' ? 'task-board.exe' : 'task-board');
 const PORT = Number(process.env.SPEED_PORT) || 3013;
 const LOG = path.join(__dirname, 'speed.log');
 const BASE_DIR = path.join(os.homedir(), 'agent-task-board');
@@ -59,7 +60,7 @@ function api(method, p, body) {
 }
 
 function startServer() {
-  server = spawn('node', ['server.js'], {
+  server = spawn(BINARY, ['serve'], {
     cwd: PROJECT,
     env: Object.assign({}, process.env, { PORT: String(PORT) }),
     stdio: ['ignore', 'ignore', 'ignore'],

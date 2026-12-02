@@ -135,13 +135,33 @@ Go: 1.24+.
 - README, CHANGELOG, CI (матрица Windows/Linux/macOS).
 - `config.example.json`.
 
-### M6. Паритет — в прогрессе (68/69 API-тестов)
-Адаптирован test/api_go.py для запуска против task-board.exe.
-- 68/69 оригинальных тестов api.py проходят
-- Единственная неудача: "restarted server comes back with a new bootId"
-  (работает вручную, проблема скорее всего в таймингах subprocess в тестовой среде)
-- Остальные наборы (lan.py, port.py, e2e.py, reconnect.py, skill.py, sse, speed)
-  ещё предстоит адаптировать
+### M6. Паритет — выполнено
+Все оригинальные наборы адаптированы к запуску против `task-board.exe`
+и проходят:
+
+| Набор | Результат |
+|---|---|
+| `test/api_go.py` (порт `api.py`) | 69/69 |
+| `test/test/lan.py` | 18/18 |
+| `test/test/port.py` | 22/22 |
+| `test/test/e2e.py` | 137/137 |
+| `test/test/reconnect.py` | 4/4 |
+| `test/test/skill.py` | 64/65 (см. ниже) |
+| `test/test/sse.js` | 2/2 |
+| `test/test/speed.js` | 25/25 |
+
+Единственная неудача `skill.py` — проверка «installed skill copy matches the
+repo»: на этой машине установлена копия скилла от Node-версии, её `SKILL.md`
+упоминает `node server.js`. Это состояние установки, а не порт: после
+установки скилла из Go-репозитория проверка станет зелёной.
+
+Исправлено в ходе M6:
+- перезапуск повторяет исходный argv, а не подставляет текущие порт и папку;
+- `POST /api/config` не меняет стартовые порт и папку до перезапуска;
+- строгая проверка `port` (целое число, не строка и не bool);
+- `isLoopbackIP` понимает `::1` без порта;
+- `MAX_SSE_CLIENTS` из окружения;
+- stall-таймер чтения тела, `restartRequired`, `remoteAddr`, `ensureGlobalProject`.
 
 ### M7. Доводка — запланировано
 - go vet, go test -race

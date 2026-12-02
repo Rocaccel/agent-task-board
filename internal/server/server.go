@@ -33,10 +33,16 @@ import (
 const (
 	// MAX_BODY caps a single request body (1 MiB, matching the original).
 	MAX_BODY = 1 << 20
-	// MAX_SSE_CLIENTS is the live-SSE ceiling. Every connection pins a
-	// folder watcher and a socket.
-	maxSSEClients = 64
 )
+
+// maxSSEClients is the live-SSE ceiling. Every connection pins a folder
+// watcher and a socket. MAX_SSE_CLIENTS overrides it, like the original.
+var maxSSEClients = func() int {
+	if n := config.ParsePort(os.Getenv("MAX_SSE_CLIENTS")); n > 0 {
+		return n
+	}
+	return 64
+}()
 
 var (
 	// BOOT_ID identifies this process instance; the UI waits for a new
@@ -449,17 +455,14 @@ func serveStatic(w http.ResponseWriter, pathname string) {
 	w.Write(data)
 }
 
-// isLoopbackIP reports whether addr is a loopback address.
+// isLoopbackIP reports whether addr is a loopback address, matching the
+// original: only the three forms Node sees on a local socket count.
 func isLoopbackIP(addr string) bool {
 	host := addr
-	if cut := strings.LastIndex(addr, ":"); cut != -1 {
-		host = addr[:cut]
+	if h, _, err := net.SplitHostPort(addr); err == nil {
+		host = h
 	}
-	if host == "127.0.0.1" || host == "::1" || host == "::ffff:127.0.0.1" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	return host == "127.0.0.1" || host == "::1" || host == "::ffff:127.0.0.1"
 }
 
 // readCookie extracts a single cookie value from the Cookie header.

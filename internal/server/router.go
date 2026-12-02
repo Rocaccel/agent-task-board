@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -560,19 +561,20 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				lanAccess = v.(bool)
 			}
 			pin := s.currentPin
-			if v, ok := body["pin"].(string); ok {
-				pin = strings.TrimSpace(v)
-				if !isFourDigitPin(pin) {
+			if raw, ok := body["pin"]; ok {
+				v, isString := raw.(string)
+				if !isString || !isFourDigitPin(strings.TrimSpace(v)) {
 					return &httpError{400, "pin must be 4 digits"}
 				}
+				pin = strings.TrimSpace(v)
 			}
 			port := s.portFromCfg
-			if v, ok := body["port"].(float64); ok {
-				n := int(v)
-				if n < 1 || n > 65535 {
+			if raw, ok := body["port"]; ok {
+				f, isNum := raw.(float64)
+				if !isNum || f != math.Trunc(f) || f < 1 || f > 65535 {
 					return &httpError{400, "port must be an integer from 1 to 65535"}
 				}
-				port = n
+				port = int(f)
 			}
 			resolved := dir
 			resolved = strings.ReplaceAll(resolved, "%USERPROFILE%", s.cfg.Home())
@@ -676,7 +678,7 @@ func makeRestartHandler(s *startup, gate *pinGate) handlerFunc {
 		if _, err := readJsonBody(r); err != nil {
 			return err
 		}
-		cmd := restartCommand(s)
+		cmd := restartCommand()
 		cmd.Env = append(os.Environ(), "TB_RESTART_WAIT=1")
 		if err := cmd.Start(); err != nil {
 			return err
