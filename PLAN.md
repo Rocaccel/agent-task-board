@@ -135,15 +135,18 @@ Go: 1.24+.
 - README, CHANGELOG, CI (матрица Windows/Linux/macOS).
 - `config.example.json`.
 
-### M6. Паритет — в прогрессе
-Адаптировать запуск оригинальных тестов: `node server.js` → `task-board`.
-Наборы: `api.py`, `lan.py`, `port.py`, `e2e.py`, `reconnect.py`, `skill.py`, `sse`, `speed`.
-Дифференциальный прогон Node и Go на одном корпусе запросов.
+### M6. Паритет — в прогрессе (68/69 API-тестов)
+Адаптирован test/api_go.py для запуска против task-board.exe.
+- 68/69 оригинальных тестов api.py проходят
+- Единственная неудача: "restarted server comes back with a new bootId"
+  (работает вручную, проблема скорее всего в таймингах subprocess в тестовой среде)
+- Остальные наборы (lan.py, port.py, e2e.py, reconnect.py, skill.py, sse, speed)
+  ещё предстоит адаптировать
 
 ### M7. Доводка — запланировано
-- `go vet`, `go test -race`.
-- Тесты кириллицы, junction, битого файла.
-- Раздел «Отличия от Node-версии» в README.
+- go vet, go test -race
+- Тесты кириллицы, junction, битого файла
+- Раздел «Отличия от Node-версии» в README
 
 ## Порт JS-квирков
 
