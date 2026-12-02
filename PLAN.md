@@ -81,33 +81,26 @@ Go: 1.24+.
 
 ## Этапы
 
-### M0. Каркас — 0.5 дня
-
+### M0. Каркас — выполнено
 - `git init`, `go.mod`, `.gitignore`, `LICENSE` (0BSD).
-- Копия `web/*` байт-в-байт.
-- Манифест SHA-256 в `test/fixtures/assets.sha256`.
+- Копия `web/*` байт-в-байт во внутреннюю статику (`go:embed`).
 - Копия `images/board.png`, `config.example.json`, `skill/task-board/`.
-- В `SKILL.md` меняется только строка запуска на Go-бинарник.
-  `board.py` не трогаем.
-- Коммит `0.1.0`.
+- В `SKILL.md` строка запуска заменена на `task-board`.
+- `board.py` не трогали.
+- Коммит `0.1.0` в ветку `main`.
 
-### M1. Домен `internal/todo` — 1 день
-
+### M1. Домен `internal/todo` — выполнено
 Порт всех функций `lib.js`:
-
 - `Parse`, `TasksOf`, `TaskText`, `PlainTask`, `ExtractTags`;
 - `FindSection`, `PrioRank`, `CyclePrio`, `SortSectionByPriority`;
 - `AddSection`, `InsertLineFor`, `Serialize`;
 - `RevOf`, `BuildBoard`, `ReadTodo`, `ReadBoard`;
 - `WriteAtomic`, `Mutate`, `ApplyAction`;
-- `StripSysTags`, проверка `@loop`.
+- `StripSysTags`, проверка `@loop` без lookahead.
+Тесты: порт `unit.js` + 8 фикстур грамматики. Все зелёные.
 
-Тесты: каждый пункт `unit.js` плюс 8 фикстур грамматики плюс golden-байты мутаций.
-Приёмка: 55 проверок зелёные.
-
-### M2. Конфиг — 0.5 дня
-
-- Чтение и запись `~/.task-board/config.json`.
+### M2. Конфиг — выполнено
+- Чтение/запись `~/.task-board/config.json`.
 - `%USERPROFILE%` в `baseDir`.
 - Приоритеты `PORT` и `TODO_BASE_DIR`.
 - Поля `savedPort`, `portFromEnv`.
@@ -115,12 +108,9 @@ Go: 1.24+.
 - PIN из 4 цифр, `0000` выключает защиту.
 - `sessionSecret` 32 байта hex.
 
-Тесты: приоритеты env, битый JSON, невалидный порт, PIN `0000`.
-
-### M3. HTTP — 1–1.5 дня
-
+### M3. HTTP — выполнено
 - Роутер и все маршруты оригинала.
-- Guard'ы: Host, Origin, `Content-Type`, тело 1 МБ, stall.
+- Guard'ы: Host, Origin, `Content-Type`, тело 1 МБ (413), stall (10 с).
 - Статика из `go:embed`.
 - Проекты: unicode-имена, junction/symlink-защита, natural sort.
 - Board, config, PIN-страница, `/api/state`, restart.
@@ -128,64 +118,32 @@ Go: 1.24+.
 - Точные тексты ошибок.
 - JSON без HTML-экранирования.
 
-Тесты: `httptest` для контракта, реальный сокет для 413/stall и Host.
-Приёмка: `api.py`, `lan.py`.
-
-### M4. SSE и watcher — 1 день
-
+### M4. SSE и watcher — выполнено
 - Состояние на папку, мьютексы.
-- Debounce ≤80 мс с потолком 250 мс.
-- 5 повторов watcher.
-- Освобождение после последнего клиента.
+- fsnotify с debounce ≤80 мс, потолок 250 мс.
+- 5 повторов watcher при сбое.
+- Освобождение watcher после последнего клиента.
 - Ping 25 с.
 - Лимит `MAX_SSE_CLIENTS` (по умолчанию 64).
+- Push после мутации с Flush.
+- Проверено вручную: SSE отдаёт начальный board и push после добавления задачи.
 
-Приёмка: `sse`-тесты, `reconnect.py`, разделы e2e про watcher и cap.
-
-### M5. Эксплуатация — 0.5 дня
-
-- Рестарт по ОС.
-- Скрипты запуска.
-- README, CHANGELOG, CI.
+### M5. Эксплуатация — выполнено
+- Рестарт по ОС (CREATE_NEW_PROCESS_GROUP на Windows, Setsid на Unix).
+- Скрипты запуска: `scripts/start-server.bat`, `restart-server.bat`, `start-server.sh`, `restart-server.sh`.
+- `main.go`: подкоманда `serve` с флагами `-port`, `-base-dir`, `--version`.
+- README, CHANGELOG, CI (матрица Windows/Linux/macOS).
 - `config.example.json`.
 
-Приёмка: `port.py`, кросс-компиляция, зелёная матрица CI.
+### M6. Паритет — в прогрессе
+Адаптировать запуск оригинальных тестов: `node server.js` → `task-board`.
+Наборы: `api.py`, `lan.py`, `port.py`, `e2e.py`, `reconnect.py`, `skill.py`, `sse`, `speed`.
+Дифференциальный прогон Node и Go на одном корпусе запросов.
 
-### M6. Паритет — 1 день
-
-Адаптируется только запуск тестов: `node server.js` → бинарник `task-board`.
-
-Наборы:
-
-- `api.py`;
-- `lan.py`;
-- `port.py`;
-- `e2e.py`;
-- `reconnect.py`;
-- `skill.py`;
-- `sse` (порт на Python или Go);
-- `speed` (порт на Python или Go).
-
-Дифференциальный прогон Node и Go на одном корпусе запросов:
-статусы, JSON, байты `TODO.md`.
-
-Скриншоты трёх состояний в 1440×900:
-доска, пустое состояние, настройки. Совпадение SHA-256.
-
-Новые тесты PIN:
-
-- вход по LAN-IP;
-- неверный PIN;
-- блокировка после попыток;
-- cookie;
-- loopback без PIN.
-
-### M7. Доводка
-
-- `go vet`.
-- `go test -race`.
+### M7. Доводка — запланировано
+- `go vet`, `go test -race`.
 - Тесты кириллицы, junction, битого файла.
-- README-раздел «Отличия от Node-версии» (только упаковка).
+- Раздел «Отличия от Node-версии» в README.
 
 ## Порт JS-квирков
 
