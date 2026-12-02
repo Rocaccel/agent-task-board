@@ -2,6 +2,8 @@
 /bin/
 /task-board
 /task-board.exe
+/release/
+/skill/
 
 # Go test artifacts
 *.test
