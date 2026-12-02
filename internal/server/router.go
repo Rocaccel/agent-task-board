@@ -54,6 +54,9 @@ func Serve(cliPort int, cliBaseDir string) error {
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		makeStateHandler(s).ServeHTTP(w, r)
 	})
+	mux.HandleFunc("/api/pick-folder", func(w http.ResponseWriter, r *http.Request) {
+		makePickFolderHandler().ServeHTTP(w, r)
+	})
 	mux.HandleFunc("/events", func(w http.ResponseWriter, r *http.Request) {
 		makeSSEHandler(gate, s).ServeHTTP(w, r)
 	})

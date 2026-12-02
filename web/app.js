@@ -1308,27 +1308,22 @@
     const input = $('#base-dir');
     const browseBtn = $('#browse-dir');
 
-    // Folder picker using webkitdirectory (Chromium/Edge). The browser does
-    // not expose the picked folder's absolute path, so the value lands on the
-    // input as the first file's path with its file name stripped — the user
-    // can still edit the path afterwards.
-    browseBtn.addEventListener('click', () => {
-      const picker = document.createElement('input');
-      picker.type = 'file';
-      picker.webkitdirectory = true;
-      picker.style.display = 'none';
-      picker.addEventListener('change', () => {
-        const file = picker.files && picker.files[0];
-        const rel = file ? file.webkitRelativePath : '';
-        const dir = rel && rel.includes('/') ? rel.split('/').slice(0, -1).join('/') : '';
-        if (dir) {
-          input.value = dir;
+    // Native folder picker served by the server: returns the absolute path of
+    // the chosen folder (the browser picker exposes only a relative path).
+    browseBtn.addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/pick-folder');
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'folder picker failed');
+        }
+        if (data.path) {
+          input.value = data.path;
           input.focus();
         }
-      });
-      document.body.appendChild(picker);
-      picker.click();
-      document.body.removeChild(picker);
+      } catch (err) {
+        showSettingsError(err.message);
+      }
     });
   }
 
