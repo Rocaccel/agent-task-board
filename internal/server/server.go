@@ -59,13 +59,13 @@ func randBytes(n int) []byte {
 
 // PIN gate constants, matching the original.
 const (
-	pinCookie      = "tb_pin"
-	pinTTLMS       = 30 * 24 * 60 * 60 * 1000
-	pinMaxAge      = pinTTLMS / 1000
-	pinMaxHits     = 5
-	pinBlockAfter  = 10
-	pinBlockMS     = 5 * 60 * 1000
-	pinWindowMS    = 60 * 1000
+	pinCookie     = "tb_pin"
+	pinTTLMS      = 30 * 24 * 60 * 60 * 1000
+	pinMaxAge     = pinTTLMS / 1000
+	pinMaxHits    = 5
+	pinBlockAfter = 10
+	pinBlockMS    = 5 * 60 * 1000
+	pinWindowMS   = 60 * 1000
 )
 
 // ---------- startup configuration ----------
@@ -273,8 +273,8 @@ func (g *pinGate) hasSession(cookieHeader string) bool {
 var loopbackNames = map[string]bool{"localhost": true, "127.0.0.1": true, "[::1]": true}
 
 var lanNamesCache struct {
-	mu sync.Mutex
-	at int64
+	mu    sync.Mutex
+	at    int64
 	names map[string]bool
 }
 
@@ -392,9 +392,9 @@ var (
 )
 
 type errorEntry struct {
-	Kind  string `json:"kind"`
+	Kind   string `json:"kind"`
 	Detail string `json:"detail"`
-	At    int64  `json:"at"`
+	At     int64  `json:"at"`
 }
 
 const maxErrors = 20

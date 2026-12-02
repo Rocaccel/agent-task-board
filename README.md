@@ -5,7 +5,8 @@
 Go-порт [agent-task-board](https://github.com/Rocaccel/agent-task-board) 0.29.1.
 Поведение, HTTP API и интерфейс совпадают с оригиналом.
 
-**v0.1.0** — порт идёт. Требования и этапы — в [PLAN.md](PLAN.md).
+**v0.1.3** — порт завершён: оригинальные наборы тестов проходят на Go-бинарнике.
+Требования и этапы — в [PLAN.md](PLAN.md).
 
 ## Сборка
 
@@ -49,3 +50,24 @@ POSIX: `scripts/start-server.sh`, `scripts/restart-server.sh`
 ## Платформы
 
 Windows, Linux, macOS. Сборка без cgo: `GOOS=windows go build` и т.д.
+
+## Тесты
+
+- `go test ./...` — домен и серверные помощники.
+- `python test/api_go.py` — HTTP API (69 проверок).
+- `python test/test/lan.py`, `port.py`, `e2e.py`, `reconnect.py`, `skill.py`.
+- `node test/test/sse.js <project>` — SSE, сервер должен уже работать.
+- `node test/test/speed.js` — скорость; сервер поднимает сам.
+
+Перед запуском Python-наборов соберите `task-board.exe` в корне репозитория.
+
+## Отличия от Node-версии
+
+Поведение, HTTP API и интерфейс совпадают. Отличия только в реализации:
+
+- Один статический бинарник со встроенной статикой; Node и npm не нужны.
+- Перезапуск запускает тот же исполняемый файл с теми же аргументами.
+- Конфиг и `TODO.md` общие с Node-версией: версии можно менять местами.
+- Junction в Windows считается ссылкой: проект за его пределами не читается
+  и не удаляется.
+- `go test -race` идёт на Linux и macOS. На Windows для него нужен cgo.

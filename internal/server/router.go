@@ -524,15 +524,15 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				}
 			}
 			return sendJSON(w, 200, map[string]any{
-				"baseDir":       s.baseDir,
-				"lanAccess":     s.lanAccess,
-				"pin":           s.currentPin,
-				"port":          s.port,
-				"savedPort":     savedPort,
-				"portFromEnv":   s.portFromEnv,
-				"lanUrls":       lanUrls(s.port),
-				"bootId":        bootID,
-				"remote":        !isLoopbackIP(remoteAddr(r)),
+				"baseDir":     s.baseDir,
+				"lanAccess":   s.lanAccess,
+				"pin":         s.currentPin,
+				"port":        s.port,
+				"savedPort":   savedPort,
+				"portFromEnv": s.portFromEnv,
+				"lanUrls":     lanUrls(s.port),
+				"bootId":      bootID,
+				"remote":      !isLoopbackIP(remoteAddr(r)),
 			})
 		}
 		if r.Method == http.MethodPost {

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-02
+
+### Added
+
+- Go-тесты: битый UTF-8 (замена U+FFFD), кириллица в доске и в имени
+  проекта, junction за пределами папки проектов, порядок и скрытые папки
+  в списке проектов.
+- CI на Linux прогоняет `go test -race`.
+
+### Changed
+
+- README: раздел «Тесты» и «Отличия от Node-версии».
+
 ## [0.1.2] - 2026-12-02
 
 ### Added

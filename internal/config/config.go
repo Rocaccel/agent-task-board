@@ -20,10 +20,10 @@ import (
 // Store is the user settings file. The raw map keeps unknown keys so a save
 // does not drop settings another version wrote.
 type Store struct {
-	Dir   string
-	File  string
-	raw   map[string]any
-	home  string
+	Dir  string
+	File string
+	raw  map[string]any
+	home string
 }
 
 // Load reads the settings file. A missing or broken file is an empty config,
