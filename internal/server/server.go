@@ -17,13 +17,14 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/Rocaccel/agent-task-board-go/internal/config"
@@ -31,15 +32,18 @@ import (
 )
 
 const (
-	// MAX_BODY caps a single request body (1 MiB, matching the original).
-	MAX_BODY = 1 << 20
+	// MAX_BODY caps a single request body (1e6 bytes, matching the original).
+	MAX_BODY = 1000000
 )
 
 // maxSSEClients is the live-SSE ceiling. Every connection pins a folder
-// watcher and a socket. MAX_SSE_CLIENTS overrides it, like the original.
-var maxSSEClients = func() int {
-	if n := config.ParsePort(os.Getenv("MAX_SSE_CLIENTS")); n > 0 {
-		return n
+// watcher and a socket. MAX_SSE_CLIENTS overrides it, like the original:
+// Number(env) || 64, so a negative value refuses every stream.
+var maxSSEClients = func() float64 {
+	if raw := os.Getenv("MAX_SSE_CLIENTS"); raw != "" {
+		if n, err := strconv.ParseFloat(strings.TrimSpace(raw), 64); err == nil && n != 0 {
+			return n
+		}
 	}
 	return 64
 }()
@@ -109,7 +113,9 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 	lanAccess := cfg.LanAccess()
 	currentPin := cfg.Pin()
 	sessionSecret := cfg.SessionSecret()
-	if sessionSecret == "" && currentPin != "0000" {
+	if sessionSecret == "" {
+		// The original generates a secret on every start and only persists it
+		// when the settings are saved.
 		sessionSecret = hex.EncodeToString(randBytes(32))
 	}
 
@@ -127,17 +133,16 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 }
 
 // ensureGlobalProject creates the default project at startup, matching the
-// original. It is non-fatal: a failure is logged and the first request can
-// still create it.
+// original: only a missing folder is created. An existing folder keeps
+// whatever board file it has, even none.
 func (s *startup) ensureGlobalProject() {
 	_ = os.MkdirAll(s.baseDir, 0o755)
-	_ = os.MkdirAll(s.globalPath, 0o755)
-	todoPath := filepath.Join(s.globalPath, todo.FileNames[0])
-	if _, err := os.Stat(todoPath); err == nil {
+	if _, err := os.Stat(s.globalPath); err == nil {
 		return
 	}
-	canonical := todo.CanonicalText()
-	if err := os.WriteFile(todoPath, []byte(canonical), 0o666); err != nil {
+	_ = os.MkdirAll(s.globalPath, 0o755)
+	todoPath := filepath.Join(s.globalPath, todo.FileNames[0])
+	if err := os.WriteFile(todoPath, []byte(todo.CanonicalText()), 0o666); err != nil {
 		logError("startup", "global project: "+err.Error())
 	}
 }
@@ -166,13 +171,26 @@ func newPinGate(secret, pin string) *pinGate {
 }
 
 func (g *pinGate) required(ip string, hasSession bool) bool {
-	if g.pin == "0000" {
+	if g.currentPin() == "0000" {
 		return false
 	}
 	if isLoopbackIP(ip) {
 		return false
 	}
 	return !hasSession
+}
+
+// setPin applies a new PIN at once, like the original mutating currentPin.
+func (g *pinGate) setPin(pin string) {
+	g.mu.Lock()
+	g.pin = pin
+	g.mu.Unlock()
+}
+
+func (g *pinGate) currentPin() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.pin
 }
 
 func (g *pinGate) blocked(ip string) bool {
@@ -233,7 +251,7 @@ func (g *pinGate) verify(ip string, given string) (string, *httpError) {
 	if g.blocked(ip) {
 		return "", &httpError{429, "too many attempts, try again later"}
 	}
-	if !constantTimeCompare(given, g.pin) {
+	if !constantTimeCompare(given, g.currentPin()) {
 		g.recordFailure(ip)
 		return "", &httpError{401, "wrong PIN"}
 	}
@@ -246,7 +264,7 @@ func (g *pinGate) verify(ip string, given string) (string, *httpError) {
 
 func (g *pinGate) signPin(expires int64) string {
 	mac := hmac.New(sha256.New, []byte(g.secret))
-	mac.Write([]byte("tb-pin:" + g.pin + ":" + strconv.FormatInt(expires, 10)))
+	mac.Write([]byte("tb-pin:" + g.currentPin() + ":" + strconv.FormatInt(expires, 10)))
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
@@ -337,28 +355,20 @@ func allowedHostNames(port int) map[string]bool {
 func isAllowedHost(host string, port int) bool {
 	value := strings.ToLower(host)
 	cut := strings.LastIndex(value, ":")
-	var name string
 	if cut == -1 {
-		name = value
-	} else {
-		name = value[:cut]
+		return false
 	}
-	return allowedHostNames(port)[name]
+	name := value[:cut]
+	gotPort := value[cut+1:]
+	return gotPort == strconv.Itoa(port) && allowedHostNames(port)[name]
 }
 
 func isAllowedOrigin(origin string, port int) bool {
-	if !strings.HasPrefix(origin, "http://") {
+	u, err := url.Parse(origin)
+	if err != nil {
 		return false
 	}
-	rest := origin[len("http://"):]
-	cut := strings.IndexAny(rest, "/?#")
-	var host string
-	if cut == -1 {
-		host = rest
-	} else {
-		host = rest[:cut]
-	}
-	return isAllowedHost(host, port)
+	return strings.EqualFold(u.Scheme, "http") && isAllowedHost(u.Host, port)
 }
 
 // ---------- errors ----------
@@ -370,20 +380,87 @@ type httpError struct {
 
 func (e *httpError) Error() string { return e.message }
 
+// errNullBody mirrors the original reading a field of a null JSON body: the
+// outer handler answers 500.
+var errNullBody = errors.New("cannot read properties of null")
+
+// userProfileRe matches the %USERPROFILE% placeholder case-insensitively,
+// like the original's /%USERPROFILE%/gi.
+var userProfileRe = regexp.MustCompile(`(?i)%USERPROFILE%`)
+
+// osErrCode maps a filesystem error to the Node-style errno the original
+// prints as err.code.
+func osErrCode(err error) string {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "ENOENT"
+	case errors.Is(err, fs.ErrPermission):
+		return "EACCES"
+	case errors.Is(err, fs.ErrExist):
+		return "EEXIST"
+	}
+	var errno syscall.Errno
+	if errors.As(err, &errno) {
+		switch errno {
+		case syscall.ENOTDIR:
+			return "ENOTDIR"
+		case syscall.ENOSPC:
+			return "ENOSPC"
+		case syscall.EROFS:
+			return "EROFS"
+		}
+	}
+	return "EIO"
+}
+
 // ---------- live state ----------
 
+// sseClient is one live SSE stream. Its mutex serializes writes: the ping
+// loop and a broadcast can touch the same ResponseWriter from two goroutines,
+// and a ResponseWriter is not safe for concurrent use.
+type sseClient struct {
+	w    http.ResponseWriter
+	mu   sync.Mutex
+	dead bool
+}
+
+// write sends one SSE chunk and flushes it. A failed write marks the client
+// dead so later broadcasts skip it.
+func (c *sseClient) write(text string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.dead {
+		return false
+	}
+	// A suspended client must not block a broadcast for long.
+	_ = http.NewResponseController(c.w).SetWriteDeadline(time.Now().Add(2 * time.Second))
+	if _, err := io.WriteString(c.w, text); err != nil {
+		c.dead = true
+		return false
+	}
+	if f, ok := c.w.(http.Flusher); ok {
+		f.Flush()
+	}
+	return true
+}
+
 type folderState struct {
-	clients      map[http.ResponseWriter]bool
+	// mu guards every field below. statesMu guards the states map and the
+	// insertion order only; take statesMu first when both are needed.
+	mu           sync.Mutex
+	clients      map[*sseClient]bool
 	watcher      *watcherHandle
 	lastContent  string
 	timer        *time.Timer
 	retries      int
 	watchRetries int
 	firstEvent   int64
+	notifySeq    int64
 }
 
 var (
 	states        = make(map[string]*folderState)
+	stateOrder    []string
 	statesMu      sync.RWMutex
 	sseClients    int
 	sseClientsMu  sync.Mutex
@@ -394,7 +471,6 @@ var (
 type errorEntry struct {
 	Kind   string `json:"kind"`
 	Detail string `json:"detail"`
-	At     int64  `json:"at"`
 }
 
 const maxErrors = 20
@@ -406,7 +482,7 @@ func logError(kind, detail string) {
 	line := kind + ": " + detail
 	fmt.Fprintln(os.Stderr, line)
 	recentErrorsM.Lock()
-	recentErrors = append(recentErrors, errorEntry{Kind: kind, Detail: detail, At: time.Now().UnixMilli()})
+	recentErrors = append(recentErrors, errorEntry{Kind: kind, Detail: detail})
 	if len(recentErrors) > maxErrors {
 		recentErrors = recentErrors[1:]
 	}
@@ -495,11 +571,9 @@ func isGlobalProject(baseDir, globalPath, name string) bool {
 	if err != nil {
 		return false
 	}
-	// Case-insensitive comparison on Windows (matches Node.js behavior)
-	if runtime.GOOS == "windows" {
-		return strings.EqualFold(filepath.Clean(p), filepath.Clean(globalPath))
-	}
-	return filepath.Clean(p) == filepath.Clean(globalPath)
+	// The original lowercases both resolved paths on every platform: a case
+	// variant must never reach the global folder.
+	return strings.EqualFold(filepath.Clean(p), filepath.Clean(globalPath))
 }
 
 // assertProjectDirectory checks that p is a real directory inside baseDir,

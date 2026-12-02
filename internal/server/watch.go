@@ -14,6 +14,19 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
+// debounceWait returns the trailing delay for a burst, capped at 250 ms past
+// its first event: max(0, min(80, 250 - elapsed)).
+func debounceWait(elapsed int64) time.Duration {
+	wait := int64(sseDebounceMax) - elapsed
+	if wait > sseDebounceMS {
+		wait = sseDebounceMS
+	}
+	if wait < 0 {
+		wait = 0
+	}
+	return time.Duration(wait) * time.Millisecond
+}
+
 // startWatch arms an fsnotify watcher on a folder. Drive roots are never
 // watched: they fire on every disk write.
 func startWatch(folder string, st *folderState) {
@@ -30,8 +43,10 @@ func startWatch(folder string, st *folderState) {
 		retryWatch(folder, st, err)
 		return
 	}
+	st.mu.Lock()
 	st.watcher = &watcherHandle{watcher: watcher, folder: folder}
 	st.watchRetries = 0
+	st.mu.Unlock()
 
 	go func() {
 		for {
@@ -43,30 +58,34 @@ func startWatch(folder string, st *folderState) {
 				if !strings.HasSuffix(event.Name, filepath.Base(todo.FileNames[0])) {
 					continue
 				}
-				st.watchRetries = 0
 				now := time.Now().UnixMilli()
+				st.mu.Lock()
+				st.watchRetries = 0
 				if st.firstEvent == 0 {
 					st.firstEvent = now
 				}
-				// Trailing debounce, capped at 250 ms past the first event.
-				wait := int64(sseDebounceMS)
-				if elapsed := now - st.firstEvent; elapsed < sseDebounceMax {
-					wait = sseDebounceMax - elapsed
-					if wait < sseDebounceMS {
-						wait = sseDebounceMS
-					}
-				}
+				wait := debounceWait(now - st.firstEvent)
 				if st.timer != nil {
 					st.timer.Stop()
 				}
-				st.timer = time.AfterFunc(time.Duration(wait)*time.Millisecond, func() {
+				st.timer = time.AfterFunc(wait, func() {
 					notifyIfChanged(folder, st)
 				})
+				st.mu.Unlock()
 			case err, ok := <-watcher.Errors:
 				if !ok {
 					return
 				}
+				// Close the dead watcher so its goroutine and OS handle do not
+				// linger while the retry arms a fresh one.
+				_ = watcher.Close()
+				st.mu.Lock()
+				if st.watcher != nil && st.watcher.watcher == watcher {
+					st.watcher = nil
+				}
+				st.mu.Unlock()
 				retryWatch(folder, st, err)
+				return
 			}
 		}
 	}()
@@ -74,49 +93,50 @@ func startWatch(folder string, st *folderState) {
 
 // retryWatch re-arms a dead watcher a few times while clients remain.
 func retryWatch(folder string, st *folderState, err error) {
-	st.watcher = nil
-	logError("watch", folder+" "+err.Error())
-	statesMu.RLock()
+	st.mu.Lock()
 	clients := len(st.clients)
 	retries := st.watchRetries
-	statesMu.RUnlock()
+	st.mu.Unlock()
+	logError("watch", folder+" "+err.Error())
 	if clients == 0 || retries >= 5 {
 		return
 	}
-	statesMu.Lock()
+	st.mu.Lock()
 	st.watchRetries = retries + 1
-	statesMu.Unlock()
 	delay := 250 * time.Duration(st.watchRetries) * time.Millisecond
 	if st.timer != nil {
 		st.timer.Stop()
 	}
 	st.timer = time.AfterFunc(delay, func() {
-		statesMu.RLock()
-		current := states[folder] == st
-		statesMu.RUnlock()
-		if current {
+		if lookupFolder(folder) == st {
 			startWatch(folder, st)
 		}
 	})
+	st.mu.Unlock()
 }
 
 // notifyIfChanged re-reads the file and broadcasts when content changed.
 func notifyIfChanged(folder string, st *folderState) {
-	statesMu.RLock()
-	current := states[folder] == st
-	statesMu.RUnlock()
-	if !current {
-		return
+	if lookupFolder(folder) != st {
+		return // released while the event was queued
 	}
+	// Sequence guard: if a newer read starts while this one is in flight, the
+	// older snapshot must not overwrite lastContent or push a stale board.
+	st.mu.Lock()
+	st.notifySeq++
+	seq := st.notifySeq
+	st.mu.Unlock()
+
 	content, err := todo.ReadTodo(folder)
 	if err != nil {
-		statesMu.Lock()
+		st.mu.Lock()
+		if seq != st.notifySeq {
+			st.mu.Unlock()
+			return
+		}
 		retries := st.retries
-		statesMu.Unlock()
 		if retries < 5 {
-			statesMu.Lock()
 			st.retries = retries + 1
-			statesMu.Unlock()
 			if st.timer != nil {
 				st.timer.Stop()
 			}
@@ -124,21 +144,28 @@ func notifyIfChanged(folder string, st *folderState) {
 				notifyIfChanged(folder, st)
 			})
 		}
+		st.mu.Unlock()
 		return
 	}
-	statesMu.Lock()
+	st.mu.Lock()
+	if seq != st.notifySeq {
+		st.mu.Unlock()
+		return
+	}
 	st.retries = 0
 	st.firstEvent = 0
-	statesMu.Unlock()
-	if content != nil && *content == st.lastContent {
-		return
-	}
-	if content == nil && st.lastContent == "" {
-		return
-	}
-	st.lastContent = ""
+	last := st.lastContent
 	if content != nil {
 		st.lastContent = *content
+	} else {
+		st.lastContent = ""
+	}
+	st.mu.Unlock()
+	if content != nil && *content == last {
+		return
+	}
+	if content == nil && last == "" {
+		return
 	}
 	board, err := todo.ReadBoard(folder)
 	if err != nil {

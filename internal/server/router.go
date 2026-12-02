@@ -65,7 +65,7 @@ func Serve(cliPort int, cliBaseDir string) error {
 	fmt.Println("Task Board: http://" + addr + "/")
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           mux,
+		Handler:           pinMiddleware(gate, s, mux),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	// EADDRINUSE retry: a restarted child may reach the port before the old
@@ -144,9 +144,14 @@ func respondWithError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func sendJSON(w http.ResponseWriter, status int, v any) error {
+	body, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
-	return json.NewEncoder(w).Encode(v)
+	_, err = w.Write(body)
+	return err
 }
 
 // assertLocalHost applies the Host guard to every request.
@@ -158,10 +163,18 @@ func assertLocalHost(r *http.Request, port int) error {
 }
 
 // assertOrigin applies the Origin guard. A missing Origin passes (curl,
-// tests, direct fetch from the same page all send one in browsers).
+// tests, direct fetch from the same page all send one in browsers). An empty
+// Origin header is present, and the original rejects it.
 func assertOrigin(r *http.Request, port int) error {
-	origin := r.Header.Get("Origin")
-	if origin != "" && !isAllowedOrigin(origin, port) {
+	vals, present := r.Header["Origin"]
+	if !present {
+		return nil
+	}
+	origin := ""
+	if len(vals) > 0 {
+		origin = vals[0]
+	}
+	if !isAllowedOrigin(origin, port) {
 		return &httpError{403, "cross-origin requests are not allowed"}
 	}
 	return nil
@@ -179,8 +192,8 @@ func assertMutationRequest(r *http.Request, port int) error {
 	return nil
 }
 
-// readBody reads a request body with a 1 MiB cap and a 10 s stall timer.
-// readBody reads a request body with a 1 MiB cap and a 10 s stall timer.
+// readBody reads a request body with a 1e6-byte cap and a 10 s stall timer.
+// Each chunk is copied: the read buffer is reused by the next Read.
 func readBody(r *http.Request) (string, error) {
 	var size int64
 	var chunks [][]byte
@@ -203,7 +216,7 @@ func readBody(r *http.Request) (string, error) {
 					}
 					continue
 				}
-				chunks = append(chunks, buf[:n])
+				chunks = append(chunks, append([]byte(nil), buf[:n]...))
 			}
 			if err != nil {
 				if err != io.EOF {
@@ -230,7 +243,9 @@ func readBody(r *http.Request) (string, error) {
 	return b.String(), nil
 }
 
-// readJsonBody parses a JSON body; empty body is {}.
+// readJsonBody parses a JSON body; empty body is {}. A JSON null returns a
+// nil map, like the original returning null: callers that read a field must
+// turn that into an internal error.
 func readJsonBody(r *http.Request) (map[string]any, error) {
 	body, err := readBody(r)
 	if err != nil {
@@ -239,14 +254,19 @@ func readJsonBody(r *http.Request) (map[string]any, error) {
 	if body == "" {
 		return map[string]any{}, nil
 	}
-	var v map[string]any
+	var v any
 	if err := json.Unmarshal([]byte(body), &v); err != nil {
 		return nil, &httpError{400, "invalid JSON body"}
 	}
 	if v == nil {
-		return map[string]any{}, nil
+		return nil, nil
 	}
-	return v, nil
+	if m, ok := v.(map[string]any); ok {
+		return m, nil
+	}
+	// Arrays, strings and numbers have no fields: the original reads
+	// undefined from them, which is the same as an empty object here.
+	return map[string]any{}, nil
 }
 
 // ---------- /api/pin ----------
@@ -266,7 +286,10 @@ func makePinHandler(gate *pinGate, s *startup) handlerFunc {
 		if err != nil {
 			return err
 		}
-		if s.currentPin == "0000" {
+		if body == nil {
+			return errNullBody
+		}
+		if gate.currentPin() == "0000" {
 			return &httpError{400, "PIN is not set"}
 		}
 		ip := remoteAddr(r)
@@ -308,6 +331,9 @@ func makeProjectsHandler(s *startup) handlerFunc {
 			if err != nil {
 				return err
 			}
+			if body == nil {
+				return errNullBody
+			}
 			return createProject(w, s.baseDir, s.globalPath, body)
 		case http.MethodDelete:
 			if err := assertMutationRequest(r, s.port); err != nil {
@@ -316,6 +342,9 @@ func makeProjectsHandler(s *startup) handlerFunc {
 			body, err := readJsonBody(r)
 			if err != nil {
 				return err
+			}
+			if body == nil {
+				return errNullBody
 			}
 			return deleteProject(w, s.baseDir, s.globalPath, body)
 		default:
@@ -330,7 +359,7 @@ func listProjects(baseDir string) (map[string]any, error) {
 		if errors.Is(err, fs.ErrNotExist) {
 			return map[string]any{"projects": []any{}}, nil
 		}
-		return nil, &httpError{403, "cannot read projects directory (" + err.Error() + ")"}
+		return nil, &httpError{403, "cannot read projects directory (" + osErrCode(err) + ")"}
 	}
 	type project struct {
 		Name     string `json:"name"`
@@ -348,7 +377,7 @@ func listProjects(baseDir string) (map[string]any, error) {
 			IsGlobal: e.Name() == "global",
 		})
 	}
-	sort.Slice(list, func(i, j int) bool {
+	sort.SliceStable(list, func(i, j int) bool {
 		if list[i].IsGlobal {
 			return true
 		}
@@ -458,6 +487,9 @@ func makeBoardHandler(gate *pinGate, s *startup) handlerFunc {
 			if err != nil {
 				return err
 			}
+			if body == nil {
+				return errNullBody
+			}
 			projectName := ""
 			if v, ok := body["project"].(string); ok {
 				projectName = v
@@ -494,8 +526,13 @@ func mutateWithStale(baseDir, globalPath, folder string, body map[string]any) (*
 		}
 		return nil, 0, err
 	}
-	st := stateForFolder(folder)
+	st := lookupFolder(folder)
+	if st == nil {
+		return board, 0, nil
+	}
+	st.mu.Lock()
 	st.lastContent = text
+	st.mu.Unlock()
 	broadcast(st, board)
 	return board, 0, nil
 }
@@ -526,7 +563,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			return sendJSON(w, 200, map[string]any{
 				"baseDir":     s.baseDir,
 				"lanAccess":   s.lanAccess,
-				"pin":         s.currentPin,
+				"pin":         gate.currentPin(),
 				"port":        s.port,
 				"savedPort":   savedPort,
 				"portFromEnv": s.portFromEnv,
@@ -546,6 +583,9 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			if err != nil {
 				return err
 			}
+			if body == nil {
+				return errNullBody
+			}
 			dir := ""
 			if v, ok := body["baseDir"].(string); ok {
 				dir = strings.TrimSpace(v)
@@ -560,7 +600,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				}
 				lanAccess = v.(bool)
 			}
-			pin := s.currentPin
+			pin := gate.currentPin()
 			if raw, ok := body["pin"]; ok {
 				v, isString := raw.(string)
 				if !isString || !isFourDigitPin(strings.TrimSpace(v)) {
@@ -569,6 +609,9 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				pin = strings.TrimSpace(v)
 			}
 			port := s.portFromCfg
+			if port == 0 {
+				port = s.port
+			}
 			if raw, ok := body["port"]; ok {
 				f, isNum := raw.(float64)
 				if !isNum || f != math.Trunc(f) || f < 1 || f > 65535 {
@@ -576,34 +619,29 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				}
 				port = int(f)
 			}
-			resolved := dir
-			resolved = strings.ReplaceAll(resolved, "%USERPROFILE%", s.cfg.Home())
-			resolved = strings.ReplaceAll(resolved, "%userprofile%", s.cfg.Home())
+			resolved := userProfileRe.ReplaceAllString(dir, s.cfg.Home())
 			absDir, err := filepath.Abs(resolved)
 			if err != nil {
 				return err
 			}
 			st, err := os.Lstat(absDir)
 			if err != nil {
-				return &httpError{400, "baseDir not found or not writable: " + err.Error()}
+				return &httpError{400, "baseDir not found or not writable: " + osErrCode(err)}
 			}
 			if !st.IsDir() {
 				return &httpError{400, "baseDir must be a directory"}
 			}
-			if err := os.WriteFile(absDir+"/.tb-write-test", []byte("x"), 0o666); err == nil {
-				os.Remove(absDir + "/.tb-write-test")
-			} else if !os.IsPermission(err) {
-				return &httpError{400, "baseDir not found or not writable: " + err.Error()}
+			probe := filepath.Join(absDir, ".tb-write-test")
+			if err := os.WriteFile(probe, []byte("x"), 0o666); err != nil {
+				return &httpError{400, "baseDir not found or not writable: " + osErrCode(err)}
 			}
+			_ = os.Remove(probe)
 			next := map[string]any{
 				"baseDir":       absDir,
 				"lanAccess":     lanAccess,
 				"pin":           pin,
 				"port":          port,
-				"sessionSecret": s.cfg.SessionSecret(),
-			}
-			if s.sessionSecret != "" {
-				next["sessionSecret"] = s.sessionSecret
+				"sessionSecret": s.sessionSecret,
 			}
 			if err := s.cfg.Save(next); err != nil {
 				return err
@@ -611,7 +649,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			// Only the PIN and the saved port apply at once. The folder and
 			// the bind address are startup constants: the original reads them
 			// from BASE_DIR and LAN_ACCESS until the process restarts.
-			s.currentPin = pin
+			gate.setPin(pin)
 			s.portFromCfg = port
 			restartRequired := absDir != s.baseDir || lanAccess != s.lanAccess ||
 				(port != s.port && !s.portFromEnv)
@@ -683,10 +721,13 @@ func makeRestartHandler(s *startup, gate *pinGate) handlerFunc {
 		if err := cmd.Start(); err != nil {
 			return err
 		}
-		// Respond before exiting so the client gets the answer.
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.WriteHeader(200)
-		_ = json.NewEncoder(w).Encode(map[string]any{"restarting": true, "pid": cmd.Process.Pid})
+		// Respond before exiting so the client gets the answer. Flush it, then
+		// exit shortly after; the 1 s fallback covers a client that stalls.
+		_ = sendJSON(w, 200, map[string]any{"restarting": true, "pid": cmd.Process.Pid})
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		time.AfterFunc(time.Second, func() { os.Exit(0) })
 		go func() {
 			time.Sleep(50 * time.Millisecond)
 			os.Exit(0)
@@ -706,12 +747,20 @@ func makeStateHandler(s *startup) handlerFunc {
 			return &httpError{405, "method not allowed"}
 		}
 		statesMu.RLock()
-		projects := make([]any, 0, len(states))
-		for folder, st := range states {
+		projects := make([]any, 0, len(stateOrder))
+		for _, folder := range stateOrder {
+			st := states[folder]
+			if st == nil {
+				continue
+			}
+			st.mu.Lock()
+			watcher := st.watcher != nil
+			clients := len(st.clients)
+			st.mu.Unlock()
 			projects = append(projects, map[string]any{
 				"folder":  folder,
-				"watcher": st.watcher != nil,
-				"clients": len(st.clients),
+				"watcher": watcher,
+				"clients": clients,
 			})
 		}
 		statesMu.RUnlock()
@@ -769,9 +818,12 @@ func remoteAddr(r *http.Request) string {
 	return host
 }
 
-// naturalLess compares two names the way localeCompare(numeric:true) does:
-// digit runs compare numerically, everything else by byte.
+// naturalLess compares two names the way localeCompare(numeric:true,
+// sensitivity:'base') does: case-insensitively, with digit runs compared
+// numerically.
 func naturalLess(a, b string) bool {
+	a = strings.ToLower(a)
+	b = strings.ToLower(b)
 	i, j := 0, 0
 	for i < len(a) && j < len(b) {
 		ca, cb := a[i], b[j]

@@ -29,32 +29,96 @@ func (h *watcherHandle) close() {
 
 // ---------- folder state ----------
 
-func stateForFolder(folder string) *folderState {
+// attachClient adds a client to the folder state, creating the state and its
+// watcher when needed. The add happens under statesMu, so the last-client
+// cleanup cannot delete the state between the lookup and the add.
+func attachClient(folder string, c *sseClient) *folderState {
 	statesMu.Lock()
-	defer statesMu.Unlock()
 	st := states[folder]
+	created := false
 	if st == nil {
-		st = &folderState{clients: make(map[http.ResponseWriter]bool)}
+		st = &folderState{clients: make(map[*sseClient]bool)}
 		states[folder] = st
+		stateOrder = append(stateOrder, folder)
+		created = true
+	}
+	st.mu.Lock()
+	st.clients[c] = true
+	st.mu.Unlock()
+	statesMu.Unlock()
+	if created {
 		startWatch(folder, st)
+		// The state can be released while the watcher arms: close it then.
+		if lookupFolder(folder) != st {
+			st.close()
+		}
 	}
 	return st
 }
 
+// lookupFolder returns the live state, or nil when nobody listens.
+func lookupFolder(folder string) *folderState {
+	statesMu.RLock()
+	st := states[folder]
+	statesMu.RUnlock()
+	return st
+}
+
+func removeStateOrder(folder string) {
+	for i, f := range stateOrder {
+		if f == folder {
+			stateOrder = append(stateOrder[:i], stateOrder[i+1:]...)
+			return
+		}
+	}
+}
+
 func releaseFolder(folder string) {
 	statesMu.Lock()
-	defer statesMu.Unlock()
 	st := states[folder]
-	if st == nil {
-		return
+	delete(states, folder)
+	removeStateOrder(folder)
+	statesMu.Unlock()
+	if st != nil {
+		st.close()
 	}
+}
+
+// close stops the timer and the watcher. The caller must own the state.
+func (st *folderState) close() {
+	st.mu.Lock()
+	defer st.mu.Unlock()
 	if st.timer != nil {
 		st.timer.Stop()
 	}
 	if st.watcher != nil {
 		st.watcher.close()
+		st.watcher = nil
 	}
-	delete(states, folder)
+}
+
+// removeClient drops one SSE client and releases the folder when it was the
+// last one. The map check and the delete happen under statesMu, so a client
+// attaching at the same moment either keeps the state or gets a fresh one.
+func removeClient(folder string, st *folderState, c *sseClient) {
+	statesMu.Lock()
+	st.mu.Lock()
+	delete(st.clients, c)
+	empty := len(st.clients) == 0
+	st.mu.Unlock()
+	if empty && states[folder] == st {
+		delete(states, folder)
+		removeStateOrder(folder)
+	}
+	statesMu.Unlock()
+	// Wait for an in-flight write and stop later ones before the handler
+	// returns and the ResponseWriter becomes invalid.
+	c.mu.Lock()
+	c.dead = true
+	c.mu.Unlock()
+	if empty {
+		st.close()
+	}
 }
 
 // ---------- SSE ----------
@@ -75,7 +139,8 @@ func (g *pinGate) checkRequired(r *http.Request) error {
 	return nil
 }
 
-// broadcast sends a board event to every client of a folder.
+// broadcast sends a board event to every client of a folder. The client set
+// is copied under the state lock so a disconnect cannot race the send.
 func broadcast(st *folderState, board *todo.Board) {
 	payload, err := json.Marshal(map[string]any{"type": "board", "board": board})
 	if err != nil {
@@ -83,19 +148,14 @@ func broadcast(st *folderState, board *todo.Board) {
 		return
 	}
 	data := "data: " + string(payload) + "\n\n"
+	st.mu.Lock()
+	clients := make([]*sseClient, 0, len(st.clients))
 	for client := range st.clients {
-		writeSSE(client, data)
-		if flusher, ok := client.(http.Flusher); ok {
-			flusher.Flush()
-		}
+		clients = append(clients, client)
 	}
-}
-
-// writeSSE writes an SSE chunk to a client. A failed write marks the client
-// dead so the connection can be reaped.
-func writeSSE(w http.ResponseWriter, text string) {
-	if _, err := w.Write([]byte(text)); err != nil {
-		// The client is gone; the close handler will clean up.
+	st.mu.Unlock()
+	for _, client := range clients {
+		client.write(data)
 	}
 }
 
@@ -120,14 +180,18 @@ func makeSSEHandler(gate *pinGate, s *startup) handlerFunc {
 			return err
 		}
 		sseClientsMu.Lock()
-		if sseClients >= maxSSEClients {
+		if float64(sseClients) >= maxSSEClients {
 			sseClientsMu.Unlock()
 			return &httpError{503, "too many live connections"}
 		}
+		sseClients++
 		sseClientsMu.Unlock()
 
 		board, err := todo.ReadBoard(folder)
 		if err != nil {
+			sseClientsMu.Lock()
+			sseClients--
+			sseClientsMu.Unlock()
 			return err
 		}
 
@@ -137,18 +201,11 @@ func makeSSEHandler(gate *pinGate, s *startup) handlerFunc {
 		w.Header().Set("X-Accel-Buffering", "no")
 		w.WriteHeader(http.StatusOK)
 
-		flusher, _ := w.(http.Flusher)
-		writeSSE(w, ": connected\n\n")
-		writeSSE(w, "data: "+mustJSON(map[string]any{"type": "board", "board": board})+"\n\n")
-		if flusher != nil {
-			flusher.Flush()
-		}
+		client := &sseClient{w: w}
+		client.write(": connected\n\n")
 
-		st := stateForFolder(folder)
-		st.clients[w] = true
-		sseClientsMu.Lock()
-		sseClients++
-		sseClientsMu.Unlock()
+		st := attachClient(folder, client)
+		client.write("data: " + mustJSON(map[string]any{"type": "board", "board": board}) + "\n\n")
 
 		closed := false
 		var mu sync.Mutex
@@ -162,10 +219,7 @@ func makeSSEHandler(gate *pinGate, s *startup) handlerFunc {
 			sseClientsMu.Lock()
 			sseClients--
 			sseClientsMu.Unlock()
-			delete(st.clients, w)
-			if len(st.clients) == 0 {
-				releaseFolder(folder)
-			}
+			removeClient(folder, st, client)
 		}
 
 		// Ping loop: keep the connection alive until the context is done.
@@ -178,9 +232,9 @@ func makeSSEHandler(gate *pinGate, s *startup) handlerFunc {
 				cleanup()
 				return nil
 			case <-pingTicker.C:
-				writeSSE(w, ": ping\n\n")
-				if flusher != nil {
-					flusher.Flush()
+				if !client.write(": ping\n\n") {
+					cleanup()
+					return nil
 				}
 			}
 		}
