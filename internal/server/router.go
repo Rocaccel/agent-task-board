@@ -1,5 +1,4 @@
 // Package server provides the HTTP router for the Task Board.
-
 package server
 
 import (
@@ -122,13 +121,11 @@ func (h handlerFunc) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func respondWithError(w http.ResponseWriter, r *http.Request, err error) {
-	// Handle server's httpError
 	if he, ok := err.(*httpError); ok {
 		logHttp(r, he)
 		sendJSON(w, he.status, map[string]string{"error": he.message})
 		return
 	}
-	// Handle todo's HTTPError (different type but same structure)
 	var heTodo interface {
 		StatusCode() int
 		Error() string
@@ -165,9 +162,7 @@ func assertLocalHost(r *http.Request, port int) error {
 	return nil
 }
 
-// assertOrigin applies the Origin guard. A missing Origin passes (curl,
-// tests, direct fetch from the same page all send one in browsers). An empty
-// Origin header is present, and the original rejects it.
+// assertOrigin applies the Origin guard. A missing Origin passes.
 func assertOrigin(r *http.Request, port int) error {
 	vals, present := r.Header["Origin"]
 	if !present {
@@ -196,7 +191,6 @@ func assertMutationRequest(r *http.Request, port int) error {
 }
 
 // readBody reads a request body with a 1e6-byte cap and a 10 s stall timer.
-// Each chunk is copied: the read buffer is reused by the next Read.
 func readBody(r *http.Request) (string, error) {
 	var size int64
 	var chunks [][]byte
@@ -247,8 +241,7 @@ func readBody(r *http.Request) (string, error) {
 }
 
 // readJsonBody parses a JSON body; empty body is {}. A JSON null returns a
-// nil map, like the original returning null: callers that read a field must
-// turn that into an internal error.
+// nil map: callers that read a field must turn that into an internal error.
 func readJsonBody(r *http.Request) (map[string]any, error) {
 	body, err := readBody(r)
 	if err != nil {
@@ -267,8 +260,8 @@ func readJsonBody(r *http.Request) (map[string]any, error) {
 	if m, ok := v.(map[string]any); ok {
 		return m, nil
 	}
-	// Arrays, strings and numbers have no fields: the original reads
-	// undefined from them, which is the same as an empty object here.
+	// Arrays, strings and numbers have no fields: this is the same as an
+	// empty object here.
 	return map[string]any{}, nil
 }
 
@@ -522,7 +515,6 @@ func makeBoardHandler(gate *pinGate, s *startup) handlerFunc {
 func mutateWithStale(baseDir, globalPath, folder string, body map[string]any) (*todo.Board, int, error) {
 	text, board, err := todo.Mutate(folder, body)
 	if err != nil {
-		// Check for 409 by status code rather than type (todo uses *HTTPError, server uses *httpError)
 		var he interface{ StatusCode() int }
 		if errors.As(err, &he) && he.StatusCode() == 409 {
 			return nil, 409, err
@@ -649,9 +641,6 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			if err := s.cfg.Save(next); err != nil {
 				return err
 			}
-			// Only the PIN and the saved port apply at once. The folder and
-			// the bind address are startup constants: the original reads them
-			// from BASE_DIR and LAN_ACCESS until the process restarts.
 			gate.setPin(pin)
 			s.portFromCfg = port
 			restartRequired := absDir != s.baseDir || lanAccess != s.lanAccess ||
@@ -724,8 +713,6 @@ func makeRestartHandler(s *startup, gate *pinGate) handlerFunc {
 		if err := cmd.Start(); err != nil {
 			return err
 		}
-		// Respond before exiting so the client gets the answer. Flush it, then
-		// exit shortly after; the 1 s fallback covers a client that stalls.
 		_ = sendJSON(w, 200, map[string]any{"restarting": true, "pid": cmd.Process.Pid})
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()
@@ -801,19 +788,15 @@ func makeStaticHandler(s *startup) handlerFunc {
 
 func remoteAddr(r *http.Request) string {
 	host := r.RemoteAddr
-	// Handle IPv6 addresses with brackets: [::1]:port or [::ffff:127.0.0.1]:port
 	if strings.HasPrefix(host, "[") {
 		end := strings.Index(host, "]")
 		if end != -1 {
 			return host[1:end]
 		}
 	}
-	// Handle IPv4: 127.0.0.1:port or IPv6 without brackets: ::1:port
 	if cut := strings.LastIndex(host, ":"); cut != -1 {
-		// Make sure it's not an IPv6 address without brackets (multiple colons)
 		beforeColon := host[:cut]
 		if strings.Count(beforeColon, ":") > 1 {
-			// IPv6 without brackets, return as is
 			return host
 		}
 		return beforeColon
@@ -821,9 +804,8 @@ func remoteAddr(r *http.Request) string {
 	return host
 }
 
-// naturalLess compares two names the way localeCompare(numeric:true,
-// sensitivity:'base') does: case-insensitively, with digit runs compared
-// numerically.
+// naturalLess compares two names: case-insensitively, with digit runs
+// compared numerically.
 func naturalLess(a, b string) bool {
 	a = strings.ToLower(a)
 	b = strings.ToLower(b)

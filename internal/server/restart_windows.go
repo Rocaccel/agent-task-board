@@ -11,9 +11,8 @@ import (
 )
 
 // restartCommand builds the detached child process on Windows. It re-runs
-// this executable with the same arguments as the current process, exactly
-// like the original re-runs node with its own argv: flags the user did not
-// pass stay absent, so the child reads the saved settings instead.
+// this executable with the same arguments as the current process: flags the
+// user did not pass stay absent, so the child reads the saved settings.
 func restartCommand() *exec.Cmd {
 	exe, err := os.Executable()
 	if err != nil {

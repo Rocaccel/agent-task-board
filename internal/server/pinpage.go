@@ -84,8 +84,8 @@ func servePinPage(w http.ResponseWriter) {
 	_, _ = io.WriteString(w, pinPage)
 }
 
-// pinMiddleware enforces the PIN gate before routing, matching the original:
-// only the PIN endpoint is public; a LAN client without a session gets the PIN
+// pinMiddleware enforces the PIN gate before routing: only the PIN endpoint
+// is public; a LAN client without a session gets the PIN
 // page, the favicon, or a 401.
 func pinMiddleware(gate *pinGate, s *startup, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

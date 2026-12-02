@@ -1,6 +1,5 @@
 // Package config reads and writes the user settings file
-// (~/.task-board/config.json) and resolves the startup settings the same way
-// the Node original does.
+// (~/.task-board/config.json) and resolves the startup settings.
 package config
 
 import (
@@ -26,8 +25,7 @@ type Store struct {
 	home string
 }
 
-// Load reads the settings file. A missing or broken file is an empty config,
-// exactly like the Node original.
+// Load reads the settings file. A missing or broken file is an empty config.
 func Load() *Store {
 	home, _ := os.UserHomeDir()
 	dir := filepath.Join(home, ".task-board")
@@ -135,8 +133,7 @@ func (s *Store) SessionSecret() string {
 // Port returns the saved port, or 0 when absent or invalid.
 func (s *Store) Port() int { return ParsePort(s.raw["port"]) }
 
-// ParsePort mirrors the Node parsePort: Number(value) must be an integer in
-// 1..65535, otherwise 0.
+// ParsePort parses a port value: integer in 1..65535, otherwise 0.
 func ParsePort(value any) int {
 	var n float64
 	switch x := value.(type) {

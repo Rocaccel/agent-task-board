@@ -1,5 +1,5 @@
-// Package server embeds the frontend assets (copied byte-for-byte from the
-// Node original) so the Go binary is a single deployable file.
+// Package server embeds the frontend assets so the Go binary is a single
+// deployable file.
 package server
 
 import "embed"

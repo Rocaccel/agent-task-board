@@ -11,8 +11,7 @@ import (
 )
 
 // restartCommand builds the detached child process on Unix. It re-runs this
-// executable with the same arguments as the current process, exactly like the
-// original re-runs node with its own argv.
+// executable with the same arguments as the current process.
 func restartCommand() *exec.Cmd {
 	exe, err := os.Executable()
 	if err != nil {

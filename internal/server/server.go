@@ -31,12 +31,11 @@ import (
 )
 
 const (
-	// MAX_BODY caps a single request body (1e6 bytes, matching the original).
+	// MAX_BODY caps a single request body (1e6 bytes).
 	MAX_BODY = 1000000
 )
 
-// maxSSEClients is the live-SSE ceiling. Every connection pins a folder
-// watcher and a socket. MAX_SSE_CLIENTS overrides it, like the original:
+// maxSSEClients is the live-SSE ceiling. MAX_SSE_CLIENTS overrides it:
 // Number(env) || 64, so a negative value refuses every stream.
 var maxSSEClients = func() float64 {
 	if raw := os.Getenv("MAX_SSE_CLIENTS"); raw != "" {
@@ -60,7 +59,7 @@ func randBytes(n int) []byte {
 	return b
 }
 
-// PIN gate constants, matching the original.
+// PIN gate constants.
 const (
 	pinCookie     = "tb_pin"
 	pinTTLMS      = 30 * 24 * 60 * 60 * 1000
@@ -113,8 +112,6 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 	currentPin := cfg.Pin()
 	sessionSecret := cfg.SessionSecret()
 	if sessionSecret == "" {
-		// The original generates a secret on every start and only persists it
-		// when the settings are saved.
 		sessionSecret = hex.EncodeToString(randBytes(32))
 	}
 
@@ -131,9 +128,8 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 	}, nil
 }
 
-// ensureGlobalProject creates the default project at startup, matching the
-// original: only a missing folder is created. An existing folder keeps
-// whatever board file it has, even none.
+// ensureGlobalProject creates the default project at startup: only a missing
+// folder is created. An existing folder keeps whatever board file it has.
 func (s *startup) ensureGlobalProject() {
 	_ = os.MkdirAll(s.baseDir, 0o755)
 	if _, err := os.Stat(s.globalPath); err == nil {
@@ -179,7 +175,7 @@ func (g *pinGate) required(ip string, hasSession bool) bool {
 	return !hasSession
 }
 
-// setPin applies a new PIN at once, like the original mutating currentPin.
+// setPin applies a new PIN at once.
 func (g *pinGate) setPin(pin string) {
 	g.mu.Lock()
 	g.pin = pin
@@ -379,16 +375,14 @@ type httpError struct {
 
 func (e *httpError) Error() string { return e.message }
 
-// errNullBody mirrors the original reading a field of a null JSON body: the
-// outer handler answers 500.
+// errNullBody mirrors reading a field of a null JSON body: the outer handler
+// answers 500.
 var errNullBody = errors.New("cannot read properties of null")
 
-// userProfileRe matches the %USERPROFILE% placeholder case-insensitively,
-// like the original's /%USERPROFILE%/gi.
+// userProfileRe matches the %USERPROFILE% placeholder case-insensitively.
 var userProfileRe = regexp.MustCompile(`(?i)%USERPROFILE%`)
 
-// osErrCode maps a filesystem error to the Node-style errno the original
-// prints as err.code.
+// osErrCode maps a filesystem error to the Node-style errno.
 func osErrCode(err error) string {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -431,7 +425,6 @@ func (c *sseClient) write(text string) bool {
 	if c.dead {
 		return false
 	}
-	// A suspended client must not block a broadcast for long.
 	_ = http.NewResponseController(c.w).SetWriteDeadline(time.Now().Add(2 * time.Second))
 	if _, err := io.WriteString(c.w, text); err != nil {
 		c.dead = true
@@ -530,8 +523,7 @@ func serveStatic(w http.ResponseWriter, pathname string) {
 	w.Write(data)
 }
 
-// isLoopbackIP reports whether addr is a loopback address, matching the
-// original: only the three forms Node sees on a local socket count.
+// isLoopbackIP reports whether addr is a loopback address.
 func isLoopbackIP(addr string) bool {
 	host := addr
 	if h, _, err := net.SplitHostPort(addr); err == nil {
@@ -570,8 +562,6 @@ func isGlobalProject(baseDir, globalPath, name string) bool {
 	if err != nil {
 		return false
 	}
-	// The original lowercases both resolved paths on every platform: a case
-	// variant must never reach the global folder.
 	return strings.EqualFold(filepath.Clean(p), filepath.Clean(globalPath))
 }
 
