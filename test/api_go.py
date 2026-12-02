@@ -550,7 +550,6 @@ def main():
         check("POST /api/restart answers restarting and a pid",
               code == 200 and restarted.get("restarting") is True
               and isinstance(restart_pid, int), (code, body))
-        print(f"DEBUG restart: old bootId={old_boot}, restart pid={restart_pid}")
         try:
             srv.wait(timeout=10)
         except subprocess.TimeoutExpired:

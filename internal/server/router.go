@@ -532,7 +532,6 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				"lanUrls":       lanUrls(s.port),
 				"bootId":        bootID,
 				"remote":        !isLoopbackIP(remoteAddr(r)),
-				"sessionSecret": s.sessionSecret,
 			})
 		}
 		if r.Method == http.MethodPost {
@@ -607,14 +606,12 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			if err := s.cfg.Save(next); err != nil {
 				return err
 			}
+			// Only the PIN and the saved port apply at once. The folder and
+			// the bind address are startup constants: the original reads them
+			// from BASE_DIR and LAN_ACCESS until the process restarts.
 			s.currentPin = pin
 			s.portFromCfg = port
-			s.lanAccess = lanAccess
-			oldBaseDir := s.baseDir
-			s.baseDir = absDir
-			s.port = port
-			lanAccessGlobal = lanAccess
-			restartRequired := absDir != oldBaseDir || lanAccess != s.lanAccess ||
+			restartRequired := absDir != s.baseDir || lanAccess != s.lanAccess ||
 				(port != s.port && !s.portFromEnv)
 			return sendJSON(w, 200, map[string]any{
 				"baseDir":         absDir,

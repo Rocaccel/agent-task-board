@@ -17,7 +17,7 @@ import (
 
 // Version is set by the build (see Makefile / CI). It falls back to the
 // plan-stage value when the build does not override it.
-const version = "0.1.0"
+const version = "0.1.1"
 
 func main() {
 	serve := flag.NewFlagSet("serve", flag.ContinueOnError)
