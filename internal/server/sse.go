@@ -8,8 +8,6 @@ package server
 import (
 	"encoding/json"
 	"net/http"
-	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -38,6 +36,7 @@ func stateForFolder(folder string) *folderState {
 	if st == nil {
 		st = &folderState{clients: make(map[http.ResponseWriter]bool)}
 		states[folder] = st
+		startWatch(folder, st)
 	}
 	return st
 }
@@ -86,6 +85,9 @@ func broadcast(st *folderState, board *todo.Board) {
 	data := "data: " + string(payload) + "\n\n"
 	for client := range st.clients {
 		writeSSE(client, data)
+		if flusher, ok := client.(http.Flusher); ok {
+			flusher.Flush()
+		}
 	}
 }
 
@@ -137,7 +139,7 @@ func makeSSEHandler(gate *pinGate, s *startup) handlerFunc {
 
 		flusher, _ := w.(http.Flusher)
 		writeSSE(w, ": connected\n\n")
-		writeSSE(w, "data: "+mustJSON(map[string]any{"type":"board","board":board})+"\n\n")
+		writeSSE(w, "data: "+mustJSON(map[string]any{"type": "board", "board": board})+"\n\n")
 		if flusher != nil {
 			flusher.Flush()
 		}
@@ -192,6 +194,3 @@ func mustJSON(v any) string {
 	}
 	return string(b)
 }
-
-var _ = filepath.Clean
-var _ = strings.TrimSpace

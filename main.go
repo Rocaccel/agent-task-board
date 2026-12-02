@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/Rocaccel/agent-task-board-go/internal/server"
 )
@@ -19,17 +20,27 @@ import (
 const version = "0.1.0"
 
 func main() {
-	serve := flag.NewFlagSet("serve", flag.ExitOnError)
+	serve := flag.NewFlagSet("serve", flag.ContinueOnError)
 	port := serve.Int("port", 0, "port to listen on (overrides config and env)")
 	baseDir := serve.String("base-dir", "", "projects base directory (overrides config)")
 	versionFlag := serve.Bool("version", false, "print version and exit")
 
-	if len(os.Args) < 2 {
-		os.Args = append(os.Args, "serve")
+	args := os.Args[1:]
+	cmd := "serve"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		cmd = args[0]
+		args = args[1:]
 	}
-	switch os.Args[1] {
+	if err := serve.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return
+		}
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+
+	switch cmd {
 	case "serve":
-		_ = serve.Parse(os.Args[2:])
 		if *versionFlag {
 			fmt.Println(version)
 			return
@@ -41,7 +52,7 @@ func main() {
 	case "version":
 		fmt.Println(version)
 	default:
-		fmt.Fprintln(os.Stderr, "unknown command:", os.Args[1])
+		fmt.Fprintln(os.Stderr, "unknown command:", cmd)
 		os.Exit(2)
 	}
 }

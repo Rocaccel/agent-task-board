@@ -11,11 +11,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 
@@ -63,8 +61,10 @@ func Serve(cliPort int, cliBaseDir string) error {
 	})
 
 	addr := fmt.Sprintf("%s:%d", listenHost(s.lanAccess), s.port)
+	fmt.Println("Task Board: http://" + addr + "/")
 	server := &http.Server{
 		Addr:              addr,
+		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	// EADDRINUSE retry: a restarted child may reach the port before the old
@@ -568,16 +568,16 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			restartRequired := absDir != s.baseDir || lanAccess != s.lanAccess ||
 				(port != s.port && !s.portFromEnv)
 			return sendJSON(w, 200, map[string]any{
-				"baseDir":        absDir,
-				"lanAccess":      lanAccess,
-				"pin":            pin,
-				"port":           s.port,
-				"savedPort":      savedPortVal(s, port),
-				"portFromEnv":    s.portFromEnv,
-				"lanUrls":        lanUrls(s.port),
+				"baseDir":         absDir,
+				"lanAccess":       lanAccess,
+				"pin":             pin,
+				"port":            s.port,
+				"savedPort":       savedPortVal(s, port),
+				"portFromEnv":     s.portFromEnv,
+				"lanUrls":         lanUrls(s.port),
 				"restartRequired": restartRequired,
-				"bootId":         bootID,
-				"remote":         false,
+				"bootId":          bootID,
+				"remote":          false,
 			})
 		}
 		return &httpError{405, "method not allowed"}
@@ -661,9 +661,9 @@ func makeStateHandler(s *startup) handlerFunc {
 		projects := make([]any, 0, len(states))
 		for folder, st := range states {
 			projects = append(projects, map[string]any{
-				"folder":   folder,
-				"watcher":  st.watcher != nil,
-				"clients":  len(st.clients),
+				"folder":  folder,
+				"watcher": st.watcher != nil,
+				"clients": len(st.clients),
 			})
 		}
 		statesMu.RUnlock()
@@ -737,7 +737,3 @@ func naturalLess(a, b string) bool {
 	}
 	return len(a) < len(b)
 }
-
-var _ = runtime.GOOS
-var _ = sync.Mutex{}
-var _ = time.Second

@@ -6,7 +6,6 @@
 package server
 
 import (
-	"log"
 	"path/filepath"
 	"strings"
 	"time"
@@ -111,7 +110,6 @@ func notifyIfChanged(folder string, st *folderState) {
 	}
 	content, err := todo.ReadTodo(folder)
 	if err != nil {
-		log.Printf("notifyIfChanged: %v", err)
 		statesMu.Lock()
 		retries := st.retries
 		statesMu.Unlock()
@@ -149,5 +147,3 @@ func notifyIfChanged(folder string, st *folderState) {
 	}
 	broadcast(st, board)
 }
-
-
