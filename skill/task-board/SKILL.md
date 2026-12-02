@@ -92,7 +92,7 @@ On entering a project that has `TODO.md`, run `stats` and show its output to
 the user verbatim. Then list the task texts with `board_list` (grouped by
 section, Stash unless asked). If the session produced notable activity (files
 created, tests run, commits), append a one-line "Recent activity:" note under it,
-e.g. `— created server.js → matches "build kanban server"`. Nothing else fires
+e.g. `— created main.go → matches "build kanban server"`. Nothing else fires
 automatically.
 
 ## User Commands

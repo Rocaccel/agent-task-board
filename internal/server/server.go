@@ -1,9 +1,8 @@
 // Package server is the HTTP layer of the Task Board: routing, guards,
 // static files, projects, board API, config, PIN, restart and SSE.
 //
-// It is a faithful port of server.js from agent-task-board 0.29.1. All
-// request handling is synchronous per connection; domain mutations live in
-// internal/todo and are fully serialized inside this process.
+// All request handling is synchronous per connection; domain mutations live
+// in internal/todo and are fully serialized inside this process.
 package server
 
 import (
@@ -86,7 +85,7 @@ type startup struct {
 	globalPath    string
 }
 
-// loadStartup resolves the startup settings exactly as server.js does.
+// loadStartup resolves the startup settings: env, saved config, defaults.
 func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir string) (*startup, error) {
 	cfg := config.Load()
 

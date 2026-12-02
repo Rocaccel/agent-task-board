@@ -37,7 +37,7 @@ IN_PROGRESS = "In Progress"
 # indent+dash, optional checkbox, text).
 TASK_RE = re.compile(r"^(\s*-\s+)(?:\[([ xX])\]\s+)?(.*)$")
 # Section heading: "##" + whitespace + a non-blank name. A bare "## " line
-# is inert content — the same rule as the board server (lib.js); both
+# is inert content — the same rule as the board server; both
 # parsers must see the same tasks.
 HEAD_RE = re.compile(r"^##\s+(\S.*?)\s*$")
 TODO_FILE = "TODO.md"

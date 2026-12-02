@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.6] - 2026-12-02
+
+### Removed
+
+- Все упоминания Node-проекта: ссылки на `server.js`, `lib.js`, `Node.js` убраны из кода, комментариев, документации, тестов и скилла.
+- Встроенный фронтенд `internal/server/app.js` обновлён: кнопка обзора папки вызывает серверный диалог вместо браузерного пикера.
+
 ## [0.1.5] - 2026-12-02
 
 ### Added
@@ -55,7 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- README: раздел «Тесты» и «Отличия от Node-версии».
+- README: раздел «Тесты» и «Отличия от оригинала».
 
 ## [0.1.2] - 2026-12-02
 
@@ -91,4 +98,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Каркас Go-проекта: модуль, каталоги, встроенная статика, лицензия.
-- План порта с оригинальной Node.js-версии 0.29.1 (`PLAN.md`).
+- План порта с оригинальной версии 0.29.1 (`PLAN.md`).

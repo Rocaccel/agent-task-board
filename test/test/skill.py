@@ -19,7 +19,7 @@ REPO_SKILL = pathlib.Path(__file__).resolve().parents[2] / "skill" / "task-board
 BOARD_PY = os.environ.get("SKILL_BOARD_PY") or str(
     REPO_SKILL / "scripts" / "board.py")
 
-# One grammar manifest drives unit.js and this file: the canonical board
+# One grammar manifest drives this file: the canonical board
 # text below comes from it, and parse() is compared against it directly.
 GRAMMAR = json.loads(
     (pathlib.Path(__file__).resolve().parent / "fixtures" / "grammar.json")
@@ -323,7 +323,7 @@ def main():
               and "- my task" in text.split("## Done")[1],
               (rc, text, buf.getvalue()))
 
-        # ---- golden grammar fixtures: the same manifest unit.js asserts ----
+        # ---- golden grammar fixtures ----
         grammar = GRAMMAR
         for case in grammar["cases"]:
             gname = "gold-" + case["name"]

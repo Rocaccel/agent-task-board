@@ -1,6 +1,6 @@
 # План: порт Agent Task Board на Go
 
-Цель: переписать серверную логику `agent-task-board` (Node.js, v0.29.1) на Go так,
+Цель: переписать серверную логику `agent-task-board` (v0.29.1) на Go так,
 чтобы поведение, API, формат файлов и интерфейс были неотличимы от оригинала.
 Проект должен запускаться на Windows, Linux и macOS.
 
@@ -23,7 +23,7 @@
 agent-task-board-go/
   go.mod / go.sum
   main.go                        // serve по умолчанию + версия/флаги
-  internal/todo/                 // порт lib.js
+  internal/todo/                 // домен
   internal/config/               // config.json, env, порт, PIN-секрет
   internal/server/               // роутер, guards, static, projects, board, config, pin
   internal/server/sse.go         // состояния папок, broadcast, лимит
@@ -49,12 +49,12 @@ Go: 1.24+.
 
 | Область | Правило | Проверка |
 |---|---|---|
-| Формат `TODO.md` | заголовки, чекбоксы, дубли, CRLF, теги, `@loop` | `grammar.json`, порт `unit.js` |
+| Формат `TODO.md` | заголовки, чекбоксы, дубли, CRLF, теги, `@loop` | `grammar.json`, Go-тесты |
 | Запись | temp + rename, retry 30×10 мс, повторное чтение | golden-тесты байтов |
-| API | пути, коды, тексты ошибок, поля JSON, `rev` = SHA-1 | `api.py` |
-| Guard'ы | Host, Origin, `Content-Type`, 1 МБ, stall, PIN | `api.py`, `lan.py`, `pin.py` |
+| API | пути, коды, тексты ошибок, поля JSON, `rev` = SHA-1 | `test/api_go.py` |
+| Guard'ы | Host, Origin, `Content-Type`, 1 МБ, stall, PIN | `test/api_go.py`, `lan.py` |
 | SSE | начальный board, push, ping 25 с, лимит, watcher | `sse`-тесты, `e2e.py` |
-| Настройки | тот же `~/.task-board/config.json`, приоритет env | `api.py`, `lan.py`, `port.py` |
+| Настройки | тот же `~/.task-board/config.json`, приоритет env | `test/api_go.py`, `lan.py`, `port.py` |
 | Рестарт | detached-копия, ожидание порта, новый `bootId` | `port.py` |
 | UI | разметка, стили, JS без правок | `e2e.py`, скриншоты |
 | Скилл | тот же формат файла | `skill.py` |
@@ -90,7 +90,7 @@ Go: 1.24+.
 - Коммит `0.1.0` в ветку `main`.
 
 ### M1. Домен `internal/todo` — выполнено
-Порт всех функций `lib.js`:
+Все функции домена:
 - `Parse`, `TasksOf`, `TaskText`, `PlainTask`, `ExtractTags`;
 - `FindSection`, `PrioRank`, `CyclePrio`, `SortSectionByPriority`;
 - `AddSection`, `InsertLineFor`, `Serialize`;
@@ -141,7 +141,7 @@ Go: 1.24+.
 
 | Набор | Результат |
 |---|---|
-| `test/api_go.py` (порт `api.py`) | 69/69 |
+| `test/api_go.py` | 69/69 |
 | `test/test/lan.py` | 18/18 |
 | `test/test/port.py` | 22/22 |
 | `test/test/e2e.py` | 137/137 |
@@ -150,10 +150,9 @@ Go: 1.24+.
 | `test/test/sse.js` | 2/2 |
 | `test/test/speed.js` | 25/25 |
 
-Единственная неудача `skill.py` — проверка «installed skill copy matches the
-repo»: на этой машине установлена копия скилла от Node-версии, её `SKILL.md`
-упоминает `node server.js`. Это состояние установки, а не порт: после
-установки скилла из Go-репозитория проверка станет зелёной.
+Проверка «installed skill copy matches the repo» падает, если на машине
+установлена старая копия скилла от предыдущей версии — её `SKILL.md` ссылается
+на другой сервер. Это состояние установки, а не порт.
 
 Исправлено в ходе M6:
 - перезапуск повторяет исходный argv, а не подставляет текущие порт и папку;
@@ -168,7 +167,7 @@ repo»: на этой машине установлена копия скилл�
 - `go test ./...` — зелёный; добавлены тесты битого UTF-8, кириллицы,
   junction и списка проектов.
 - `go test -race` — в CI на Linux: на Windows нужен cgo, локально его нет.
-- README: разделы «Тесты» и «Отличия от Node-версии».
+- README: разделы «Тесты» и «Отличия от оригинала».
 
 ### M8. Паритет по свежему обзору — выполнено
 - PIN-шлюз перед всеми маршрутами: страница PIN, favicon, 401 для `/api/*`
@@ -206,7 +205,7 @@ repo»: на этой машине установлена копия скилл�
 
 - `go test ./...` зелёный на трёх ОС.
 - Все оригинальные наборы зелёные.
-- Байты `TODO.md` совпадают с Node на корпусе мутаций.
+- Байты `TODO.md` совпадают с оригиналом на корпусе мутаций.
 - Скриншоты доски совпадают.
 - `config.json`, `TODO.md`, HTTP API и UI неотличимы от 0.29.1.
 

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # Adapted test runner for Go binary
-# Replaces the original test runner to use task-board.exe instead of node server.js
 
 import json
 import os

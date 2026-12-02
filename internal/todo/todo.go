@@ -1,8 +1,7 @@
 // Package todo implements the Task Board domain: TODO.md parsing, task
 // actions, board building and the atomic read-modify-write transaction.
 //
-// It is a faithful port of lib.js from agent-task-board 0.29.1. The
-// JavaScript behavior is kept on purpose, including its quirks: legacy
+// The JavaScript behavior is kept on purpose, including its quirks: legacy
 // checkboxes, case-insensitive section names, CRLF preservation, permissive
 // number coercion for task indexes and JavaScript whitespace rules.
 package todo
@@ -915,7 +914,7 @@ func RequireSectionName(value any, field string) (string, error) {
 }
 
 // ApplyAction mutates the parsed document. All validation errors carry the
-// same status and wording as lib.js.
+// same status and wording as the original domain.
 func ApplyAction(doc *Doc, body map[string]any) error {
 	actionValue := Field(body, "action")
 	action, actionIsString := actionValue.(string)

@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// pinPage is byte-for-byte the page the original serves from server.js.
+// pinPage is the PIN entry page embedded in the binary.
 const pinPage = `<!DOCTYPE html>
 <html lang="en">
 <head>

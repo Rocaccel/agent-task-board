@@ -496,8 +496,7 @@ def main():
 
             # 13. a mutation carrying a stale rev must be refused with 409
             #      plus the current board, leaving the file untouched —
-            #      the raw branch lives in test/api.py, here is the client
-            #      side of it
+            #      server side is in /api/board
             # the same staleness through the UI: type into the add form, let
             # the file change outside (the SSE update queues behind the open
             # form), submit — the client auto-retries once on 409 for 'add',
@@ -515,7 +514,7 @@ def main():
                       ".task", has_text="External before 409").count() == 1)
 
             # 14-16. request guards, Host rule, project wording and newline
-            #        section names moved to test/api.py (no browser needed)
+            #        section names are tested by the Go test suite.
 
             # 17. inline edit: pencil opens textarea, Escape cancels, Enter saves
             fresh = page.locator(".task", has_text="Fresh task from UI")

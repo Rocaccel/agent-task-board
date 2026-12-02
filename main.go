@@ -1,6 +1,5 @@
 // Command task-board serves the Task Board kanban UI over a local HTTP
-// server, pushing TODO.md updates through SSE. It is a faithful port of the
-// Node.js server.js from agent-task-board 0.29.1.
+// server, pushing TODO.md updates through SSE.
 //
 // Default subcommand is "serve". Run without arguments to start on the
 // configured port (default 3000).
@@ -17,7 +16,7 @@ import (
 
 // Version is set by the build (see Makefile / CI). It falls back to the
 // plan-stage value when the build does not override it.
-const version = "0.1.5"
+const version = "0.1.6"
 
 func main() {
 	serve := flag.NewFlagSet("serve", flag.ContinueOnError)
