@@ -43,6 +43,9 @@ type HTTPError struct {
 
 func (e *HTTPError) Error() string { return e.Message }
 
+// StatusCode returns the HTTP status code for error inspection.
+func (e *HTTPError) StatusCode() int { return e.Status }
+
 // Errorf builds an HTTPError with a formatted message.
 func Errorf(status int, format string, args ...any) *HTTPError {
 	return &HTTPError{Status: status, Message: fmt.Sprintf(format, args...)}

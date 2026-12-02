@@ -1,0 +1,586 @@
+#!/usr/bin/env python3
+# Adapted test runner for Go binary
+# Replaces the original test runner to use task-board.exe instead of node server.js
+
+import json
+import os
+import pathlib
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+# Path to the Go binary
+GO_BINARY = pathlib.Path(__file__).resolve().parents[1] / "task-board.exe"
+if not GO_BINARY.exists():
+    print(f"Binary not found: {GO_BINARY}")
+    sys.exit(1)
+
+PROJECT = pathlib.Path(__file__).resolve().parents[1]
+PORT = 3012
+HOST = "127.0.0.1"
+BASE_URL = "http://127.0.0.1:%d" % PORT
+
+passed = failed = 0
+
+
+def check(name, cond, detail=""):
+    global passed, failed
+    if cond:
+        passed += 1
+        print("PASS " + name)
+    else:
+        failed += 1
+        print("FAIL " + name + ((" | " + str(detail)) if detail else ""))
+
+
+def post_raw(project, payload, origin=None, ctype="application/json"):
+    headers = {"Content-Type": ctype}
+    if origin:
+        headers["Origin"] = origin
+    req = urllib.request.Request(
+        BASE_URL + "/api/board",
+        data=payload.encode("utf-8"), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+    except OSError:
+        return 0, ""
+
+
+def post_config(payload, origin=None, ctype="application/json"):
+    headers = {"Content-Type": ctype}
+    if origin:
+        headers["Origin"] = origin
+    req = urllib.request.Request(
+        BASE_URL + "/api/config",
+        data=payload.encode("utf-8"), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+    except OSError:
+        return 0, ""
+
+
+def post_restart(payload="{}", origin=None, ctype="application/json"):
+    headers = {"Content-Type": ctype}
+    if origin:
+        headers["Origin"] = origin
+    req = urllib.request.Request(
+        BASE_URL + "/api/restart",
+        data=payload.encode("utf-8"), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+    except OSError:
+        return 0, ""
+
+
+def wait_for_boot(old_boot, timeout=20):
+    end = time.time() + timeout
+    while time.time() < end:
+        code, body = get_raw("/api/config", timeout=2)
+        if code == 200:
+            try:
+                data = json.loads(body)
+            except ValueError:
+                data = {}
+            if data.get("bootId") and data["bootId"] != old_boot:
+                return data
+        time.sleep(0.2)
+    return None
+
+
+def delete_project(name):
+    req = urllib.request.Request(
+        BASE_URL + "/api/projects",
+        data=json.dumps({"name": name}).encode("utf-8"),
+        headers={"Content-Type": "application/json"}, method="DELETE")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+    except OSError:
+        return 0, ""
+
+
+def get_raw(path, origin=None, timeout=5):
+    headers = {"Origin": origin} if origin else {}
+    req = urllib.request.Request(
+        BASE_URL + path, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+    except OSError:
+        return 0, ""
+
+
+def open_sse(project):
+    s = socket.create_connection(("127.0.0.1", PORT), timeout=5)
+    path = "/events?project=" + urllib.parse.quote(project)
+    s.sendall(("GET %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n"
+               "Connection: keep-alive\r\n\r\n" % (path, PORT)).encode("ascii"))
+    buf = b""
+    while b"\r\n\r\n" not in buf:
+        chunk = s.recv(4096)
+        if not chunk:
+            s.close()
+            return None
+        buf += chunk
+    return s
+
+
+def probe_host(host_header, path="/"):
+    with socket.create_connection(("127.0.0.1", PORT), timeout=5) as s:
+        s.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n"
+                   % (path, host_header)).encode("ascii"))
+        head = s.recv(128).decode("ascii", "replace")
+    return head.split(" ")[1] if head.startswith("HTTP/") else "?"
+
+
+def main():
+    # Use a unique project name for this test run
+    project_name = "api-test-" + str(int(time.time() * 1000))[-6:]
+    outside_dir = None
+    link_path = None
+    extra_dir = None
+    restart_pid = None
+
+    # Test base directory
+    test_base = pathlib.Path(tempfile.mkdtemp(prefix="tb-go-test-"))
+    test_base.mkdir(parents=True, exist_ok=True)
+
+    # Start Go server
+    srv = subprocess.Popen(
+        [str(GO_BINARY), "serve", "-port", str(PORT), "-base-dir", str(test_base)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(1.5)
+    try:
+        # 0. Create a test project via /api/projects
+        code, body = get_raw("/api/projects")
+        check("GET /api/projects works", code == 200, (code, body))
+        projects = json.loads(body) if code == 200 else {"projects": []}
+        check("global project exists by default",
+              any(p["name"] == "global" for p in projects.get("projects", [])))
+        # Create our test project
+        req = urllib.request.Request(
+            BASE_URL + "/api/projects",
+            data=json.dumps({"name": project_name}).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                code, body = r.status, r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            code, body = e.code, e.read().decode("utf-8")
+        created = json.loads(body) if code == 200 else {}
+        check("POST /api/projects creates project",
+              code == 200 and created.get("name") == project_name
+              and "path" in created, (code, body))
+
+        # 1. a newly created project has canonical sections, first mutation adds to it
+        code, body = get_raw("/api/board?project=" + urllib.parse.quote(project_name))
+        first = json.loads(body) if code == 200 else {}
+        check("first read of a new project answers canonical board",
+              code == 200 and first.get("exists") is True
+              and len(first.get("sections", [])) == 4
+              and all(s["name"] in ["Backlog", "In Progress", "Done", "Stash"] for s in first.get("sections", []))
+              and all(len(s["tasks"]) == 0 for s in first.get("sections", [])),
+              (code, body))
+        code, body = post_raw(project_name, json.dumps(
+            {"project": project_name, "action": "add",
+             "section": "Backlog", "text": "First task"}))
+        # Check TODO.md was updated
+        todo_path = pathlib.Path(created.get("path", "")) / "TODO.md" if created.get("path") else None
+        check("first mutation adds task to TODO.md",
+              code == 200 and todo_path and todo_path.is_file()
+              and "- First task" in todo_path.read_text(encoding="utf-8"),
+              (code, body))
+
+        # Creating an existing project is idempotent: same name returns 200
+        # and must not overwrite the board the user already has.
+        before = todo_path.read_text(encoding="utf-8")
+        req = urllib.request.Request(
+            BASE_URL + "/api/projects",
+            data=json.dumps({"name": project_name}).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                code, body = r.status, r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            code, body = e.code, e.read().decode("utf-8")
+        check("repeat project creation returns 200",
+              code == 200, (code, body))
+        check("repeat creation keeps existing TODO.md",
+              todo_path.read_text(encoding="utf-8") == before)
+
+        # 2. the 409 branch that answers the client: a stale rev gets the
+        #    current board back and never touches the file
+        code, body = post_raw(project_name, json.dumps(
+            {"project": project_name, "rev": "stale-rev", "action": "add",
+             "section": "Backlog", "text": "Must not appear"}))
+        stale = json.loads(body) if code == 409 else {}
+        check("stale rev refused with 409 and the current board",
+              code == 409 and stale.get("error") == "stale board"
+              and stale.get("board", {}).get("rev"),
+              (code, body))
+        check("stale rev leaves the file untouched",
+              "Must not appear" not in todo_path.read_text(encoding="utf-8"))
+
+        # 3. unparseable JSON is a 400, not a crash
+        code, body = post_raw(project_name, '{"action":',
+                              ctype="application/json")
+        check("malformed JSON body refused with 400",
+              code == 400 and body.strip() == '{"error":"invalid JSON body"}',
+              (code, body))
+
+        # 4. CSRF guards: a foreign Origin and a non-JSON content type are
+        #    refused before the router; a well-formed local request passes
+        #    the guards and reaches it (unknown action -> 400)
+        check("cross-origin POST refused with 403",
+              post_raw(project_name, '{"action":"nope"}',
+                       origin="https://evil.example")[0] == 403)
+        # the same rule on reads with effects or path access: a foreign page
+        # must not open an SSE stream (watcher + slot), walk folders or pull
+        # a board by URL
+        check("cross-origin SSE refused with 403",
+              get_raw("/events?project=" + urllib.parse.quote(project_name),
+                      origin="https://evil.example")[0] == 403)
+        # A dropped SSE socket must not take the server down on the next push
+        stream = open_sse(project_name)
+        check("local SSE stream opens", stream is not None)
+        if stream is not None:
+            time.sleep(0.1)
+            stream.close()
+            time.sleep(0.2)
+        code, body = post_raw(project_name, json.dumps(
+            {"project": project_name, "action": "add",
+             "section": "Backlog", "text": "After SSE drop"}))
+        check("server alive after dropped SSE client", code == 200, (code, body))
+        check("dropped SSE slot released",
+              json.loads(get_raw("/api/state")[1]).get("sse") == 0)
+        check("cross-origin board read refused with 403",
+              get_raw("/api/board?project=" + urllib.parse.quote(project_name),
+                      origin="https://evil.example")[0] == 403)
+        check("cross-origin projects list refused with 403",
+              get_raw("/api/projects",
+                      origin="https://evil.example")[0] == 403)
+        check("non-JSON content type refused with 415",
+              post_raw(project_name, '{"action":"nope"}',
+                       ctype="text/plain")[0] == 415)
+        check("well-formed local POST passes the CSRF guards",
+              post_raw(project_name, json.dumps(
+                  {"project": project_name, "action": "nope"}))[0] == 400)
+        # a body over the limit is refused with 413, and the response still
+        # reaches the client (the socket is not cut first)
+        check("oversized body refused with 413",
+              post_raw(project_name, '{"x": "' + "y" * 1100000 + '"}')[0] == 413)
+
+        # 5. Host must be loopback: a rebound domain cannot read anything
+        #    through the API
+        check("foreign Host header refused with 400",
+              probe_host("evil.example") == "400")
+        check("loopback Host header accepted",
+              probe_host("localhost:%d" % PORT) == "200")
+
+        # 6. project validation wording is part of the API contract
+        code, body = get_raw("/api/board?project=nonexistent-project-xyz")
+        check("missing project answers project not found",
+              code == 400 and "not found" in body.lower(),
+              (code, body))
+        code, body = get_raw("/api/board?project=global")
+        check("global project works", code == 200, (code, body))
+        # Test reserved name
+        req = urllib.request.Request(
+            BASE_URL + "/api/projects",
+            data=json.dumps({"name": "global"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                code, body = r.status, r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            code, body = e.code, e.read().decode("utf-8")
+        check("reserved name 'global' refused with 400",
+              code == 400 and "reserved" in body.lower(), (code, body))
+        # A case variant resolves to the same folder on Windows: must be refused too
+        req = urllib.request.Request(
+            BASE_URL + "/api/projects",
+            data=json.dumps({"name": "GLOBAL"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                code, body = r.status, r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            code, body = e.code, e.read().decode("utf-8")
+        check("reserved name 'GLOBAL' refused with 400",
+              code == 400 and "reserved" in body.lower(), (code, body))
+        code, body = delete_project("Global")
+        check("global cannot be deleted through a case variant",
+              code == 400 and "global" in body.lower(), (code, body))
+        check("global board survives the case-variant delete",
+              get_raw("/api/board?project=global")[0] == 200)
+        # Test invalid name
+        req = urllib.request.Request(
+            BASE_URL + "/api/projects",
+            data=json.dumps({"name": "bad@name"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                code, body = r.status, r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            code, body = e.code, e.read().decode("utf-8")
+        check("invalid project name refused with 400",
+              code == 400 and "invalid" in body.lower(), (code, body))
+        for hostile in ("..", "../global", "a/b", "..\\global"):
+            q = urllib.parse.quote(hostile, safe="")
+            c, b = get_raw("/api/board?project=" + q)
+            check("hostile project name refused on board read: " + hostile,
+                  c == 400, (c, b))
+            c, b = post_raw(project_name, json.dumps(
+                {"project": hostile, "action": "add",
+                 "section": "Backlog", "text": "x"}))
+            check("hostile project name refused on board write: " + hostile,
+                  c == 400, (c, b))
+
+        # 7. a newline inside a section name would split the file into
+        #    headings the caller never named: refused, file untouched
+        before = todo_path.read_text(encoding="utf-8")
+        code, body = post_raw(project_name, json.dumps(
+            {"project": project_name, "action": "add",
+             "section": "X\n## Injected", "text": "Sneaky task"}))
+        check("add with newline in section name refused with 400",
+              code == 400, (code, body))
+        after = todo_path.read_text(encoding="utf-8")
+        check("newline section name leaves the file untouched",
+              "## Injected" not in after and "Sneaky task" not in after
+              and after == before, after)
+        code, body = post_raw(project_name, json.dumps(
+            {"project": project_name, "action": "move",
+             "from": {"section": "Backlog", "index": 0},
+             "to": {"section": "Y\n## Smuggled", "index": 0}}))
+        check("move into newline section name refused with 400",
+              code == 400, (code, body))
+
+        # 8. every refusal is visible where operators look: /api/state keeps
+        #    the recent refusals instead of hiding them (kinds: http, stall, watch)
+        st = json.loads(get_raw("/api/state")[1])
+        kinds = [(e.get("kind"), e.get("detail", ""))
+                 for e in st.get("errors", [])]
+        check("refusals recorded on /api/state",
+              any(k == "http" for k, _ in kinds),
+              kinds[-5:])
+
+        # a client that trips the body limit and keeps trickling bytes holds
+        # the connection open (an idle one would be reaped by keep-alive
+        # first) until the stall timer cuts it — the cut must be recorded too
+        s = socket.create_connection(("127.0.0.1", PORT), timeout=30)
+        try:
+            head = ("POST /api/board HTTP/1.1\r\nHost: localhost:%d\r\n"
+                    "Content-Type: application/json\r\n"
+                    "Content-Length: 2000000\r\n\r\n" % PORT)
+            s.sendall(head.encode("ascii") + b'{"x": "' + b"y" * 1050000)
+            s.settimeout(0.4)
+            cut = False
+            until = time.time() + 13
+            while time.time() < until:
+                try:
+                    if not s.recv(4096):
+                        cut = True
+                        break
+                except socket.timeout:
+                    s.sendall(b".")
+                except OSError:
+                    cut = True
+                    break
+            check("trickling client is cut by the stall timer", cut, "still open")
+        finally:
+            s.close()
+        st = json.loads(get_raw("/api/state")[1])
+        check("stall cut recorded on /api/state",
+              any(e.get("kind") == "stall" for e in st.get("errors", [])),
+              st.get("errors", [])[-3:])
+
+        # A junction/symlink project must never resolve outside the base dir
+        outside_dir = pathlib.Path(tempfile.mkdtemp(prefix="tb-outside-"))
+        (outside_dir / "TODO.md").write_text("outside marker", encoding="utf-8")
+        link_name = "link-test-" + str(int(time.time() * 1000))[-6:]
+        link_path = test_base / link_name
+        made = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(link_path), str(outside_dir)],
+            capture_output=True, text=True).returncode == 0
+        if made:
+            projects = json.loads(get_raw("/api/projects")[1]).get("projects", [])
+            check("symlink project not listed",
+                  all(p["name"] != link_name for p in projects))
+            check("symlink project read refused",
+                  get_raw("/api/board?project=" + link_name)[0] == 400)
+            check("symlink project delete refused",
+                  delete_project(link_name)[0] == 400)
+            check("outside project file survives",
+                  (outside_dir / "TODO.md").read_text(encoding="utf-8") ==
+                  "outside marker")
+        else:
+            print("SKIP symlink test (junction creation unavailable)")
+
+        # Cyrillic project names: create, read and delete must use the exact
+        # same name — stripping non-ASCII used to turn "тест" into an empty
+        # or truncated folder path, so delete answered "project not found".
+        ru_name = "тест-" + str(int(time.time() * 1000))[-6:]
+        def project_request(method, payload=None):
+            req = urllib.request.Request(
+                BASE_URL + "/api/projects",
+                data=json.dumps(payload).encode("utf-8") if payload is not None else None,
+                headers={"Content-Type": "application/json"}, method=method)
+            try:
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    return r.status, r.read().decode("utf-8")
+            except urllib.error.HTTPError as e:
+                return e.code, e.read().decode("utf-8")
+
+        code, body = project_request("POST", {"name": ru_name})
+        check("Cyrillic project created", code == 200
+              and json.loads(body).get("name") == ru_name, (code, body))
+        code, body = get_raw("/api/board?project=" + urllib.parse.quote(ru_name))
+        check("Cyrillic project board reads", code == 200
+              and json.loads(body).get("exists") is True, (code, body))
+        code, body = project_request("DELETE", {"name": ru_name})
+        check("Cyrillic project deleted", code == 200
+              and json.loads(body).get("deleted") is True, (code, body))
+        check("Cyrillic project folder gone",
+              not (test_base / ru_name).exists())
+
+        # Hidden/system folders should not appear in projects list
+        hidden_dir = test_base / ".git"
+        hidden_dir.mkdir(exist_ok=True)
+        (hidden_dir / "config").write_text("dummy", encoding="utf-8")
+        code, body = get_raw("/api/projects")
+        check("hidden folder .git not in projects list",
+              code == 200 and all(p["name"] != ".git" for p in json.loads(body).get("projects", [])))
+        import shutil
+        shutil.rmtree(hidden_dir, ignore_errors=True)
+
+        # Delete must handle a folder with extra files and nested directories
+        extra_name = "extra-test-" + str(int(time.time() * 1000))[-6:]
+        code, body = project_request("POST", {"name": extra_name})
+        extra_dir = test_base / extra_name
+        extra_dir.mkdir(exist_ok=True)
+        (extra_dir / "notes.txt").write_text("note", encoding="utf-8")
+        (extra_dir / "nested").mkdir()
+        (extra_dir / "nested" / "deep.txt").write_text("deep", encoding="utf-8")
+        code, body = project_request("DELETE", {"name": extra_name})
+        check("project with nested files deleted", code == 200
+              and json.loads(body).get("deleted") is True, (code, body))
+        check("project folder with nested files gone", not extra_dir.exists())
+
+        # 9. Base directory settings: GET returns the resolved base, POST
+        #    validates and persists it (user-local config), refuses bad input.
+        #    The user's config is saved and restored: a test run must not wipe
+        #    the real settings.
+        cfg_path = pathlib.Path.home() / ".task-board" / "config.json"
+        saved_cfg = cfg_path.read_text(encoding="utf-8") if cfg_path.exists() else None
+        cfg_dir = pathlib.Path(tempfile.mkdtemp(prefix="tb-cfg-"))
+        (cfg_dir / "TODO.md").write_text(
+            "# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Stash\n",
+            encoding="utf-8")
+        code, body = get_raw("/api/config")
+        check("GET /api/config returns 200 with baseDir",
+              code == 200 and isinstance(json.loads(body).get("baseDir"), str)
+              and json.loads(body).get("baseDir") != "", (code, body))
+        check("GET /api/config reports lanAccess and lanUrls",
+              code == 200 and isinstance(json.loads(body).get("lanAccess"), bool)
+              and isinstance(json.loads(body).get("lanUrls"), list), (code, body))
+        code, body = post_config(json.dumps({"baseDir": str(cfg_dir)}))
+        resp = json.loads(body) if code == 200 else {}
+        check("POST /api/config with valid dir saves",
+              code == 200 and resp.get("baseDir") is not None
+              and resp.get("restartRequired") is True, (code, body))
+        check("POST /api/config with empty baseDir refused",
+              post_config(json.dumps({"baseDir": ""}))[0] == 400)
+        check("POST /api/config with missing dir refused",
+              post_config(json.dumps(
+                  {"baseDir": str(cfg_dir / "no-such-dir")}))[0] == 400)
+        check("POST /api/config with file as dir refused",
+              post_config(json.dumps({"baseDir": __file__}))[0] == 400)
+        check("POST /api/config with non-boolean lanAccess refused",
+              post_config(json.dumps(
+                  {"baseDir": str(cfg_dir), "lanAccess": "yes"}))[0] == 400)
+        check("POST /api/config cross-origin refused",
+              post_config(json.dumps({"baseDir": str(cfg_dir)}),
+                      origin="https://evil.example")[0] == 403)
+
+        # restore: put the user's settings back exactly as they were
+        try:
+            if saved_cfg is None:
+                os.remove(cfg_path)
+            else:
+                cfg_path.write_text(saved_cfg, encoding="utf-8")
+        except OSError:
+            pass
+
+        shutil.rmtree(cfg_dir, ignore_errors=True)
+
+        # 10. Restart endpoint: guarded like other mutations, then actually
+        #     replaces the process and reports a new bootId.
+        check("GET /api/restart refused with 405",
+              get_raw("/api/restart")[0] == 405)
+        check("POST /api/restart cross-origin refused",
+              post_restart(origin="https://evil.example")[0] == 403)
+        check("POST /api/restart non-JSON refused",
+              post_restart(ctype="text/plain")[0] == 415)
+        code, body = get_raw("/api/config")
+        old_boot = json.loads(body).get("bootId") if code == 200 else None
+        check("GET /api/config exposes bootId", bool(old_boot), (code, body))
+        code, body = post_restart()
+        restarted = json.loads(body) if code == 200 else {}
+        restart_pid = restarted.get("pid")
+        check("POST /api/restart answers restarting and a pid",
+              code == 200 and restarted.get("restarting") is True
+              and isinstance(restart_pid, int), (code, body))
+        print(f"DEBUG restart: old bootId={old_boot}, restart pid={restart_pid}")
+        try:
+            srv.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+        check("old server exits after restart", srv.poll() is not None)
+        time.sleep(2.0)
+        fresh = wait_for_boot(old_boot, timeout=30) if old_boot else None
+        check("restarted server comes back with a new bootId",
+              fresh is not None, fresh)
+
+        print("\n%d/%d passed" % (passed, passed + failed))
+        return 1 if failed else 0
+    finally:
+        if restart_pid:
+            try:
+                os.kill(restart_pid, signal.SIGTERM)
+            except OSError:
+                pass
+            time.sleep(0.5)
+        srv.terminate()
+        if link_path is not None:
+            subprocess.run(["cmd", "/c", "rmdir", str(link_path)],
+                           capture_output=True)
+        if outside_dir is not None:
+            shutil.rmtree(outside_dir, ignore_errors=True)
+        if extra_dir is not None:
+            shutil.rmtree(extra_dir, ignore_errors=True)
+        # Cleanup test project dir
+        shutil.rmtree(test_base, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

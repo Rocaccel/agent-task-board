@@ -118,9 +118,20 @@ func (h handlerFunc) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func respondWithError(w http.ResponseWriter, r *http.Request, err error) {
+	// Handle server's httpError
 	if he, ok := err.(*httpError); ok {
 		logHttp(r, he)
 		sendJSON(w, he.status, map[string]string{"error": he.message})
+		return
+	}
+	// Handle todo's HTTPError (different type but same structure)
+	var heTodo interface {
+		StatusCode() int
+		Error() string
+	}
+	if errors.As(err, &heTodo) {
+		logHttp(r, &httpError{heTodo.StatusCode(), heTodo.Error()})
+		sendJSON(w, heTodo.StatusCode(), map[string]string{"error": heTodo.Error()})
 		return
 	}
 	logError("http", "500 "+r.Method+" "+r.URL.String()+" "+err.Error())
@@ -168,19 +179,54 @@ func assertMutationRequest(r *http.Request, port int) error {
 }
 
 // readBody reads a request body with a 1 MiB cap and a 10 s stall timer.
+// readBody reads a request body with a 1 MiB cap and a 10 s stall timer.
 func readBody(r *http.Request) (string, error) {
-	r.Body = http.MaxBytesReader(nil, r.Body, MAX_BODY+1)
-	data, err := io.ReadAll(r.Body)
-	if err != nil {
-		if strings.Contains(err.Error(), "http: request body too large") {
-			return "", &httpError{413, "body too large"}
+	var size int64
+	var chunks [][]byte
+	var stall *time.Timer
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+		buf := make([]byte, 32768)
+		for {
+			n, err := r.Body.Read(buf)
+			if n > 0 {
+				size += int64(n)
+				if size > MAX_BODY {
+					if stall == nil {
+						stall = time.AfterFunc(10*time.Second, func() {
+							logError("stall", "client stopped sending after the body limit: "+r.URL.String())
+							r.Body.Close()
+						})
+					}
+					continue
+				}
+				chunks = append(chunks, buf[:n])
+			}
+			if err != nil {
+				if err != io.EOF {
+					logError("http", "read body: "+err.Error())
+				}
+				return
+			}
 		}
-		return "", err
+	}()
+
+	<-done
+	if stall != nil {
+		stall.Stop()
 	}
-	if int64(len(data)) > MAX_BODY {
+
+	if size > MAX_BODY {
 		return "", &httpError{413, "body too large"}
 	}
-	return string(data), nil
+
+	var b strings.Builder
+	for _, c := range chunks {
+		b.Write(c)
+	}
+	return b.String(), nil
 }
 
 // readJsonBody parses a JSON body; empty body is {}.
@@ -440,7 +486,9 @@ func makeBoardHandler(gate *pinGate, s *startup) handlerFunc {
 func mutateWithStale(baseDir, globalPath, folder string, body map[string]any) (*todo.Board, int, error) {
 	text, board, err := todo.Mutate(folder, body)
 	if err != nil {
-		if he, ok := err.(*httpError); ok && he.status == 409 {
+		// Check for 409 by status code rather than type (todo uses *HTTPError, server uses *httpError)
+		var he interface{ StatusCode() int }
+		if errors.As(err, &he) && he.StatusCode() == 409 {
 			return nil, 409, err
 		}
 		return nil, 0, err
@@ -562,10 +610,11 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			s.currentPin = pin
 			s.portFromCfg = port
 			s.lanAccess = lanAccess
+			oldBaseDir := s.baseDir
 			s.baseDir = absDir
 			s.port = port
 			lanAccessGlobal = lanAccess
-			restartRequired := absDir != s.baseDir || lanAccess != s.lanAccess ||
+			restartRequired := absDir != oldBaseDir || lanAccess != s.lanAccess ||
 				(port != s.port && !s.portFromEnv)
 			return sendJSON(w, 200, map[string]any{
 				"baseDir":         absDir,
@@ -701,8 +750,22 @@ func makeStaticHandler(s *startup) handlerFunc {
 
 func remoteAddr(r *http.Request) string {
 	host := r.RemoteAddr
+	// Handle IPv6 addresses with brackets: [::1]:port or [::ffff:127.0.0.1]:port
+	if strings.HasPrefix(host, "[") {
+		end := strings.Index(host, "]")
+		if end != -1 {
+			return host[1:end]
+		}
+	}
+	// Handle IPv4: 127.0.0.1:port or IPv6 without brackets: ::1:port
 	if cut := strings.LastIndex(host, ":"); cut != -1 {
-		host = host[:cut]
+		// Make sure it's not an IPv6 address without brackets (multiple colons)
+		beforeColon := host[:cut]
+		if strings.Count(beforeColon, ":") > 1 {
+			// IPv6 without brackets, return as is
+			return host
+		}
+		return beforeColon
 	}
 	return host
 }

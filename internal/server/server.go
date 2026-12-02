@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -124,6 +125,7 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 // still create it.
 func (s *startup) ensureGlobalProject() {
 	_ = os.MkdirAll(s.baseDir, 0o755)
+	_ = os.MkdirAll(s.globalPath, 0o755)
 	todoPath := filepath.Join(s.globalPath, todo.FileNames[0])
 	if _, err := os.Stat(todoPath); err == nil {
 		return
@@ -489,6 +491,10 @@ func isGlobalProject(baseDir, globalPath, name string) bool {
 	p, err := projectPath(baseDir, name)
 	if err != nil {
 		return false
+	}
+	// Case-insensitive comparison on Windows (matches Node.js behavior)
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(filepath.Clean(p), filepath.Clean(globalPath))
 	}
 	return filepath.Clean(p) == filepath.Clean(globalPath)
 }
