@@ -11,7 +11,7 @@
   }
   const $ = (s) => document.querySelector(s);
   const boardEl = $('#board');
-  const statsEl = $('#stats');
+  const searchEl = $('#search');
   const connEl = $('#conn');
   const noticeEl = $('#notice');
   const tabList = $('#tab-list');
@@ -187,6 +187,8 @@
     }
     if (i < 0 || i >= tabs.length) i = 0;
     projectName = tabs[i].name;
+    searchEl.value = '';
+    clearSearchHighlight();
     saveTabs();
     renderTabs();
     connEl.hidden = false;
@@ -235,7 +237,8 @@
   }
 
   function renderFailed() {
-    statsEl.innerHTML = '';
+    searchEl.value = '';
+    clearSearchHighlight();
     // A gone folder gets two extra ways out: recreate the project (a fresh
     // canonical TODO.md, the tab stays) or close the tab. Any other failure
     // (server error, bad name) keeps Retry alone — recreating would not help.
@@ -287,7 +290,8 @@
   }
 
   function renderEmpty() {
-    statsEl.innerHTML = '';
+    searchEl.value = '';
+    clearSearchHighlight();
     connEl.hidden = true; // no project, no connection to show
     boardEl.innerHTML =
       '<div class="empty"><p>No project open</p>' +
@@ -477,20 +481,6 @@
 
   // ---------- rendering ----------
 
-  function renderStats(board) {
-    const counts = {};
-    let total = 0;
-    for (const s of board.sections) {
-      counts[s.name.trim().toLowerCase()] = s.tasks.length;
-      total += s.tasks.length;
-    }
-    const chips = ['<span class="chip">Total ' + total + '</span>']
-      .concat(CANONICAL.map((n) =>
-        '<span class="chip ' + n.toLowerCase().replace(/\s+/g, '-') + '">' +
-        esc(n) + ' ' + (counts[n.toLowerCase()] || 0) + '</span>'));
-    statsEl.innerHTML = chips.join('');
-  }
-
   function taskHtml(task, section) {
     const tags = tagsOf(task.text);
     const prio = tags.find((t) => PRIO_TAG.test(t));
@@ -578,7 +568,7 @@
     const saved = keep ? captureInputs() : null;
     pendingBoard = null;
     boardRev = board.rev || '';
-    renderStats(board);
+    searchEl.value = '';
     // Only the sections the file actually has — no phantom canonical columns;
     // a board without any section (new project) starts with the canonical four
     // so the first task has somewhere to go.
@@ -752,6 +742,33 @@
 
   $('#add-tab').addEventListener('click', openProjectsModal);
   $('#settings-btn').addEventListener('click', openSettingsModal);
+
+  // Search tasks: highlight cards matching the query for 2 seconds
+  let searchTimer = null;
+  function clearSearchHighlight() {
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = null;
+    boardEl.querySelectorAll('.task.search-hit').forEach(el => el.classList.remove('search-hit'));
+  }
+  function highlightSearchResults(query) {
+    clearSearchHighlight();
+    if (!query) return;
+    const q = query.toLowerCase();
+    const tasks = boardEl.querySelectorAll('.task');
+    const hits = [];
+    for (const task of tasks) {
+      const raw = (task.dataset.raw || '').toLowerCase();
+      if (raw.includes(q)) {
+        task.classList.add('search-hit');
+        hits.push(task);
+      }
+    }
+    searchTimer = setTimeout(() => {
+      hits.forEach(el => el.classList.remove('search-hit'));
+      searchTimer = null;
+    }, 2000);
+  }
+  searchEl.addEventListener('input', () => highlightSearchResults(searchEl.value.trim()));
 
   // One place that commits an add form. Enter and a click-away (focusout)
   // both go through here, so typed text is never silently dropped. The flag

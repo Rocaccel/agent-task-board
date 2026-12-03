@@ -145,18 +145,23 @@ button {
 }
 button:hover { filter: brightness(1.1); }
 
-#stats { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
-
-.chip {
-  padding: 3px 9px;
+#search {
+  margin-left: auto;
+  padding: 4px 10px;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 12px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+  width: 200px;
 }
-.chip.done { color: var(--done); }
-.chip.in-progress { color: var(--medium); }
+#search::placeholder { color: var(--muted); }
+#search:focus { outline: none; border-color: var(--accent); }
+
+.task.search-hit {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--accent);
+}
 
 .conn { font-size: 16px; line-height: 1; }
 .conn.on { color: var(--done); }
