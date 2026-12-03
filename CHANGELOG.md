@@ -26,3 +26,4 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ### Fixed
 - Restart server button no longer fails when the server runs with the `--port` flag. The port field is now locked for `--port` the same way it is for `PORT`, and the restart probe checks the port the server actually returns to.
+- e2e.py flaky click checks (click cycles, sort button, double-click): clicks now wait for the TODO file to reflect the change and retry when the frontend's mutation blocker swallows a click, so the `scripts/test.ps1` gate no longer drops a flaky suite.

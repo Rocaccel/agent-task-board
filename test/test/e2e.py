@@ -19,7 +19,10 @@ import urllib.request
 from playwright.sync_api import sync_playwright
 
 PROJECT = pathlib.Path(__file__).resolve().parents[2]
-GO_BINARY = PROJECT / "task-board.exe"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+from server_binary import build_binary
+
+GO_BINARY = build_binary()
 PORT = 3011
 BASE_URL = "http://localhost:%d/" % PORT
 # skill script ships in the repo (override with env SKILL_BOARD_PY to test
@@ -212,6 +215,57 @@ def wait_line(project_dir, section, needle, expected, timeout=4.0):
     return False
 
 
+def wait_order(project_dir, section, first, second, timeout=4.0):
+    """Poll until `first` appears before `second` inside the named section."""
+    end = time.time() + timeout
+    while time.time() < end:
+        txt = section_text(project_dir, section)
+        if first in txt and second in txt and txt.index(first) < txt.index(second):
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def wait_removed(project_dir, text, timeout=4.0):
+    """Poll until `text` disappears from the TODO file."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if text not in read_todo(project_dir):
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def click_expect(page, locator, project_dir, section, needle, expected,
+                 quick_timeout=0.6, full_timeout=4.0, retries=4, exact=False):
+    """Click `locator` and wait for the TODO line starting with `expected`.
+
+    A card click can be swallowed by the frontend's mutation blocker
+    (request in flight or the 250 ms cooldown). Retry the click until the
+    file reflects the change, so a slow server does not flip the test.
+    When `exact` is set, the line must equal `expected` exactly — needed for
+    the "back to none" priority step, where "- Alpha @high" would otherwise
+    satisfy startswith("- Alpha") too early.
+    """
+    def line_matches():
+        line = section_line(project_dir, section, needle)
+        return line == expected if exact else line.startswith(expected)
+    for _ in range(retries):
+        locator.click()
+        end = time.time() + quick_timeout
+        while time.time() < end:
+            if line_matches():
+                return True
+            time.sleep(0.05)
+    locator.click()
+    end = time.time() + full_timeout
+    while time.time() < end:
+        if line_matches():
+            return True
+        time.sleep(0.05)
+    return False
+
+
 def api_state(port):
     """GET /api/state — live watchers and SSE connections of the server."""
     with urllib.request.urlopen(
@@ -288,28 +342,20 @@ def main():
             #    (Alpha @high -> none -> @low -> @mid -> @high -> none)
             #    pause after each update: the board swallows card clicks for
             #    250 ms after a mutation (double-click protection)
-            page.locator(".task", has_text="Alpha").first.click()
+            alpha = page.locator(".task", has_text="Alpha").first
             check("click cycles @high -> none",
-                  wait_line(project1_dir, "Backlog", "Alpha", "- Alpha"),
+                  click_expect(page, alpha, project1_dir, "Backlog", "Alpha", "- Alpha"),
                   section_line(project1_dir, "Backlog", "Alpha"))
-            time.sleep(0.3)
-            page.locator(".task", has_text="Alpha").first.click()
             check("click cycles none -> @low",
-                  wait_line(project1_dir, "Backlog", "Alpha", "- Alpha @low"),
+                  click_expect(page, alpha, project1_dir, "Backlog", "Alpha", "- Alpha @low"),
                   section_line(project1_dir, "Backlog", "Alpha"))
-            time.sleep(0.3)
-            page.locator(".task", has_text="Alpha").first.click()
             check("click cycles @low -> @mid",
-                  wait_line(project1_dir, "Backlog", "Alpha", "- Alpha @mid"),
+                  click_expect(page, alpha, project1_dir, "Backlog", "Alpha", "- Alpha @mid"),
                   section_line(project1_dir, "Backlog", "Alpha"))
-            time.sleep(0.3)
-            page.locator(".task", has_text="Alpha").first.click()
             check("click cycles @mid -> @high",
-                  wait_line(project1_dir, "Backlog", "Alpha", "- Alpha @high"),
+                  click_expect(page, alpha, project1_dir, "Backlog", "Alpha", "- Alpha @high"),
                   section_line(project1_dir, "Backlog", "Alpha"))
-            time.sleep(0.3)
-            page.locator(".task", has_text="Alpha").first.click()
-            cycled_back = wait_line(project1_dir, "Backlog", "Alpha", "- Alpha")
+            cycled_back = click_expect(page, alpha, project1_dir, "Backlog", "Alpha", "- Alpha", exact=True)
             txt = read_todo(project1_dir)
             bl = section_text(project1_dir, "Backlog")
             alpha_line = next((l for l in bl.splitlines() if "Alpha" in l), "")
@@ -340,10 +386,9 @@ def main():
             check("counter sits next to the section name",
                   page.locator('.col[data-section="Backlog"] .h2-left .count').count() == 1)
             page.locator('.sort-btn[data-section="Backlog"]').click()
-            time.sleep(0.6)
-            bl = section_text(project1_dir, "Backlog")
             check("sort button re-orders the column by priority",
-                  bl.index("Beta") < bl.index("Alpha"), bl)
+                  wait_order(project1_dir, "Backlog", "Beta", "Alpha"),
+                  section_text(project1_dir, "Backlog"))
 
             # 3. dropping a card back on its own spot is a no-op: without a
             #     re-render the card must not stay dimmed as if still dragged
@@ -485,11 +530,12 @@ def main():
             box = victim.locator(".del").bounding_box()
             cnt_before = page.locator('.list[data-section="Backlog"] .task').count()
             page.mouse.dblclick(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-            time.sleep(1.0)
+            # wait for exactly one deletion: victim gone, bystander stays
+            victim_gone = wait_removed(project1_dir, "Double click victim")
             cnt_after = page.locator('.list[data-section="Backlog"] .task').count()
             txt = read_todo(project1_dir)
             check("double-click deletes exactly one task",
-                  cnt_after == cnt_before - 1
+                  victim_gone and cnt_after == cnt_before - 1
                   and "Double click victim" not in txt
                   and "Double click bystander" in txt,
                   "%d -> %d" % (cnt_before, cnt_after))
@@ -1045,6 +1091,12 @@ def main():
                       for e in errs), errs[-3:])
             for r in raw:
                 r.close()
+
+            # wait for the server to notice the closed streams before opening
+            # a new one, otherwise the SSE client cap (5) can spuriously refuse
+            end = time.time() + 4.0
+            while time.time() < end and api_state(PORT)["sse"] > 0:
+                time.sleep(0.1)
 
             # a read error at connect time must fail the request instead of
             # leaking a cap slot and a folder watcher: cleanup used to be
