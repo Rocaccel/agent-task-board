@@ -20,3 +20,4 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 ### Changed
 - Neutralized harness-specific coupling in agent instructions (detool pass)
 - Renamed instruction directory from .opencode/ to agent-instructions/ for portability
+- Fixed data directory path in AGENTS.md to match config default `~/agent-task-board`
