@@ -743,30 +743,19 @@
   $('#add-tab').addEventListener('click', openProjectsModal);
   $('#settings-btn').addEventListener('click', openSettingsModal);
 
-  // Search tasks: highlight cards matching the query for 2 seconds
-  let searchTimer = null;
+  // Search tasks: highlight cards matching the query while the search field
+  // holds text. The highlight stays until the field is cleared.
   function clearSearchHighlight() {
-    if (searchTimer) clearTimeout(searchTimer);
-    searchTimer = null;
     boardEl.querySelectorAll('.task.search-hit').forEach(el => el.classList.remove('search-hit'));
   }
   function highlightSearchResults(query) {
     clearSearchHighlight();
     if (!query) return;
     const q = query.toLowerCase();
-    const tasks = boardEl.querySelectorAll('.task');
-    const hits = [];
-    for (const task of tasks) {
+    boardEl.querySelectorAll('.task').forEach((task) => {
       const raw = (task.dataset.raw || '').toLowerCase();
-      if (raw.includes(q)) {
-        task.classList.add('search-hit');
-        hits.push(task);
-      }
-    }
-    searchTimer = setTimeout(() => {
-      hits.forEach(el => el.classList.remove('search-hit'));
-      searchTimer = null;
-    }, 2000);
+      if (raw.includes(q)) task.classList.add('search-hit');
+    });
   }
   searchEl.addEventListener('input', () => highlightSearchResults(searchEl.value.trim()));
 

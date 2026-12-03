@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 ## [Unreleased]
 
 ### Added
-- Search field in header replaces task count chips. Matching cards are highlighted for 2 seconds.
+- Search field in header replaces task count chips. Matching cards are highlighted while the search field holds text.
 - AGENTS.md with progressive disclosure structure
 - agent-instructions/ directory with focused guidelines:
   - Go conventions
