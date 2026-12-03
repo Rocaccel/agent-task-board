@@ -13,7 +13,8 @@
 2. Creates `release/v{version}/` and `release/latest/`
 3. Builds binary with `-ldflags "-s -w -H=windowsgui"` (Windows) or `-ldflags "-s -w"` (POSIX)
 4. Copies to `release/latest/` for scheduler/launch scripts
-5. Also copies to repo root (`task-board.exe`) for local dev
+
+Nothing is written to the repository root.
 
 ## Launch Scripts
 

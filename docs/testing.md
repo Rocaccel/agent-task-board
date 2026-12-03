@@ -15,7 +15,9 @@ go test -v ./internal/todo  # Verbose single package
 
 ## Integration Tests (Python)
 
-Located in `test/`. Require built binary at repo root (`task-board.exe`).
+Located in `test/`. Every run builds its own binary into
+`%TEMP%\task-board-test\` through `test/server_binary.py`, so the suite always
+tests current source. Nothing is written to the repository root.
 
 | Script | Purpose |
 |--------|---------|
@@ -39,15 +41,27 @@ python test/test/e2e.py
 | `test/test/sse.js <project>` | SSE stream test (server must be running) |
 | `test/test/speed.js` | Throughput benchmark (starts own server) |
 
+`speed.js` builds the binary into the same temp folder. `sse.js` needs a
+server you start yourself, so it stays outside the release gate.
+
 Run:
 ```bash
 node test/test/sse.js global
 node test/test/speed.js
 ```
 
+## Full Run and Promotion
+
+```bash
+powershell -ExecutionPolicy Bypass -File scripts\test.ps1
+```
+
+Runs `go test ./...` and every Python suite in order, then copies the built
+binary to `release/latest/task-board.exe` **only when all of them pass**. On
+any failure `release/latest` is left untouched.
+
 ## Pre-Test Checklist
 
-1. Build binary: `scripts\build-release.ps1` (or `.sh`)
-2. Verify `task-board.exe` exists in repo root
-3. Run Go tests first
-4. Run integration suites
+1. No build step: each suite compiles fresh source on demand
+2. Run Go tests first, then the integration suites
+3. Use `scripts\test.ps1` before shipping a release

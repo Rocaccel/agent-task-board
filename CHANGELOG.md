@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 ### Added
 - Search field in header replaces task count chips. Matching cards are highlighted while the search field holds text.
 - AGENTS.md with progressive disclosure structure
-- agent-instructions/ directory with focused guidelines:
+- docs/ directory with focused guidelines:
   - Go conventions
   - Build & release process
   - Testing procedures
@@ -27,3 +27,4 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 ### Fixed
 - Restart server button no longer fails when the server runs with the `--port` flag. The port field is now locked for `--port` the same way it is for `PORT`, and the restart probe checks the port the server actually returns to.
 - e2e.py flaky click checks (click cycles, sort button, double-click): clicks now wait for the TODO file to reflect the change and retry when the frontend's mutation blocker swallows a click, so the `scripts/test.ps1` gate no longer drops a flaky suite.
+- Renamed `agent-instructions/` to `docs/` and updated all references in AGENTS.md and CHANGELOG.md.
