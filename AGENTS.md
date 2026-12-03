@@ -9,7 +9,7 @@ Kanban board server that serves `TODO.md` files over HTTP with live SSE updates.
 - **Test:** `go test ./...` + `python test/api_go.py` (requires built binary)
 - **Run:** `./release/latest/task-board` (serves on port 3000)
 - **Config:** `~/.task-board/config.json`
-- **Data:** `~/.agent-task-board/<project>/TODO.md`
+- **Data:** `~/agent-task-board/<project>/TODO.md`
 
 ## Commands
 
