@@ -77,11 +77,20 @@ type startup struct {
 	baseDir       string
 	port          int
 	portFromEnv   bool
+	portFromCli   bool
 	portFromCfg   int
 	lanAccess     bool
 	currentPin    string
 	sessionSecret string
 	globalPath    string
+}
+
+// portLocked reports whether the listen port is pinned by something the
+// saved config cannot override: an environment variable or a command-line
+// flag. Both are handed to the restarted child process, so a save can never
+// move the port while one is set.
+func (s *startup) portLocked() bool {
+	return s.portFromEnv || s.portFromCli
 }
 
 // loadStartup resolves the startup settings: env, saved config, defaults.
@@ -97,7 +106,8 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 	if port == 0 {
 		port = 3000
 	}
-	if cliPort > 0 {
+	portFromCli := cliPort > 0
+	if portFromCli {
 		port = cliPort
 	}
 	portFromCfg := config.ParsePort(cfg.Raw()["port"])
@@ -120,6 +130,7 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 		baseDir:       baseDir,
 		port:          port,
 		portFromEnv:   portFromEnv > 0,
+		portFromCli:   portFromCli,
 		portFromCfg:   portFromCfg,
 		lanAccess:     lanAccess,
 		currentPin:    currentPin,

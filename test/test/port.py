@@ -21,6 +21,7 @@ GO_BINARY = PROJECT / "task-board.exe"
 PORT = 3014
 NEW_PORT = 3015
 UI_PORT = 3016
+LOCK_PORT = 3017
 
 passed = failed = 0
 
@@ -184,6 +185,76 @@ try:
     stored = json.loads(cfg_file.read_text(encoding="utf-8"))
     check("UI restart saved the typed port",
           stored.get("port") == UI_PORT, stored)
+
+    # A --port flag pins the port the same way the PORT env var does: the
+    # saved config cannot move it. The field must lock, the restart probe
+    # must stay on the running port, and the page must come back.
+    locked_srv = subprocess.Popen(
+        [str(GO_BINARY), "serve", "--port", str(LOCK_PORT)],
+        cwd=PROJECT, env=env,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    locked_boot = None
+    try:
+        if not wait_ready(LOCK_PORT):
+            raise SystemExit("server did not start on --port %d" % LOCK_PORT)
+        code, body = request(LOCK_PORT, "/api/config")
+        cfg = json.loads(body) if code == 200 else {}
+        check("--port is reported as locked",
+              cfg.get("portLocked") is True and cfg.get("portFromEnv") is False, cfg)
+        check("--port wins over the saved port",
+              cfg.get("port") == LOCK_PORT and cfg.get("savedPort") == LOCK_PORT, cfg)
+        locked_boot = cfg.get("bootId")
+
+        with sync_playwright() as p:
+            try:
+                browser = p.chromium.launch(channel="msedge")
+            except Exception as e:
+                print("msedge unavailable (%s), trying bundled chromium" % e)
+                browser = p.chromium.launch()
+            page = browser.new_page()
+            page.goto("http://localhost:%d/" % LOCK_PORT)
+            page.click("#settings-btn")
+            page.wait_for_selector("#settings-tab-system")
+            page.locator("#settings-tab-system").click()
+            page.wait_for_selector("#server-port")
+            check("port field is locked by --port",
+                  page.locator("#server-port").is_disabled())
+            check("locked hint names the --port flag",
+                  "--port" in (page.text_content("#port-hint") or ""))
+            page.locator("#settings-restart").click()
+            # A same-port restart never changes the URL, so waiting for a
+            # navigation would return at once and close the browser before
+            # the restart request is sent. The new boot id is the signal.
+            new_boot = None
+            end = time.time() + 30
+            while time.time() < end:
+                time.sleep(0.5)
+                c2, b2 = request(LOCK_PORT, "/api/config")
+                if c2 == 200:
+                    candidate = json.loads(b2).get("bootId")
+                    if candidate and candidate != locked_boot:
+                        new_boot = candidate
+                        break
+            check("browser stays on the --port port after restart",
+                  new_boot is not None and ":%d/" % LOCK_PORT in page.url, page.url)
+            browser.close()
+
+        check("restart brought the server back on --port",
+              new_boot is not None, new_boot)
+        code, body = request(LOCK_PORT, "/api/config")
+        cfg = json.loads(body) if code == 200 else {}
+        check("restarted server reports the new boot id",
+              code == 200 and cfg.get("bootId") == new_boot, (code, body))
+        stored = json.loads(cfg_file.read_text(encoding="utf-8"))
+        check("--port restart leaves the saved port untouched",
+              stored.get("port") == UI_PORT, stored)
+    finally:
+        locked_srv.terminate()
+        try:
+            locked_srv.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            locked_srv.kill()
+        kill_port(LOCK_PORT)
 finally:
     srv.terminate()
     try:

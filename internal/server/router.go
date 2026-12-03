@@ -547,9 +547,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				return err
 			}
 			savedPort := s.port
-			if s.portFromEnv {
-				savedPort = s.port
-			} else {
+			if !s.portLocked() {
 				savedPort = s.portFromCfg
 				if savedPort == 0 {
 					savedPort = s.port
@@ -562,6 +560,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				"port":        s.port,
 				"savedPort":   savedPort,
 				"portFromEnv": s.portFromEnv,
+				"portLocked":  s.portLocked(),
 				"lanUrls":     lanUrls(s.port),
 				"bootId":      bootID,
 				"remote":      !isLoopbackIP(remoteAddr(r)),
@@ -644,7 +643,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			gate.setPin(pin)
 			s.portFromCfg = port
 			restartRequired := absDir != s.baseDir || lanAccess != s.lanAccess ||
-				(port != s.port && !s.portFromEnv)
+				(port != s.port && !s.portLocked())
 			return sendJSON(w, 200, map[string]any{
 				"baseDir":         absDir,
 				"lanAccess":       lanAccess,
@@ -652,6 +651,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				"port":            s.port,
 				"savedPort":       savedPortVal(s, port),
 				"portFromEnv":     s.portFromEnv,
+				"portLocked":      s.portLocked(),
 				"lanUrls":         lanUrls(s.port),
 				"restartRequired": restartRequired,
 				"bootId":          bootID,
@@ -663,7 +663,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 }
 
 func savedPortVal(s *startup, newPort int) int {
-	if s.portFromEnv {
+	if s.portLocked() {
 		return s.port
 	}
 	return newPort
