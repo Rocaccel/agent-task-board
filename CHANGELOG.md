@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ### Added
 - Search field in header replaces task count chips. Matching cards are highlighted while the search field holds text.
+- CLI flags `--headless`, `--lan` and `--dir` (replaces `--base-dir`) for `task-board serve`.
 - AGENTS.md with progressive disclosure structure
 - docs/ directory with focused guidelines:
   - Go conventions
@@ -21,7 +22,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 ### Changed
 - Removed stats counters (Total, Backlog, In Progress, Done, Stash) from header
 - Neutralized harness-specific coupling in agent instructions (detool pass)
-- Renamed instruction directory from .opencode/ to agent-instructions/ for portability
+- Renamed instruction directory from .opencode/ to docs/ for portability
 - Fixed data directory path in AGENTS.md to match config default `~/agent-task-board`
 
 ### Fixed

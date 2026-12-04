@@ -16,12 +16,14 @@ import (
 
 // Version is set by the build (see Makefile / CI). It falls back to the
 // plan-stage value when the build does not override it.
-const version = "0.3.4"
+const version = "0.4.0"
 
 func main() {
 	serve := flag.NewFlagSet("serve", flag.ContinueOnError)
 	port := serve.Int("port", 0, "port to listen on (overrides config and env)")
-	baseDir := serve.String("base-dir", "", "projects base directory (overrides config)")
+	baseDir := serve.String("dir", "", "projects base directory (overrides config)")
+	headless := serve.Bool("headless", false, "run in headless mode (no console window)")
+	lan := serve.Bool("lan", false, "allow access from the local network")
 	versionFlag := serve.Bool("version", false, "print version and exit")
 
 	args := os.Args[1:]
@@ -44,7 +46,7 @@ func main() {
 			fmt.Println(version)
 			return
 		}
-		if err := server.Serve(*port, *baseDir); err != nil {
+		if err := server.Serve(*port, *baseDir, *headless, *lan); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

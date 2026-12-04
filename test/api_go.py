@@ -15,11 +15,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-# Path to the Go binary
-GO_BINARY = pathlib.Path(__file__).resolve().parents[1] / "task-board.exe"
-if not GO_BINARY.exists():
-    print(f"Binary not found: {GO_BINARY}")
-    sys.exit(1)
+# Fresh binary built from the current source into a temp folder
+from server_binary import build_binary
+
+GO_BINARY = build_binary()
 
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
 PORT = 3012
@@ -166,7 +165,7 @@ def main():
 
     # Start Go server
     srv = subprocess.Popen(
-        [str(GO_BINARY), "serve", "-port", str(PORT), "-base-dir", str(test_base)],
+        [str(GO_BINARY), "serve", "-port", str(PORT), "-dir", str(test_base)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.5)
     try:

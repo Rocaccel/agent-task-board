@@ -17,7 +17,9 @@ Kanban board server that serves `TODO.md` files over HTTP with live SSE updates.
 |---------|-------------|
 | `task-board` | Start server (default `serve` subcommand) |
 | `task-board --port N` | Override port |
-| `task-board --base-dir DIR` | Override projects directory |
+| `task-board --headless` | Run in headless mode (no console window) |
+| `task-board --lan` | Allow access from the local network |
+| `task-board --dir DIR` | Override projects directory |
 | `task-board version` | Print version |
 
 ## Guidelines

@@ -21,10 +21,12 @@ import (
 )
 
 // Serve starts the HTTP server and blocks. cliPort/cliBaseDir override
-// config and env when > 0 / non-empty.
-func Serve(cliPort int, cliBaseDir string) error {
+// config and env when > 0 / non-empty. cliHeadless runs without a console
+// window; cliLan enables listening on the local network.
+func Serve(cliPort int, cliBaseDir string, cliHeadless bool, cliLan bool) error {
 	s, err := loadStartup(
 		os.Getenv("PORT"), os.Getenv("TODO_BASE_DIR"), cliPort, cliBaseDir,
+		cliHeadless, cliLan,
 	)
 	if err != nil {
 		return err
