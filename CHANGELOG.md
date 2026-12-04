@@ -5,7 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
-## [0.6.0] - 2026-12-04
+## [0.7.2] - 2026-12-04
+
+### Added
+- scripts/register-scheduler.ps1: регистрирует Windows Scheduled Task, который запускает release\latest\task-board-cli.exe при входе пользователя (консольный сервер без окна); задача task-board.exe явно не используется, чтобы при входе не открывалось окно.
+- Иконка приложения в оконной версии task-board.exe: web/favicon.ico генерируется из web/favicon.svg скриптом scripts/generate-icon.py и встраивается в exe при сборке (scripts/build-release.ps1 + rsrc); окно WebView2 показывает её в заголовке и на панели задач.
+- Удалён флаг --headless: он не имел эффекта ни в оконном, ни в консольном бинарнике.
+- Версия 0.5.3.
+
+### Changed
+- Оконный бинарник task-board.exe запускается в окне по умолчанию; консольный сервер теперь в task-board-cli.exe.
+- Экран выбора адреса: локальная доска или удалённый адрес (включая другой ПК).
+- Версия 0.5.0. Поведение запуска по умолчанию изменилось.
+- server.Serve разделён на New, Start, Wait, Shutdown. Окно может запустить сервер и узнать адрес перед открытием.
+- scripts/build-release.ps1 собирает task-board.exe (окно) и task-board-cli.exe (консоль) в release/vX.Y.Z/ и release/latest/.
+- start-server.bat и restart-server.bat запускают task-board-cli.exe.
+- Удалён флаг --headless: он не имел эффекта ни в оконном, ни в консольном бинарнике.
+- Версия 0.4.6.
+- Removed stats counters (Total, Backlog, In Progress, Done, Stash) from header
+- Neutralized harness-specific coupling in agent instructions (detool pass)
+- Renamed instruction directory from .opencode/ to docs/ for portability
+- Fixed data directory path in AGENTS.md to match config default ~/agent-task-board
+
+### Fixed
+- Restart server button no longer fails when the server runs with the --port flag. The port field is now locked for --port the same way it is for PORT, and the restart probe checks the port the server actually returns to.
+- e2e.py flaky click checks (click cycles, sort button, double-click): clicks now wait for the TODO file to reflect the change and retry when the frontend's mutation blocker swallows a click, so the scripts/test.ps1 gate no longer drops a flaky suite.
+- Renamed agent-instructions/ to docs/ and updated all references in AGENTS.md and CHANGELOG.md.
+- POST /api/config no longer writes the port to config.json when the port is locked by PORT env or --port flag; the locked port comes from env/flag, not from the saved config.
+- Settings port hint now shows both the PORT env and --port flag messages when both are set, instead of only the env hint.
+- Skill test: SKIP_SKILL_DRIFT_CHECK=1 skips the installed skill drift check (for MCP users).
+- Removed /skill/ from .gitignore so skill/task-board/ (SKILL.md + scripts/board.py) is tracked in the repository.
+
+[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Rocaccel/agent-task-board-go/releases/tag/v0.6.0
 
 ### Added
 - Иконка приложения в оконной версии `task-board.exe`: `web/favicon.ico` генерируется из `web/favicon.svg` скриптом `scripts/generate-icon.py` и встраивается в exe при сборке (`scripts/build-release.ps1` + `rsrc`); окно WebView2 показывает её в заголовке и на панели задач.
