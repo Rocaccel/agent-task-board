@@ -36,6 +36,7 @@ type win struct{ w webview2.WebView }
 func (w *win) Run()          { w.w.Run() }
 func (w *win) Close()        { w.w.Destroy() }
 func (w *win) Navigate(url string) { w.w.Navigate(url) }
+func (w *win) SetHtml(html string) { w.w.SetHtml(html) }
 func (w *win) Bind(name string, fn any) error {
 	return w.w.Bind(name, fn)
 }

@@ -59,8 +59,9 @@ func run(port int, baseDir string, lan bool, connect string) error {
 		} else {
 			_ = desktop.SaveWindowState(map[string]any{"last": url})
 			win, err := desktop.Open(desktop.Options{
-				Title: "Task Board", Width: 1280, Height: 860,
-				HTML: desktop.ConnectHTML(localURL, label, lastAddress, ""),
+				Title:  "Task Board",
+				Width:  1280,
+				Height: 860,
 			})
 			if err != nil {
 				return err
@@ -77,7 +78,6 @@ func run(port int, baseDir string, lan bool, connect string) error {
 		Title:  "Task Board",
 		Width:  1280,
 		Height: 860,
-		HTML:   html,
 	})
 	if errors.Is(err, desktop.ErrNoRuntime) {
 		desktop.MessageBox("Task Board", "Установите WebView2 Runtime от Microsoft.")
@@ -121,6 +121,9 @@ func run(port int, baseDir string, lan bool, connect string) error {
 		return url, nil
 	})
 
+	// HTML задаётся после Bind, чтобы обработчики были встроены в страницу
+	// до её загрузки.
+	win.SetHtml(html)
 	win.Run()
 
 	if owned {

@@ -8,6 +8,7 @@ type Window interface {
 	Run()
 	Close()
 	Navigate(url string)
+	SetHtml(html string)
 	Bind(name string, fn any) error
 }
 
@@ -16,5 +17,4 @@ type Options struct {
 	Title  string
 	Width  int
 	Height int
-	HTML   string
 }
