@@ -39,13 +39,46 @@ New-Item -ItemType Directory -Path $versionDir -Force | Out-Null
 if (Test-Path $latestDir) { Remove-Item $latestDir -Recurse -Force }
 New-Item -ItemType Directory -Path $latestDir -Force | Out-Null
 
-# Windowed binary: WebView2 frontend, no console window.
-$windowedPath = Join-Path $versionDir "task-board.exe"
-Write-Host "Building windowed $windowedPath ..."
-go build -tags desktop -o $windowedPath -ldflags "-H=windowsgui -s -w" $repoRoot
-if (-not (Test-Path $windowedPath)) {
-    Write-Error "Build failed: $windowedPath not found"
+# App icon for the windowed binary: generate web/favicon.ico from the SVG,
+# then embed it into task-board.exe as a Windows resource (window + file icon).
+$rsrc = Get-Command rsrc -ErrorAction SilentlyContinue
+if (-not $rsrc) {
+    $rsrcPath = Join-Path $env:USERPROFILE "go\bin\rsrc.exe"
+    if (-not (Test-Path $rsrcPath)) {
+        Write-Error "rsrc.exe not found. Install it: go install github.com/akavel/rsrc@latest"
+        exit 1
+    }
+    $rsrc = $rsrcPath
+}
+
+$iconPy = Join-Path $repoRoot "scripts\generate-icon.py"
+& python $iconPy
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Icon generation failed: $iconPy"
     exit 1
+}
+
+$syso = Join-Path $repoRoot "rsrc_windows_amd64.syso"
+try {
+    & $rsrc -ico (Join-Path $repoRoot "web\favicon.ico") -o $syso
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "rsrc failed to embed the icon"
+        exit 1
+    }
+
+    # Windowed binary: WebView2 frontend, no console window.
+    $windowedPath = Join-Path $versionDir "task-board.exe"
+    Write-Host "Building windowed $windowedPath ..."
+    go build -tags desktop -o $windowedPath -ldflags "-H=windowsgui -s -w" $repoRoot
+    if (-not (Test-Path $windowedPath)) {
+        Write-Error "Build failed: $windowedPath not found"
+        exit 1
+    }
+}
+finally {
+    # The .syso is a build artifact: remove it so the console build below
+    # stays icon-free and the repository stays clean.
+    if (Test-Path $syso) { Remove-Item $syso -Force -ErrorAction SilentlyContinue }
 }
 
 # Console binary: server used by the launch scripts and the scheduler.

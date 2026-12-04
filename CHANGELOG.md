@@ -5,9 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-04
 
 ### Added
+- Иконка приложения в оконной версии `task-board.exe`: `web/favicon.ico` генерируется из `web/favicon.svg` скриптом `scripts/generate-icon.py` и встраивается в exe при сборке (`scripts/build-release.ps1` + `rsrc`); окно WebView2 показывает её в заголовке и на панели задач.
+
+## [Unreleased]
+
 - Search field in header replaces task count chips. Matching cards are highlighted while the search field holds text.
 - CLI flags `--lan` and `--dir` (replaces `--base-dir`) for `task-board`.
 - AGENTS.md with progressive disclosure structure
@@ -64,3 +68,6 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Settings port hint now shows both the `PORT` env and `--port` flag messages when both are set, instead of only the env hint.
 - Skill test: `SKIP_SKILL_DRIFT_CHECK=1` skips the installed skill drift check (for MCP users).
 - Removed `/skill/` from `.gitignore` so `skill/task-board/` (SKILL.md + scripts/board.py) is tracked in the repository.
+
+[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Rocaccel/agent-task-board-go/releases/tag/v0.6.0

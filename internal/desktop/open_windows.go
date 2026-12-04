@@ -22,6 +22,7 @@ func Open(opts Options) (Window, error) {
 			Title:  opts.Title,
 			Width:  uint(opts.Width),
 			Height: uint(opts.Height),
+			IconId: 1, // icon resource id (embedded by scripts/build-release.ps1)
 			Center: true,
 		},
 	})
