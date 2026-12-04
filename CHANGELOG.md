@@ -31,3 +31,4 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Renamed `agent-instructions/` to `docs/` and updated all references in AGENTS.md and CHANGELOG.md.
 - POST /api/config no longer writes the port to config.json when the port is locked by `PORT` env or `--port` flag; the locked port comes from env/flag, not from the saved config.
 - Settings port hint now shows both the `PORT` env and `--port` flag messages when both are set, instead of only the env hint.
+- Skill test: `SKIP_SKILL_DRIFT_CHECK=1` skips the installed skill drift check (for MCP users).
