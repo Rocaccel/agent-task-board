@@ -189,11 +189,11 @@ func listen(addr string) (net.Listener, error) {
 	}
 }
 
-func listenHost(_ bool) string {
-	// Listen on all interfaces so the board is reachable from the local
-	// network (http://<lan-ip>:<port>/). Non-loopback clients are protected
-	// by the PIN gate in pinState.go.
-	return "0.0.0.0"
+func listenHost(lan bool) string {
+	if lan {
+		return "0.0.0.0"
+	}
+	return "127.0.0.1"
 }
 
 func restartWaitMs() int {

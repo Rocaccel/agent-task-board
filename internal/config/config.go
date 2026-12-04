@@ -84,10 +84,14 @@ func (s *Store) expand(p string) string {
 	return userProfile.ReplaceAllString(p, s.home)
 }
 
-// LanAccess reports the opt-in LAN setting. Only a literal true enables it.
+// LanAccess reports the LAN setting. When the key is unset the default is
+// true (LAN access enabled). Only an explicit false disables it.
 func (s *Store) LanAccess() bool {
 	v, ok := s.raw["lanAccess"].(bool)
-	return ok && v
+	if !ok {
+		return true
+	}
+	return v
 }
 
 // Pin returns the configured 4-digit PIN, or "0000" when unset or invalid.

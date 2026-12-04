@@ -323,12 +323,13 @@ func lanAddresses() []string {
 	return out
 }
 
-// lanAccessGlobal is set once at startup from the config. LAN access is
-// always on: the board listens on all interfaces and accepts LAN host
-// headers. Non-loopback clients are protected by the PIN gate.
-var lanAccessGlobal = true
+// lanAccessGlobal is set once at startup from the config (default true).
+var lanAccessGlobal = false
 
 func allowedHostNames(port int) map[string]bool {
+	if !lanAccessGlobal {
+		return loopbackNames
+	}
 	now := time.Now().UnixMilli()
 	lanNamesCache.mu.Lock()
 	defer lanNamesCache.mu.Unlock()
