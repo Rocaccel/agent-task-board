@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ### Added
 - Search field in header replaces task count chips. Matching cards are highlighted while the search field holds text.
-- CLI flags `--lan` and `--dir` (replaces `--base-dir`) for `task-board serve`.
+- CLI flags `--lan` and `--dir` (replaces `--base-dir`) for `task-board`.
 - AGENTS.md with progressive disclosure structure
 - docs/ directory with focused guidelines:
   - Go conventions
@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - `scripts/build-release.ps1` собирает `task-board.exe` (окно) и
   `task-board-cli.exe` (консоль) в `release/vX.Y.Z/` и `release/latest/`.
 - `start-server.bat` и `restart-server.bat` запускают
-  `task-board-cli.exe serve`.
+  `task-board-cli.exe`.
 - Удалён флаг `--headless`: он не имел эффекта ни в оконном, ни в консольном
   бинарнике.
 - Версия 0.5.3.

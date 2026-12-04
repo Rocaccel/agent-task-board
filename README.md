@@ -36,7 +36,7 @@ release\latest\task-board.exe
 ### Консоль (сервер, как раньше)
 
 ```powershell
-release\latest\task-board-cli.exe serve --headless
+release\latest\task-board-cli.exe --headless
 ```
 
 Откройте `http://localhost:3000/`.
@@ -50,13 +50,11 @@ release\latest\task-board-cli.exe serve --headless
 
 | Флаг | Значение |
 |---|---|
-| `serve` | Запустить сервер (по умолчанию) |
 | `--port N` | Порт (переопределяет конфиг и env) |
 | `--dir DIR` | Базовая папка проектов (переопределяет конфиг) |
 | `--lan` | Доступ из локальной сети |
 | `--connect URL` | Открыть окно сразу на адресе, без экрана выбора |
 | `--version` | Вывести версию |
-| `version` | Вывести версию |
 
 Оконный бинарник `task-board.exe` не принимает флагов сервера; флаг
 `--headless` удалён — используйте `task-board-cli.exe`.
