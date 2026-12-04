@@ -24,6 +24,7 @@ All scripts use `release/latest/task-board.exe`:
 |--------|---------|
 | `scripts/start-server.bat` / `.sh` | Start server in background |
 | `scripts/restart-server.bat` / `.sh` | Kill existing + start fresh |
+| `scripts/register-scheduler.ps1` | Register Windows Scheduled Task: runs `release\latest\task-board-cli.exe` at logon (console, no window) |
 
 ## Version Bump
 

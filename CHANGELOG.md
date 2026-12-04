@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+- scripts/register-scheduler.ps1: register Windows Scheduled Task that starts release\latest\task-board-cli.exe at logon (console server, no window); task-board.exe is explicitly not used so no window opens at login.
 - Search field in header replaces task count chips. Matching cards are highlighted while the search field holds text.
 - CLI flags `--lan` and `--dir` (replaces `--base-dir`) for `task-board`.
 - AGENTS.md with progressive disclosure structure

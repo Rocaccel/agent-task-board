@@ -25,6 +25,7 @@ Kanban board server that serves `TODO.md` files over HTTP with live SSE updates.
 | `task-board-cli.exe --lan` | Allow access from the local network |
 | `task-board-cli.exe --dir DIR` | Override projects directory |
 | `task-board-cli.exe --version` | Print version |
+| `scripts\register-scheduler.ps1` | Register Windows Scheduled Task: runs `release\latest\task-board-cli.exe` at logon |
 
 ## Guidelines
 
