@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Версия 0.5.0. Поведение запуска по умолчанию изменилось.
 - `server.Serve` разделён на `New`, `Start`, `Wait`, `Shutdown`. Окно может
   запустить сервер и узнать адрес перед открытием.
+- `scripts/build-release.ps1` собирает `task-board.exe` (окно) и
+  `task-board-cli.exe` (консоль) в `release/vX.Y.Z/` и `release/latest/`.
+- `start-server.bat` и `restart-server.bat` запускают
+  `task-board-cli.exe serve --headless`.
+- Версия 0.5.1.
 - `/api/state` возвращает `"app": "task-board"` — окно отличает свою доску от
   чужого процесса на порту.
 - `SetLogFile` пишет ошибки в `~/.task-board/task-board.log` (окно не имеет

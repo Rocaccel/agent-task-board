@@ -1,10 +1,13 @@
 <#
 .SYNOPSIS
-    Build the Go binary and organize it into release/vX.Y.Z/ and release/latest/
+    Build the Go binaries and organize them into release/vX.Y.Z/ and release/latest/
 
 .DESCRIPTION
-    Reads version from main.go, builds the binary, places it in release/v{version}/,
-    and copies it to release/latest/ for scheduler usage.
+    Reads version from main.go, builds two binaries:
+      * task-board.exe  — windowed build (WebView2, -tags desktop, no console)
+      * task-board-cli.exe — console server build
+    Places them in release/v{version}/ and copies to release/latest/ for the
+    launch scripts and the scheduler.
 
 .USAGE
     powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
@@ -36,19 +39,32 @@ New-Item -ItemType Directory -Path $versionDir -Force | Out-Null
 if (Test-Path $latestDir) { Remove-Item $latestDir -Recurse -Force }
 New-Item -ItemType Directory -Path $latestDir -Force | Out-Null
 
-# Build the binary (Windows GUI: no console window)
-$outputPath = Join-Path $versionDir "task-board.exe"
-Write-Host "Building to $outputPath ..."
-go build -o $outputPath -ldflags "-s -w -H=windowsgui" $repoRoot
-if (-not (Test-Path $outputPath)) {
-    Write-Error "Build failed: $outputPath not found"
+# Windowed binary: WebView2 frontend, no console window.
+$windowedPath = Join-Path $versionDir "task-board.exe"
+Write-Host "Building windowed $windowedPath ..."
+go build -tags desktop -o $windowedPath -ldflags "-H=windowsgui -s -w" $repoRoot
+if (-not (Test-Path $windowedPath)) {
+    Write-Error "Build failed: $windowedPath not found"
+    exit 1
+}
+
+# Console binary: server used by the launch scripts and the scheduler.
+$cliPath = Join-Path $versionDir "task-board-cli.exe"
+Write-Host "Building console $cliPath ..."
+go build -o $cliPath -ldflags "-s -w" $repoRoot
+if (-not (Test-Path $cliPath)) {
+    Write-Error "Build failed: $cliPath not found"
     exit 1
 }
 
 # Copy to latest
-$latestBinary = Join-Path $latestDir "task-board.exe"
-Copy-Item $outputPath $latestBinary -Force
+$latestWindowed = Join-Path $latestDir "task-board.exe"
+$latestCli = Join-Path $latestDir "task-board-cli.exe"
+Copy-Item $windowedPath $latestWindowed -Force
+Copy-Item $cliPath $latestCli -Force
 
-Write-Host "Done. Binary in:"
+Write-Host "Done. Binaries in:"
 Write-Host "  $versionDir"
 Write-Host "  $latestDir (for scheduler)"
+Write-Host "  task-board.exe        — windowed app (default launch)"
+Write-Host "  task-board-cli.exe    — console server (start-server/restart-server)"
