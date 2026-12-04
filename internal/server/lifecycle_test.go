@@ -1,0 +1,84 @@
+// Package server — lifecycle tests for App: listen, serve, shut down.
+package server
+
+import (
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"strconv"
+	"testing"
+	"time"
+)
+
+// TestAppStartShutdown starts a server on an ephemeral port, queries
+// /api/state, shuts down, and confirms the port is free.
+func TestAppStartShutdown(t *testing.T) {
+	base := t.TempDir()
+
+	// Reserve a free port first so the test does not collide with another
+	// instance already running on 3000.
+	probe, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("probe listen: %v", err)
+	}
+	port := probe.Addr().(*net.TCPAddr).Port
+	_ = probe.Close()
+
+	app, err := New(Options{Port: port, BaseDir: base})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	if _, err := app.Start(); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer func() {
+		_ = app.Shutdown(nil)
+	}()
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	res, err := client.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/api/state")
+	if err != nil {
+		t.Fatalf("get /api/state: %v", err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status %d: %s", res.StatusCode, res.Status)
+	}
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatalf("read body: %v", err)
+	}
+	_ = body
+
+	if err := app.Shutdown(nil); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+
+	// The port must accept a new listener after shutdown.
+	_, err = net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
+	if err != nil {
+		t.Fatalf("port not freed: %v", err)
+	}
+}
+
+// TestResolvePort applies flag > env > config > default.
+func TestResolvePort(t *testing.T) {
+	if got := ResolvePort(0); got != 3000 {
+		t.Fatalf("default: got %d, want 3000", got)
+	}
+	if got := ResolvePort(9000); got != 9000 {
+		t.Fatalf("flag: got %d, want 9000", got)
+	}
+
+	old := os.Getenv("PORT")
+	t.Setenv("PORT", "5000")
+	defer t.Setenv("PORT", old)
+	if got := ResolvePort(0); got != 5000 {
+		t.Fatalf("env: got %d, want 5000", got)
+	}
+	if got := ResolvePort(9000); got != 9000 {
+		t.Fatalf("flag beats env: got %d, want 9000", got)
+	}
+}

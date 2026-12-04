@@ -98,19 +98,10 @@ func (s *startup) portLocked() bool {
 func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir string, cliHeadless bool, cliLan bool) (*startup, error) {
 	cfg := config.Load()
 
-	// Port: valid PORT env var wins, then the saved setting, then 3000.
-	portFromEnv := config.ParsePort(envPort)
-	port := portFromEnv
-	if port == 0 {
-		port = config.ParsePort(cfg.Raw()["port"])
-	}
-	if port == 0 {
-		port = 3000
-	}
+	// Port: flag, then a valid PORT env var, then the saved setting, then 3000.
+	port := resolvePort(envPort, cfg, cliPort)
+	portFromEnv := config.ParsePort(envPort) > 0
 	portFromCli := cliPort > 0
-	if portFromCli {
-		port = cliPort
-	}
 	portFromCfg := config.ParsePort(cfg.Raw()["port"])
 
 	// Base directory: env var > user config > default.
@@ -130,7 +121,7 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 		cfg:           cfg,
 		baseDir:       baseDir,
 		port:          port,
-		portFromEnv:   portFromEnv > 0,
+		portFromEnv:   portFromEnv,
 		portFromCli:   portFromCli,
 		portFromCfg:   portFromCfg,
 		lanAccess:     lanAccess,

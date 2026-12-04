@@ -4,7 +4,6 @@ package server
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"math"
@@ -14,103 +13,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/Rocaccel/agent-task-board-go/internal/todo"
 )
-
-// Serve starts the HTTP server and blocks. cliPort/cliBaseDir override
-// config and env when > 0 / non-empty. cliHeadless runs without a console
-// window; cliLan enables listening on the local network.
-func Serve(cliPort int, cliBaseDir string, cliHeadless bool, cliLan bool) error {
-	s, err := loadStartup(
-		os.Getenv("PORT"), os.Getenv("TODO_BASE_DIR"), cliPort, cliBaseDir,
-		cliHeadless, cliLan,
-	)
-	if err != nil {
-		return err
-	}
-	lanAccessGlobal = s.lanAccess
-	s.ensureGlobalProject()
-
-	gate := newPinGate(s.sessionSecret, s.currentPin)
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/pin", func(w http.ResponseWriter, r *http.Request) {
-		makePinHandler(gate, s).ServeHTTP(w, r)
-	})
-	mux.HandleFunc("/api/projects", func(w http.ResponseWriter, r *http.Request) {
-		makeProjectsHandler(s).ServeHTTP(w, r)
-	})
-	mux.HandleFunc("/api/board", func(w http.ResponseWriter, r *http.Request) {
-		makeBoardHandler(gate, s).ServeHTTP(w, r)
-	})
-	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
-		makeConfigHandler(gate, s).ServeHTTP(w, r)
-	})
-	mux.HandleFunc("/api/restart", func(w http.ResponseWriter, r *http.Request) {
-		makeRestartHandler(s, gate).ServeHTTP(w, r)
-	})
-	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
-		makeStateHandler(s).ServeHTTP(w, r)
-	})
-	mux.HandleFunc("/api/pick-folder", func(w http.ResponseWriter, r *http.Request) {
-		makePickFolderHandler().ServeHTTP(w, r)
-	})
-	mux.HandleFunc("/events", func(w http.ResponseWriter, r *http.Request) {
-		makeSSEHandler(gate, s).ServeHTTP(w, r)
-	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		makeStaticHandler(s).ServeHTTP(w, r)
-	})
-
-	addr := fmt.Sprintf("%s:%d", listenHost(s.lanAccess), s.port)
-	fmt.Println("Task Board: http://" + addr + "/")
-	server := &http.Server{
-		Addr:              addr,
-		Handler:           pinMiddleware(gate, s, mux),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
-	// EADDRINUSE retry: a restarted child may reach the port before the old
-	// process exits.
-	for attempt := 0; ; attempt++ {
-		err = server.ListenAndServe()
-		if err == nil {
-			return nil
-		}
-		if isAddrInUse(err) && restartWaitMs() > 0 && attempt*100 < restartWaitMs() {
-			time.Sleep(100 * time.Millisecond)
-			continue
-		}
-		return fmt.Errorf("listen: %w", err)
-	}
-}
-
-func listenHost(lan bool) string {
-	if lan {
-		return "0.0.0.0"
-	}
-	return "127.0.0.1"
-}
-
-func restartWaitMs() int {
-	if v := os.Getenv("TB_RESTART_WAIT"); v != "" {
-		return 15000
-	}
-	return 0
-}
-
-func isAddrInUse(err error) bool {
-	if err == nil {
-		return false
-	}
-	var opErr *os.SyscallError
-	if errors.As(err, &opErr) {
-		return opErr.Err == syscall.EADDRINUSE
-	}
-	return strings.Contains(err.Error(), "address already in use")
-}
 
 // ---------- request pipeline ----------
 
