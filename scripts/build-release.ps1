@@ -36,7 +36,7 @@ $latestDir = Join-Path $releaseDir "latest"
 # Clean and create directories
 if (Test-Path $versionDir) { Remove-Item $versionDir -Recurse -Force }
 New-Item -ItemType Directory -Path $versionDir -Force | Out-Null
-if (Test-Path $latestDir) { Remove-Item $latestDir -Recurse -Force }
+# Do NOT remove the 'latest' directory; it holds both binaries.
 New-Item -ItemType Directory -Path $latestDir -Force | Out-Null
 
 # App icon for the windowed binary: generate web/favicon.ico from the SVG,
