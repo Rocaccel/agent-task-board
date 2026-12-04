@@ -39,13 +39,9 @@ if [[ ! -f "$outputPath" ]]; then
     exit 1
 fi
 
-# Copy to latest
-latestBinary="$latestDir/task-board"
+# Copy to latest, keeping the built file name (task-board / task-board.exe)
+latestBinary="$latestDir/$(basename "$outputPath")"
 cp "$outputPath" "$latestBinary"
-
-# Also copy to repo root for convenience (existing scripts may expect it)
-rootBinary="task-board"
-cp "$outputPath" "$rootBinary" 2>/dev/null && echo "  $rootBinary (for local dev)" || echo "Warning: Could not copy to repo root (file in use?)"
 
 echo "Done. Binary in:"
 echo "  $versionDir"

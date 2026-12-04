@@ -4,13 +4,17 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import time
 import urllib.parse
 
 from playwright.sync_api import sync_playwright
 
 PROJECT = str(pathlib.Path(__file__).resolve().parents[2])
-GO_BINARY = str(pathlib.Path(PROJECT) / "task-board.exe")
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+from server_binary import build_binary
+
+GO_BINARY = str(build_binary())
 PORT = 3010
 FIXTURE = "# Tasks\n\n## Backlog\n- Reconnect probe @low\n"
 

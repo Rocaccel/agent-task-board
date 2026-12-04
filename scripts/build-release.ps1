@@ -49,15 +49,6 @@ if (-not (Test-Path $outputPath)) {
 $latestBinary = Join-Path $latestDir "task-board.exe"
 Copy-Item $outputPath $latestBinary -Force
 
-# Also copy to repo root for convenience (existing scripts may expect it)
-$rootBinary = Join-Path $repoRoot "task-board.exe"
-try {
-    Copy-Item $outputPath $rootBinary -Force -ErrorAction Stop
-    Write-Host "  $repoRoot (for local dev)"
-} catch {
-    Write-Warning "Could not copy to repo root (file in use?): $($_.Exception.Message)"
-}
-
 Write-Host "Done. Binary in:"
 Write-Host "  $versionDir"
 Write-Host "  $latestDir (for scheduler)"

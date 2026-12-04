@@ -7,10 +7,13 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
 const PROJECT = path.join(__dirname, '..', '..');
-const BINARY = path.join(PROJECT, process.platform === 'win32' ? 'task-board.exe' : 'task-board');
+// Built from the current source into a temp folder: a benchmark against a
+// stale binary says nothing about the code under test.
+const BINARY = path.join(os.tmpdir(), 'task-board-test',
+  process.platform === 'win32' ? 'task-board.exe' : 'task-board');
 const PORT = Number(process.env.SPEED_PORT) || 3013;
 const LOG = path.join(__dirname, 'speed.log');
 const BASE_DIR = path.join(os.homedir(), 'agent-task-board');
@@ -57,6 +60,16 @@ function api(method, p, body) {
     req.on('error', reject);
     req.end(payload);
   });
+}
+
+function buildBinary() {
+  fs.mkdirSync(path.dirname(BINARY), { recursive: true });
+  const r = spawnSync('go', ['build', '-o', BINARY, '.'],
+    { cwd: PROJECT, encoding: 'utf8' });
+  if (r.status !== 0 || !fs.existsSync(BINARY)) {
+    process.stderr.write((r.stdout || '') + (r.stderr || ''));
+    throw new Error('go build failed');
+  }
 }
 
 function startServer() {
@@ -125,6 +138,7 @@ function writeRunEntry(results) {
 }
 
 async function main() {
+  buildBinary();
   startServer();
   check('server starts and answers board reads', await waitReady());
 

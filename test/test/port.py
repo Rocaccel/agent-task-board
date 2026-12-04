@@ -9,6 +9,7 @@ import pathlib
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -17,7 +18,10 @@ import urllib.request
 from playwright.sync_api import sync_playwright
 
 PROJECT = pathlib.Path(__file__).resolve().parents[2]
-GO_BINARY = PROJECT / "task-board.exe"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+from server_binary import build_binary
+
+GO_BINARY = build_binary()
 PORT = 3014
 NEW_PORT = 3015
 UI_PORT = 3016
