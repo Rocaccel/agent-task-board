@@ -30,7 +30,7 @@ HTTP Request → Router → Handler → Domain (todo) → File (TODO.md) → Res
 - **Routing** — `router.go` (stdlib `http.ServeMux`)
 - **Static** — embedded assets via `embed.go` (`index.html`, `app.js`, `todo.css`, `favicon.svg`)
 - **PIN gate** — 4-digit PIN, cookie (30 days), rate limit (5 attempts/min, block 5 min after 10 failures)
-- **Host/Origin guard** — loopback only by default; LAN IPs when `lanAccess=true`
+- **Host/Origin guard** — loopback and LAN IPs always allowed; non-loopback clients protected by PIN gate
 - **SSE** — `/events?project=...` per-folder streams, ping every 15s, max 64 clients (`MAX_SSE_CLIENTS`)
 - **Watch** — `fsnotify` on `TODO.md`; debounced broadcast on change
 - **Restart** — `/api/restart` re-executes same binary with same args (platform-specific in `restart_*.go`)

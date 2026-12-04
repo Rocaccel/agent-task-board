@@ -13,7 +13,7 @@
 | `baseDir` | string | `%USERPROFILE%/agent-task-board` | Projects root folder |
 | `port` | int | 3000 | HTTP server port |
 | `pin` | string | `"0000"` | 4-digit PIN for non-local access |
-| `lanAccess` | bool | `false` | Allow LAN hostnames/IPs in Host header |
+| `lanAccess` | bool | `true` | Allow LAN hostnames/IPs in Host header (LAN is always on; this key is kept for compatibility) |
 | `sessionSecret` | string | (generated) | 64-char hex for PIN cookie signing |
 
 ## Priority Order (Highest Wins)
