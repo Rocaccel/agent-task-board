@@ -8,8 +8,8 @@ if [[ -f /tmp/task-board.pid ]]; then
   kill "$(cat /tmp/task-board.pid)" 2>/dev/null || true
   sleep 1
 fi
-pkill -f "task-board serve" 2>/dev/null || true
+pkill -f "release/latest/task-board" 2>/dev/null || true
 sleep 1
-nohup ./release/latest/task-board serve > /tmp/task-board.log 2>&1 &
+nohup ./release/latest/task-board > /tmp/task-board.log 2>&1 &
 echo $! > /tmp/task-board.pid
 echo "Task Board restarted (pid $!)"
