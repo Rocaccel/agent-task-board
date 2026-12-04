@@ -57,8 +57,12 @@ if (-not (Test-Path $cliExe)) {
     exit 1
 }
 
-# Action: run the console binary hidden.
-$action = New-ScheduledTaskAction -Execute $cliExe
+# Action: run the console binary with no visible window. Task Scheduler
+# launches a console app with a visible window under InteractiveToken, so we
+# run it through conhost.exe --headless (a single process, no PowerShell
+# wrapper). The server keeps running with a hidden console for its lifetime.
+$action = New-ScheduledTaskAction -Execute "conhost.exe" `
+    -Argument "--headless $cliExe"
 
 # Trigger: at user logon, small delay so the desktop is ready.
 $trigger = New-ScheduledTaskTrigger -AtLogOn -Delay (New-TimeSpan -Seconds $DelaySeconds)
