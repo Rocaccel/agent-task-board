@@ -36,6 +36,12 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - `start-server.bat` и `restart-server.bat` запускают
   `task-board-cli.exe serve --headless`.
 - Версия 0.5.1.
+
+### Changed
+- README: сборка двух бинарников, режимы окна и консоли, требование WebView2.
+- AGENTS.md: команды для `task-board.exe` и `task-board-cli.exe`, запуск по умолчанию — окно.
+- docs/architecture.md: пакет `internal/desktop`, жизненный цикл окна, правило владения сервером.
+- Версия 0.5.2.
 - `/api/state` возвращает `"app": "task-board"` — окно отличает свою доску от
   чужого процесса на порту.
 - `SetLogFile` пишет ошибки в `~/.task-board/task-board.log` (окно не имеет
