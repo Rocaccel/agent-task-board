@@ -32,6 +32,7 @@
   let projectName = '';  // active tab's project name
   let es = null;
   let drag = null;
+  let crossMove = null; // pending cross-project move: { sourceProject, sourceSection, sourceIndex, text }
   let lastDragEnd = 0;
   let mutationInFlight = 0;  // posts awaiting a response: rendered indices are stale until they clear
   let lastMutationClick = 0; // cooldown so a double-click cannot fire a card mutation twice
@@ -219,6 +220,20 @@
         noticeEl.classList.remove('error');
         render(j);
         connect();
+        // Finish a cross-project drag: the tab switch just completed, so add
+        // the dragged card to this project and remove it from the source one.
+        if (crossMove && crossMove.sourceProject !== projectName) {
+          const move = crossMove; crossMove = null;
+          const targetSection = (j.sections && j.sections[0] && j.sections[0].name) || 'Backlog';
+          post({ action: 'add', section: targetSection, text: move.text },
+            { kind: 'add', section: targetSection }).catch(() => {});
+          api('/api/board?project=' + encodeURIComponent(move.sourceProject), undefined, 'request failed')
+            .then((b) => api('/api/board', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'delete', section: move.sourceSection, index: move.sourceIndex, project: move.sourceProject, rev: b.rev }),
+            }, 'request failed')).catch(() => {});
+        }
       })
       .catch((err) => {
         if (seq !== loadSeq) return;
@@ -699,6 +714,43 @@
     if (tab) activate(Number(tab.dataset.i));
   });
 
+  // A card dragged onto a project tab switches to that project; the card is
+  // then added there and removed from the source project (see crossMove).
+  tabList.addEventListener('dragover', (e) => {
+    if (!drag) return;
+    const tab = e.target.closest('.tab');
+    if (!tab) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    tab.classList.add('drag-over');
+  });
+
+  tabList.addEventListener('dragleave', (e) => {
+    const tab = e.target.closest('.tab');
+    if (tab) tab.classList.remove('drag-over');
+  });
+
+  tabList.addEventListener('drop', (e) => {
+    if (!drag) return;
+    const tab = e.target.closest('.tab');
+    if (!tab) return;
+    e.preventDefault();
+    tab.classList.remove('drag-over');
+    const idx = Number(tab.dataset.i);
+    if (Number.isNaN(idx) || idx < 0 || idx >= tabs.length) return;
+    if (tabs[idx].name === drag.sourceProject) return;
+    crossMove = {
+      sourceProject: drag.sourceProject,
+      sourceSection: drag.section,
+      sourceIndex: drag.index,
+      text: drag.el.dataset.raw,
+    };
+    drag.el.classList.remove('dragging');
+    drag = null;
+    lastDragEnd = Date.now();
+    activate(idx);
+  });
+
   // Tabs can be dragged along the strip to change their order. Order lives in
   // localStorage only: the file is untouched, so no request is sent.
   tabList.addEventListener('dragstart', (e) => {
@@ -895,7 +947,7 @@
   boardEl.addEventListener('dragstart', (e) => {
     const task = e.target.closest('.task');
     if (!task) return;
-    drag = { section: task.dataset.section, index: Number(task.dataset.index), el: task };
+    drag = { section: task.dataset.section, index: Number(task.dataset.index), el: task, sourceProject: projectName };
     task.classList.add('dragging');
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', task.dataset.index);
