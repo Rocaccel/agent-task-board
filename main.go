@@ -10,13 +10,11 @@ import (
 	"fmt"
 	"os"
 	"strings"
-
-	"github.com/Rocaccel/agent-task-board-go/internal/server"
 )
 
 // Version is set by the build (see Makefile / CI). It falls back to the
 // plan-stage value when the build does not override it.
-const version = "0.4.7"
+const version = "0.5.0"
 
 func main() {
 	serve := flag.NewFlagSet("serve", flag.ContinueOnError)
@@ -24,6 +22,7 @@ func main() {
 	baseDir := serve.String("dir", "", "projects base directory (overrides config)")
 	headless := serve.Bool("headless", false, "run in headless mode (no console window)")
 	lan := serve.Bool("lan", false, "allow access from the local network")
+	connect := serve.String("connect", "", "connect to this board address instead of showing the connect screen")
 	versionFlag := serve.Bool("version", false, "print version and exit")
 
 	args := os.Args[1:]
@@ -46,7 +45,7 @@ func main() {
 			fmt.Println(version)
 			return
 		}
-		if err := server.Serve(*port, *baseDir, *headless, *lan); err != nil {
+		if err := run(*port, *baseDir, *headless, *lan, *connect); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
