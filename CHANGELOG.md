@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
   - Architecture overview
   - Git workflow
   - Configuration reference
+- Пакет `internal/desktop`: интерфейс окна, заглушка для платформ без окна и
+  реализация WebView2 для Windows.
+- `NormalizeAddress`, `ProbeLocalURL`, `ProbeRemote` — проверка адреса доски.
+- `~/.task-board/window.json` — последний адрес окна, отдельно от `config.json`.
+- Версия 0.4.7.
 
 ### Changed
 - `server.Serve` разделён на `New`, `Start`, `Wait`, `Shutdown`. Окно может
