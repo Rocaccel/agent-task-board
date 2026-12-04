@@ -271,6 +271,8 @@ def main():
         check("server alive after dropped SSE client", code == 200, (code, body))
         check("dropped SSE slot released",
               json.loads(get_raw("/api/state")[1]).get("sse") == 0)
+        check("/api/state exposes the app marker",
+              json.loads(get_raw("/api/state")[1]).get("app") == "task-board")
         check("cross-origin board read refused with 403",
               get_raw("/api/board?project=" + urllib.parse.quote(project_name),
                       origin="https://evil.example")[0] == 403)

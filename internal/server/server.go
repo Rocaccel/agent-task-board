@@ -462,6 +462,11 @@ var (
 	sseClientsMu  sync.Mutex
 	recentErrors  []errorEntry
 	recentErrorsM sync.Mutex
+
+	// logFile is the optional file the windowed binary writes errors to.
+	// It has no console, so stderr would disappear.
+	logFile   string
+	logFileMu sync.Mutex
 )
 
 type errorEntry struct {
@@ -483,6 +488,74 @@ func logError(kind, detail string) {
 		recentErrors = recentErrors[1:]
 	}
 	recentErrorsM.Unlock()
+	writeLogFile(line)
+}
+
+// writeLogFile appends a timestamped line to the optional log file and
+// rotates it to <path>.1 when it passes 1 MiB. No-op when unset.
+func writeLogFile(line string) {
+	logFileMu.Lock()
+	defer logFileMu.Unlock()
+	if logFile == "" {
+		return
+	}
+	info, err := os.Stat(logFile)
+	if err == nil && info.Size() > 1<<20 {
+		_ = os.Rename(logFile, logFile+".1")
+	}
+	f, err := os.OpenFile(logFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o666)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintln(f, time.Now().Format(time.RFC3339)+" "+line)
+}
+
+// SetLogFile makes logError append errors to path. The windowed binary has
+// no console, so this keeps diagnostics after the window closes.
+func SetLogFile(path string) {
+	logFileMu.Lock()
+	defer logFileMu.Unlock()
+	logFile = path
+}
+
+// restartExtra is appended to the argument list when the server restarts
+// itself. The window stores "--connect <url>" here so a restarted window
+// returns to the same address instead of showing the connect screen.
+var (
+	restartExtraMu sync.Mutex
+	restartExtra   []string
+)
+
+// SetRestartArgs stores extra arguments appended on self-restart.
+func SetRestartArgs(extra ...string) {
+	restartExtraMu.Lock()
+	defer restartExtraMu.Unlock()
+	restartExtra = append([]string{}, extra...)
+}
+
+func restartExtraSnapshot() []string {
+	restartExtraMu.Lock()
+	defer restartExtraMu.Unlock()
+	out := make([]string, len(restartExtra))
+	copy(out, restartExtra)
+	return out
+}
+
+// restartArgs returns base with every "--connect <value>" pair removed,
+// then extra appended. A restarted window must not carry a stale connect
+// flag that would override the address it just chose.
+func restartArgs(base []string, extra []string) []string {
+	out := make([]string, 0, len(base)+len(extra))
+	for i := 0; i < len(base); i++ {
+		if base[i] == "--connect" {
+			i++ // skip the URL value
+			continue
+		}
+		out = append(out, base[i])
+	}
+	out = append(out, extra...)
+	return out
 }
 
 func logHttp(req *http.Request, err *httpError) {

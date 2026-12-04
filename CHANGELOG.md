@@ -22,8 +22,14 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 ### Changed
 - `server.Serve` разделён на `New`, `Start`, `Wait`, `Shutdown`. Окно может
   запустить сервер и узнать адрес перед открытием.
+- `/api/state` возвращает `"app": "task-board"` — окно отличает свою доску от
+  чужого процесса на порту.
+- `SetLogFile` пишет ошибки в `~/.task-board/task-board.log` (окно не имеет
+  консоли). Ротация при 1 MiB.
+- `SetRestartArgs` и `restartArgs` сохраняют аргументы перезапуска и удаляют
+  устаревший `--connect`.
+- Версия 0.4.6.
 - Removed stats counters (Total, Backlog, In Progress, Done, Stash) from header
-- Версия 0.4.5.
 - Neutralized harness-specific coupling in agent instructions (detool pass)
 - Renamed instruction directory from .opencode/ to docs/ for portability
 - Fixed data directory path in AGENTS.md to match config default `~/agent-task-board`

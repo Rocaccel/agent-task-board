@@ -617,7 +617,7 @@ func makeRestartHandler(s *startup, gate *pinGate) handlerFunc {
 		if _, err := readJsonBody(r); err != nil {
 			return err
 		}
-		cmd := restartCommand()
+		cmd := restartCommand(restartExtraSnapshot())
 		cmd.Env = append(os.Environ(), "TB_RESTART_WAIT=1")
 		if err := cmd.Start(); err != nil {
 			return err
@@ -671,6 +671,7 @@ func makeStateHandler(s *startup) handlerFunc {
 		clients := sseClients
 		sseClientsMu.Unlock()
 		return sendJSON(w, 200, map[string]any{
+			"app":      "task-board",
 			"sse":      clients,
 			"errors":   errs,
 			"projects": projects,

@@ -11,14 +11,15 @@ import (
 )
 
 // restartCommand builds the detached child process on Windows. It re-runs
-// this executable with the same arguments as the current process: flags the
-// user did not pass stay absent, so the child reads the saved settings.
-func restartCommand() *exec.Cmd {
+// this executable with the same arguments as the current process, dropping a
+// stale --connect flag and appending any extra arguments (for example the
+// address the window just chose).
+func restartCommand(extra []string) *exec.Cmd {
 	exe, err := os.Executable()
 	if err != nil {
 		exe = os.Args[0]
 	}
-	cmd := exec.Command(exe, os.Args[1:]...)
+	cmd := exec.Command(exe, restartArgs(os.Args[1:], extra)...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		CreationFlags: 0x00000010, // CREATE_NEW_PROCESS_GROUP
 	}

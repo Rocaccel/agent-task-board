@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -50,7 +51,9 @@ func TestAppStartShutdown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read body: %v", err)
 	}
-	_ = body
+	if !strings.Contains(string(body), `"app":"task-board"`) {
+		t.Fatalf("missing app marker in %q", string(body))
+	}
 
 	if err := app.Shutdown(nil); err != nil {
 		t.Fatalf("Shutdown: %v", err)
