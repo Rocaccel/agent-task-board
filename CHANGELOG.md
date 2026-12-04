@@ -68,7 +68,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Пакет `internal/desktop`: интерфейс окна, заглушка для платформ без окна и
   реализация WebView2 для Windows.
 - `NormalizeAddress`, `ProbeLocalURL`, `ProbeRemote` — проверка адреса доски.
-- `~/.task-board/window.json` — последний адрес окна, отдельно от `config.json`.
+- `~/.task-board-desktop/window.json` — последний адрес окна, отдельно от консольного `~/.task-board/config.json`.
 - Версия 0.4.7.
 
 ### Changed
@@ -111,6 +111,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Settings port hint now shows both the `PORT` env and `--port` flag messages when both are set, instead of only the env hint.
 - Skill test: `SKIP_SKILL_DRIFT_CHECK=1` skips the installed skill drift check (for MCP users).
 - Removed `/skill/` from `.gitignore` so `skill/task-board/` (SKILL.md + scripts/board.py) is tracked in the repository.
+- Оконное приложение больше не хранит настройки в папке консольного сервера: `~/.task-board-desktop/window.json` (последний адрес) отдельно от `~/.task-board/config.json`.
 
 [Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.6.0...HEAD
 [0.6.0]: https://github.com/Rocaccel/agent-task-board-go/releases/tag/v0.6.0

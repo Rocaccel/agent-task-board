@@ -100,8 +100,10 @@ func ProbeRemote(url string, timeout time.Duration) (bool, error) {
 	return true, nil
 }
 
-// windowConfigDir is ~/.task-board. Tests may set stateDirOverride to a temp
-// dir so they do not touch the real config folder.
+// windowConfigDir is ~/.task-board-desktop. Tests may set stateDirOverride to a
+// temp dir so they do not touch the real config folder. The desktop app keeps
+// its own state (for example the last opened address) separate from the
+// console server config that lives in ~/.task-board/config.json.
 var stateDirOverride string
 
 func windowConfigDir() (string, error) {
@@ -112,10 +114,10 @@ func windowConfigDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".task-board"), nil
+	return filepath.Join(home, ".task-board-desktop"), nil
 }
 
-// windowStateFile is ~/.task-board/window.json.
+// windowStateFile is ~/.task-board-desktop/window.json.
 func windowStateFile() (string, error) {
 	dir, err := windowConfigDir()
 	if err != nil {
