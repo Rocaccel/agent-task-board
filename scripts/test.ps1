@@ -21,7 +21,7 @@ Set-Location $repoRoot
 # Fresh binary in a temp folder: tests must never run a stale build.
 $binDir = Join-Path ([System.IO.Path]::GetTempPath()) "task-board-test"
 New-Item -ItemType Directory -Path $binDir -Force | Out-Null
-$binary = Join-Path $binDir "task-board.exe"
+$binary = Join-Path $binDir "task-board-cli.exe"
 Write-Host "Building $binary ..."
 go build -o $binary .
 if (-not (Test-Path $binary)) {
@@ -58,7 +58,7 @@ if ($failed.Count -gt 0) {
 
 $latestDir = Join-Path $repoRoot "release\latest"
 New-Item -ItemType Directory -Path $latestDir -Force | Out-Null
-$latestBinary = Join-Path $latestDir "task-board.exe"
+$latestBinary = Join-Path $latestDir "task-board-cli.exe"
 Copy-Item $binary $latestBinary -Force
 
 Write-Host "All suites passed."
