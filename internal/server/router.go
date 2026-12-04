@@ -630,14 +630,18 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				"baseDir":       absDir,
 				"lanAccess":     lanAccess,
 				"pin":           pin,
-				"port":          port,
 				"sessionSecret": s.sessionSecret,
+			}
+			if !s.portLocked() {
+				next["port"] = port
 			}
 			if err := s.cfg.Save(next); err != nil {
 				return err
 			}
 			gate.setPin(pin)
-			s.portFromCfg = port
+			if !s.portLocked() {
+				s.portFromCfg = port
+			}
 			restartRequired := absDir != s.baseDir || lanAccess != s.lanAccess ||
 				(port != s.port && !s.portLocked())
 			return sendJSON(w, 200, map[string]any{
