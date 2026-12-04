@@ -54,13 +54,12 @@ release\latest\task-board-cli.exe serve --headless
 | `--port N` | Порт (переопределяет конфиг и env) |
 | `--dir DIR` | Базовая папка проектов (переопределяет конфиг) |
 | `--lan` | Доступ из локальной сети |
-| `--headless` | Только для `task-board-cli.exe` |
 | `--connect URL` | Открыть окно сразу на адресе, без экрана выбора |
 | `--version` | Вывести версию |
 | `version` | Вывести версию |
 
-`--headless` в оконном бинарнике выдаёт сообщение: используйте
-`task-board-cli.exe`.
+Оконный бинарник `task-board.exe` не принимает флагов сервера; флаг
+`--headless` удалён — используйте `task-board-cli.exe`.
 
 Переменные окружения: `PORT`, `TODO_BASE_DIR`, `MAX_SSE_CLIENTS`, `TB_RESTART_WAIT`.
 

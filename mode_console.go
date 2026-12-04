@@ -10,6 +10,6 @@ import (
 
 // run starts the console server. --connect is ignored here: the console
 // binary always serves.
-func run(port int, baseDir string, headless, lan bool, connect string) error {
-	return server.Serve(port, baseDir, headless, lan)
+func run(port int, baseDir string, lan bool, connect string) error {
+	return server.Serve(port, baseDir, false, lan)
 }

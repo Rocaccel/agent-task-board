@@ -19,7 +19,7 @@ import (
 
 // run opens the connect window. The local server is started only when the
 // user chooses "This computer" and no board is already answering.
-func run(port int, baseDir string, headless, lan bool, connect string) error {
+func run(port int, baseDir string, lan bool, connect string) error {
 	runtime.LockOSThread()
 
 	home, err := os.UserHomeDir()
@@ -28,12 +28,6 @@ func run(port int, baseDir string, headless, lan bool, connect string) error {
 	}
 	logPath := filepath.Join(home, ".task-board", "task-board.log")
 	server.SetLogFile(logPath)
-
-	if headless {
-		desktop.MessageBox("Task Board", "Use task-board-cli.exe for console mode.")
-		os.Exit(1)
-		return errors.New("headless is not supported in the windowed binary")
-	}
 
 	realPort := server.ResolvePort(port)
 	localURL := fmt.Sprintf("http://127.0.0.1:%d/", realPort)

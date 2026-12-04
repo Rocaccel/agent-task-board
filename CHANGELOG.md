@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ### Added
 - Search field in header replaces task count chips. Matching cards are highlighted while the search field holds text.
-- CLI flags `--headless`, `--lan` and `--dir` (replaces `--base-dir`) for `task-board serve`.
+- CLI flags `--lan` and `--dir` (replaces `--base-dir`) for `task-board serve`.
 - AGENTS.md with progressive disclosure structure
 - docs/ directory with focused guidelines:
   - Go conventions
@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ### Changed
 - Оконный бинарник `task-board.exe` запускается в окне по умолчанию; консольный
-  сервер теперь в `task-board-cli.exe`. `--headless` работает только там.
+  сервер теперь в `task-board-cli.exe`.
 - Экран выбора адреса: локальная доска или удалённый адрес (включая другой ПК).
 - Версия 0.5.0. Поведение запуска по умолчанию изменилось.
 - `server.Serve` разделён на `New`, `Start`, `Wait`, `Shutdown`. Окно может
@@ -34,8 +34,10 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - `scripts/build-release.ps1` собирает `task-board.exe` (окно) и
   `task-board-cli.exe` (консоль) в `release/vX.Y.Z/` и `release/latest/`.
 - `start-server.bat` и `restart-server.bat` запускают
-  `task-board-cli.exe serve --headless`.
-- Версия 0.5.1.
+  `task-board-cli.exe serve`.
+- Удалён флаг `--headless`: он не имел эффекта ни в оконном, ни в консольном
+  бинарнике.
+- Версия 0.5.3.
 
 ### Changed
 - README: сборка двух бинарников, режимы окна и консоли, требование WebView2.
