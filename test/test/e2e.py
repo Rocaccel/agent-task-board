@@ -499,6 +499,7 @@ def main():
             check("pre-delete: task added", wait_file(project1_dir, "- Doomed to die"))
             time.sleep(0.3)
             doomed = page.locator(".task", has_text="Doomed to die")
+            doomed.wait_for(timeout=4000)
             doomed.hover()
             doomed.locator(".del").click()
             try:

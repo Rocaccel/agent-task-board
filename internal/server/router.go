@@ -548,13 +548,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			if err := gate.checkRequired(r); err != nil {
 				return err
 			}
-			savedPort := s.port
-			if !s.portLocked() {
-				savedPort = s.portFromCfg
-				if savedPort == 0 {
-					savedPort = s.port
-				}
-			}
+			savedPort := savedPort(s)
 			return sendJSON(w, 200, map[string]any{
 				"baseDir":     s.baseDir,
 				"lanAccess":   s.lanAccess,
@@ -651,7 +645,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				"lanAccess":       lanAccess,
 				"pin":             pin,
 				"port":            s.port,
-				"savedPort":       savedPortVal(s, port),
+				"savedPort":       savedPort(s),
 				"portFromEnv":     s.portFromEnv,
 				"portLocked":      s.portLocked(),
 				"lanUrls":         lanUrls(s.port),
@@ -664,11 +658,14 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 	}
 }
 
-func savedPortVal(s *startup, newPort int) int {
+func savedPort(s *startup) int {
 	if s.portLocked() {
 		return s.port
 	}
-	return newPort
+	if s.portFromCfg != 0 {
+		return s.portFromCfg
+	}
+	return s.port
 }
 
 func lanUrls(port int) []string {
