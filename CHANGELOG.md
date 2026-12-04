@@ -30,3 +30,4 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - e2e.py flaky click checks (click cycles, sort button, double-click): clicks now wait for the TODO file to reflect the change and retry when the frontend's mutation blocker swallows a click, so the `scripts/test.ps1` gate no longer drops a flaky suite.
 - Renamed `agent-instructions/` to `docs/` and updated all references in AGENTS.md and CHANGELOG.md.
 - POST /api/config no longer writes the port to config.json when the port is locked by `PORT` env or `--port` flag; the locked port comes from env/flag, not from the saved config.
+- Settings port hint now shows both the `PORT` env and `--port` flag messages when both are set, instead of only the env hint.

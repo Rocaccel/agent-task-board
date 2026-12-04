@@ -1247,7 +1247,9 @@
     const body = $('#settings-body');
     const pending = Number(savedPort) !== Number(port);
     let portHint = 'The restart button saves this port and restarts the server.';
-    if (portFromEnv) {
+    if (portFromEnv && portLocked) {
+      portHint = 'Both the PORT environment variable and the --port flag lock this port.';
+    } else if (portFromEnv) {
       portHint = 'The PORT environment variable overrides this setting.';
     } else if (portLocked) {
       portHint = 'The --port flag overrides this setting.';
