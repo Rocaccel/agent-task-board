@@ -18,7 +18,7 @@ Nothing is written to the repository root.
 
 ## Launch Scripts
 
-All scripts use `release/latest/task-board.exe`:
+All scripts use `release/latest/task-board-cli.exe`:
 
 | Script | Purpose |
 |--------|---------|

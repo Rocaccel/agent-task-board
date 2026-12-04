@@ -54,7 +54,11 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
-- scripts/register-scheduler.ps1: register Windows Scheduled Task that starts release\latest\task-board-cli.exe at logon (console server, no window); task-board.exe is explicitly not used so no window opens at login.
+### Fixed
+- Все скрипты запуска и планировщика ссылаются на task-board-cli.exe (консольный сервер), а не на task-board.exe (окно): start-server.bat, restart-server.bat, register-scheduler.ps1. Тестовые раннеры server_binary.py и test/test/speed.js строят task-board-cli.exe для Windows вместо оконного task-board.exe, иначе сервер с флагом serve не стартует.
+
+### Changed
+- docs/build-release.md: в секции Launch Scripts указано, что все скрипты используют release\latest\task-board-cli.exe вместо task-board.exe.
 - Search field in header replaces task count chips. Matching cards are highlighted while the search field holds text.
 - CLI flags `--lan` and `--dir` (replaces `--base-dir`) for `task-board`.
 - AGENTS.md with progressive disclosure structure

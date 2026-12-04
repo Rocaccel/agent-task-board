@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
-BINARY_NAME = "task-board.exe" if os.name == "nt" else "task-board"
+BINARY_NAME = "task-board-cli.exe" if os.name == "nt" else "task-board"
 
 # Everything that ends up in the embedded frontend, plus all Go sources.
 EMBEDDED = PROJECT / "internal" / "server"

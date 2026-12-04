@@ -13,7 +13,7 @@ const PROJECT = path.join(__dirname, '..', '..');
 // Built from the current source into a temp folder: a benchmark against a
 // stale binary says nothing about the code under test.
 const BINARY = path.join(os.tmpdir(), 'task-board-test',
-  process.platform === 'win32' ? 'task-board.exe' : 'task-board');
+  process.platform === 'win32' ? 'task-board-cli.exe' : 'task-board');
 const PORT = Number(process.env.SPEED_PORT) || 3013;
 const LOG = path.join(__dirname, 'speed.log');
 const BASE_DIR = path.join(os.homedir(), 'agent-task-board');
