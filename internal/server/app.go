@@ -21,6 +21,7 @@ type Options struct {
 	Port    int
 	BaseDir string
 	Lan     bool
+	Version string
 }
 
 // App is one board server instance. A process runs one App: the package
@@ -40,7 +41,7 @@ type App struct {
 func New(opts Options) (*App, error) {
 	s, err := loadStartup(
 		os.Getenv("PORT"), os.Getenv("TODO_BASE_DIR"),
-		opts.Port, opts.BaseDir, false, opts.Lan,
+		opts.Port, opts.BaseDir, false, opts.Lan, opts.Version,
 	)
 	if err != nil {
 		return nil, err
@@ -161,8 +162,8 @@ func resolvePort(envPort string, cfg *config.Store, cliPort int) int {
 // Serve starts the HTTP server and blocks. cliPort/cliBaseDir override
 // config and env when > 0 / non-empty. cliHeadless is kept for the console
 // entry point; cliLan enables listening on the local network.
-func Serve(cliPort int, cliBaseDir string, cliHeadless bool, cliLan bool) error {
-	app, err := New(Options{Port: cliPort, BaseDir: cliBaseDir, Lan: cliLan})
+func Serve(cliPort int, cliBaseDir string, cliHeadless bool, cliLan bool, version string) error {
+	app, err := New(Options{Port: cliPort, BaseDir: cliBaseDir, Lan: cliLan, Version: version})
 	if err != nil {
 		return err
 	}

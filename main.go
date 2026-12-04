@@ -13,7 +13,7 @@ import (
 
 // Version is set by the build (see Makefile / CI). It falls back to the
 // plan-stage value when the build does not override it.
-const version = "0.8.3"
+const version = "0.8.4"
 
 func main() {
 	fs := flag.NewFlagSet("task-board", flag.ExitOnError)

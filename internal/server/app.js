@@ -1022,6 +1022,7 @@
         portFromEnv: res.portFromEnv === true,
         portLocked: res.portLocked === true,
         remote: res.remote === true,
+        version: res.version || '',
       };
       renderSettingsTabs();
       switchSettingsTab('general');
@@ -1401,6 +1402,7 @@
     const footer = $('#settings-footer');
     const remote = settingsView && settingsView.remote === true;
     footer.innerHTML = `
+      <div class="settings-footer-version">Task Board v${settingsView ? settingsView.version : ''}</div>
       <div class="settings-footer-actions">
         ${!remote ? '<button id="settings-save" type="button">Save</button>' : ''}
         <button id="settings-cancel" type="button" class="ghost">Cancel</button>

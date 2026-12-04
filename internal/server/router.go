@@ -466,6 +466,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				"lanUrls":     lanUrls(s.port),
 				"bootId":      bootID,
 				"remote":      !isLoopbackIP(remoteAddr(r)),
+				"version":     s.version,
 			})
 		}
 		if r.Method == http.MethodPost {
@@ -672,6 +673,7 @@ func makeStateHandler(s *startup) handlerFunc {
 		sseClientsMu.Unlock()
 		return sendJSON(w, 200, map[string]any{
 			"app":      "task-board",
+			"version":  s.version,
 			"sse":      clients,
 			"errors":   errs,
 			"projects": projects,

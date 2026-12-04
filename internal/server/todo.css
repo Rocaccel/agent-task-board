@@ -469,7 +469,12 @@ button:hover { filter: brightness(1.1); }
   gap: 8px;
   padding: 10px 0;
   border-top: 1px solid var(--border);
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
+}
+.settings-footer-version {
+  font-size: 12px;
+  color: var(--muted);
 }
 .settings-footer-actions {
   display: flex;

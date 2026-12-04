@@ -32,7 +32,7 @@ func run(port int, baseDir string, lan bool, connect string) error {
 	realPort := server.ResolvePort(port)
 	localURL := fmt.Sprintf("http://127.0.0.1:%d/", realPort)
 
-	app, err := server.New(server.Options{Port: port, BaseDir: baseDir, Lan: lan})
+	app, err := server.New(server.Options{Port: port, BaseDir: baseDir, Lan: lan, Version: version})
 	if err != nil {
 		desktop.MessageBox("Task Board", "Не удалось настроить сервер: "+err.Error())
 		os.Exit(1)
