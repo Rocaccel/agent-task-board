@@ -40,7 +40,8 @@ const connectPage = `<!DOCTYPE html>
   .local-group { border: 1px solid #334155; border-radius: 10px; padding: 16px; margin-bottom: 20px; background: #0f172a; }
   .local-group h2 { margin: 0 0 12px; font-size: 15px; color: #f1f5f9; }
   .error { margin-top: 16px; color: #f87171; font-size: 13px; min-height: 18px; }
-  .spinner { display: none; width: 18px; height: 18px; border: 2px solid #475569; border-top-color: #38bdf8; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 10px auto 0; }
+  .spinner { display: none; width: 28px; height: 28px; border: 3px solid #475569; border-top-color: #38bdf8; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 12px auto 0; }
+  .status { display: none; margin-top: 10px; font-size: 13px; color: #94a3b8; text-align: center; }
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>
 </head>
@@ -67,6 +68,7 @@ const connectPage = `<!DOCTYPE html>
 
   <div id="error" class="error">{{ERROR}}</div>
   <div id="spinner" class="spinner"></div>
+  <div id="status" class="status">Подключение…</div>
 </div>
 <script>
   const localBtn = document.getElementById('btn-local');
@@ -74,11 +76,13 @@ const connectPage = `<!DOCTYPE html>
   const address = document.getElementById('address');
   const error = document.getElementById('error');
   const spinner = document.getElementById('spinner');
+  const status = document.getElementById('status');
 
   function setLoading(loading) {
     localBtn.disabled = loading;
     remoteBtn.disabled = loading;
     spinner.style.display = loading ? '' : 'none';
+    status.style.display = loading ? '' : 'none';
     error.textContent = '';
   }
 
