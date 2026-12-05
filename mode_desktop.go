@@ -36,7 +36,6 @@ func run(port int, baseDir string, lan bool, connect string) error {
 	if err != nil {
 		desktop.MessageBox("Task Board", "Не удалось настроить сервер: "+err.Error())
 		os.Exit(1)
-		return err
 	}
 
 	localUp, _ := desktop.ProbeLocalURL(localURL, 2*time.Second)
@@ -82,12 +81,10 @@ func run(port int, baseDir string, lan bool, connect string) error {
 	if errors.Is(err, desktop.ErrNoRuntime) {
 		desktop.MessageBox("Task Board", "Установите WebView2 Runtime от Microsoft.")
 		os.Exit(1)
-		return err
 	}
 	if err != nil {
 		desktop.MessageBox("Task Board", "Не удалось открыть окно: "+err.Error())
 		os.Exit(1)
-		return err
 	}
 
 	owned := false

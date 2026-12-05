@@ -5,8 +5,6 @@ package config
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -134,9 +132,6 @@ func (s *Store) SessionSecret() string {
 	return secret
 }
 
-// Port returns the saved port, or 0 when absent or invalid.
-func (s *Store) Port() int { return ParsePort(s.raw["port"]) }
-
 // ParsePort parses a port value: integer in 1..65535, otherwise 0.
 func ParsePort(value any) int {
 	var n float64
@@ -257,6 +252,3 @@ func marshalJSON(v any) ([]byte, error) {
 	}
 	return bytes.TrimRight(buf.Bytes(), "\n"), nil
 }
-
-// IsNotExist reports whether an error is a missing file.
-func IsNotExist(err error) bool { return errors.Is(err, fs.ErrNotExist) }

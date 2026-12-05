@@ -80,7 +80,6 @@ type startup struct {
 	portFromCli   bool
 	portFromCfg   int
 	lanAccess     bool
-	headless      bool
 	version       string
 	currentPin    string
 	sessionSecret string
@@ -96,7 +95,7 @@ func (s *startup) portLocked() bool {
 }
 
 // loadStartup resolves the startup settings: env, saved config, defaults.
-func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir string, cliHeadless bool, cliLan bool, version string) (*startup, error) {
+func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir string, cliLan bool, version string) (*startup, error) {
 	cfg := config.Load()
 
 	// Port: flag, then a valid PORT env var, then the saved setting, then 3000.
@@ -126,7 +125,6 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 		portFromCli:   portFromCli,
 		portFromCfg:   portFromCfg,
 		lanAccess:     lanAccess,
-		headless:      cliHeadless,
 		version:       version,
 		currentPin:    currentPin,
 		sessionSecret: sessionSecret,

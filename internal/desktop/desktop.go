@@ -6,7 +6,6 @@ package desktop
 // Window is one application window. Run blocks until the window is closed.
 type Window interface {
 	Run()
-	Close()
 	Navigate(url string)
 	SetHtml(html string)
 	Bind(name string, fn any) error
