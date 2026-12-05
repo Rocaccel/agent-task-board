@@ -15,7 +15,7 @@ Applies to all Go code in this project.
 - `gofmt` formatting; no custom style
 - Package comments on every file (see `main.go`, `server.go`, `todo.go`)
 - Errors as values — wrap with `fmt.Errorf` or custom types (`*HTTPError`)
-- Context not used (synchronous per-request handling)
+- Context only in shutdown paths (`App.Shutdown`, windowed exit); request handlers are synchronous
 
 ## Project Structure
 

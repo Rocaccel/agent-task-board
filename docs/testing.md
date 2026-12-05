@@ -21,7 +21,7 @@ tests current source. Nothing is written to the repository root.
 
 | Script | Purpose |
 |--------|---------|
-| `test/api_go.py` | 69 HTTP API checks (board, config, PIN, SSE, projects) |
+| `test/api_go.py` | 70 HTTP API checks (board, config, PIN, SSE, projects) |
 | `test/test/e2e.py` | End-to-end flows |
 | `test/test/lan.py` | LAN access / host header tests |
 | `test/test/port.py` | Port binding / restart |
@@ -57,7 +57,7 @@ powershell -ExecutionPolicy Bypass -File scripts\test.ps1
 ```
 
 Runs `go test ./...` and every Python suite in order, then copies the built
-binary to `release/latest/task-board.exe` **only when all of them pass**. On
+binary to `release/latest/task-board-cli.exe` **only when all of them pass**. On
 any failure `release/latest` is left untouched.
 
 ## Pre-Test Checklist

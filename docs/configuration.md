@@ -18,7 +18,7 @@
 
 ## Priority Order (Highest Wins)
 
-1. **CLI flags** (`--port`, `--base-dir`)
+1. **CLI flags** (`--port`, `--dir`)
 2. **Environment variables** (`PORT`, `TODO_BASE_DIR`, `MAX_SSE_CLIENTS`, `TB_RESTART_WAIT`)
 3. **Config file** (`~/.task-board/config.json`)
 4. **Hardcoded defaults**
@@ -30,7 +30,7 @@
 | `PORT` | Server port |
 | `TODO_BASE_DIR` | Projects base directory |
 | `MAX_SSE_CLIENTS` | Max concurrent SSE streams (0 = unlimited, negative = disabled) |
-| `TB_RESTART_WAIT` | Seconds to wait for old process on restart |
+| `TB_RESTART_WAIT` | Any non-empty value enables a retry window while the port is busy on restart |
 
 ## Path Expansion
 

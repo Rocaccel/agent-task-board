@@ -2,9 +2,6 @@
 
 *Канбан-доска в браузере поверх обычного `TODO.md`. Задачи живут в файлах, а обновления приходят в браузер без перезагрузки.*
 
-v0.1.6 — чистка ссылок на Node-проект, встроенный фронтенд обновлён.
-Требования и этапы — в [PLAN.md](PLAN.md).
-
 ## Сборка
 
 Один исходный дерево, два бинарника (Windows):
@@ -36,7 +33,7 @@ release\latest\task-board.exe
 ### Консоль (сервер, как раньше)
 
 ```powershell
-release\latest\task-board-cli.exe --headless
+release\latest\task-board-cli.exe
 ```
 
 Откройте `http://localhost:3000/`.
@@ -89,7 +86,7 @@ Windows, Linux, macOS. Сборка без cgo: `GOOS=windows go build` и т.д
 ## Тесты
 
 - `go test ./...` — домен и серверные помощники.
-- `python test/api_go.py` — HTTP API (69 проверок).
+- `python test/api_go.py` — HTTP API (70 проверок).
 - `python test/test/lan.py`, `port.py`, `e2e.py`, `reconnect.py`, `skill.py`.
 - `node test/test/sse.js <project>` — SSE, сервер должен уже работать.
 - `node test/test/speed.js` — скорость; сервер поднимает сам.
@@ -100,19 +97,6 @@ Windows, Linux, macOS. Сборка без cgo: `GOOS=windows go build` и т.д
 В корень репозитория бинарник не пишется.
 
 ## Отличия от Node-версии
-
-Поведение, HTTP API и интерфейс совпадают. Отличия только в реализации:
-
-**⚠️ e2e flakiness (pre-existing)**
-
-- `click cycles` `@low -> @mid`, `@mid -> @high`
-- `sort button re-orders column by priority`
-- `clear removes every completed task`
-- `Done column empty on the board`
-- `pre-dblclick: bystander added`
-- `double-click deletes exactly one task`
-
-These failures are intermittent (see earlier runs: 135/136, 131/136, 134/136). They existed before this change and stem from tight mutation/sleep windows under load. Out of scope here — they need OS tuning or longer waits. The gate (`scripts\test.ps1`) refuses to promote when any suite fails, which keeps the feature honest.
 
 Поведение, HTTP API и интерфейс совпадают. Отличия только в реализации:
 

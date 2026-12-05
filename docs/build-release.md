@@ -4,14 +4,14 @@
 
 | Platform | Script | Output |
 |----------|--------|--------|
-| Windows | `scripts\build-release.ps1` | `release/vX.Y.Z/task-board.exe` + `release/latest/task-board.exe` |
-| POSIX | `scripts/build-release.sh` | Same structure |
+| Windows | `scripts\build-release.ps1` | `release/vX.Y.Z/` and `release/latest/`: `task-board.exe` (windowed, `-tags desktop`) + `task-board-cli.exe` (console) |
+| POSIX | `scripts/build-release.sh` | Same structure, single console binary `task-board` |
 
 ## What the Build Does
 
 1. Reads version from `main.go` (`const version = "..."`)
 2. Creates `release/v{version}/` and `release/latest/`
-3. Builds binary with `-ldflags "-s -w -H=windowsgui"` (Windows) or `-ldflags "-s -w"` (POSIX)
+3. Builds binaries: windowed `task-board.exe` with `-tags desktop -ldflags "-H=windowsgui -s -w"` and console `task-board-cli.exe` with `-ldflags "-s -w"` (Windows); a single console binary on POSIX
 4. Copies to `release/latest/` for scheduler/launch scripts
 
 Nothing is written to the repository root.
@@ -55,7 +55,7 @@ changes.
 
 ```bash
 # Windows from Linux/macOS
-GOOS=windows GOARCH=amd64 go build -ldflags "-s -w -H=windowsgui" -o release/latest/task-board.exe .
+GOOS=windows GOARCH=amd64 go build -tags desktop -ldflags "-s -w -H=windowsgui" -o release/latest/task-board.exe .
 
 # Linux from Windows
 GOOS=linux GOARCH=amd64 go build -ldflags "-s -w" -o release/latest/task-board .
