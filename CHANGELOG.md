@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Версия 0.4.6.
 - Версия 0.4.7.
 
+## [0.8.23] - 2026-12-05
+
+### Fixed
+- Диалог выбора папки проектов на Windows переписан с PowerShell на `SHBrowseForFolder` в процессе сервера. Раньше фоновый процесс открывал диалог за окном браузера — клик по кнопке 📁 визуально ничего не делал, а повторные клики копили невидимые диалоги. Теперь опрос окна поднимает диалог поверх браузера, эндпоинт доступен только с локальной машины, дубль получает 409, а отмена — пустой путь без ошибки.
+
 ## [0.8.22] - 2026-12-05
 
 ### Fixed
@@ -183,7 +188,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Skill test: SKIP_SKILL_DRIFT_CHECK=1 skips the installed skill drift check (for MCP users).
 - Removed /skill/ from .gitignore so skill/task-board/ (SKILL.md + scripts/board.py) is tracked in the repository.
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.22...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.23...HEAD
+[0.8.23]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.22...v0.8.23
 [0.8.22]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.21...v0.8.22
 [0.8.21]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.20...v0.8.21
 [0.8.20]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.19...v0.8.20

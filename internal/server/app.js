@@ -1377,6 +1377,7 @@
     // Native folder picker served by the server: returns the absolute path of
     // the chosen folder (the browser picker exposes only a relative path).
     browseBtn.addEventListener('click', async () => {
+      browseBtn.disabled = true;
       try {
         const res = await fetch('/api/pick-folder');
         const data = await res.json();
@@ -1389,6 +1390,8 @@
         }
       } catch (err) {
         showSettingsError(err.message);
+      } finally {
+        browseBtn.disabled = false;
       }
     });
   }
