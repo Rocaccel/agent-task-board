@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ### Added
 - Окно настроек: в футер слева добавлена версия сервера (например, Task Board v0.8.4), чтобы была видна версия запущенного экземпляра.
+- Отчёт аудита legacy-кода, сборки, доков и скриптов: `docs/audit-2026-12-05.md` с планом исправлений и привязкой к карточкам доски.
 
 ### Fixed
 - Все скрипты запуска и планировщика ссылаются на task-board-cli.exe (консольный сервер), а не на task-board.exe (окно): start-server.bat, restart-server.bat, register-scheduler.ps1. Тестовые раннеры server_binary.py и test/test/speed.js строят task-board-cli.exe для Windows вместо оконного task-board.exe, иначе сервер с флагом serve не стартует.
