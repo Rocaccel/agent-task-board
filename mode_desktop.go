@@ -35,6 +35,8 @@ func run(port int, baseDir string, lan bool, connect string) error {
 	app, err := server.New(server.Options{Port: port, BaseDir: baseDir, Lan: lan, Version: version})
 	if err != nil {
 		desktop.MessageBox("Task Board", "Не удалось настроить сервер: "+err.Error())
+		// Exit, not return: main would print err to stderr, which a windowed
+		// binary cannot show. The server was never started, so no shutdown.
 		os.Exit(1)
 	}
 
@@ -80,11 +82,11 @@ func run(port int, baseDir string, lan bool, connect string) error {
 	})
 	if errors.Is(err, desktop.ErrNoRuntime) {
 		desktop.MessageBox("Task Board", "Установите WebView2 Runtime от Microsoft.")
-		os.Exit(1)
+		os.Exit(1) // as above: server not started yet, nothing to shut down
 	}
 	if err != nil {
 		desktop.MessageBox("Task Board", "Не удалось открыть окно: "+err.Error())
-		os.Exit(1)
+		os.Exit(1) // not return: main's stderr is invisible in a window
 	}
 
 	owned := false

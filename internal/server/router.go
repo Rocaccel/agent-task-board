@@ -99,7 +99,9 @@ func assertMutationRequest(r *http.Request, port int) error {
 	return nil
 }
 
-// readBody reads a request body with a 1e6-byte cap and a 10 s stall timer.
+// readBody reads a request body with a 1e6-byte cap. A client that crosses
+// the cap and then stops sending is cut off 10 s after crossing it (the stall
+// timer starts at the crossing, not from the first byte).
 func readBody(r *http.Request) (string, error) {
 	var size int64
 	var chunks [][]byte
