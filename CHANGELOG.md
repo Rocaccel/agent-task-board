@@ -114,6 +114,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 ### Fixed
 - Restart server button no longer fails when the server runs with the `--port` flag. The port field is now locked for `--port` the same way it is for `PORT`, and the restart probe checks the port the server actually returns to.
 - Подсказка порта в настройках показывает оба ограничения сразу, когда заданы и `PORT`, и `--port`. Правило затемнения перетаскиваемой вкладки вернулось в рабочий CSS. Мёртвые дубли фронтенда в `web/` удалены.
+- Сборка с тегом `desktop` работает вне Windows: для не-Windows добавлен стаб `MessageBox`, CI собирает этот тег на Linux.
 - e2e.py flaky click checks (click cycles, sort button, double-click): clicks now wait for the TODO file to reflect the change and retry when the frontend's mutation blocker swallows a click, so the `scripts/test.ps1` gate no longer drops a flaky suite.
 - Renamed `agent-instructions/` to `docs/` and updated all references in AGENTS.md and CHANGELOG.md.
 - POST /api/config no longer writes the port to config.json when the port is locked by `PORT` env or `--port` flag; the locked port comes from env/flag, not from the saved config.

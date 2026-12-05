@@ -20,6 +20,9 @@ jobs:
           go-version: '1.24'
       - name: Build
         run: go build ./...
+      - name: Build with desktop tag
+        if: runner.os == 'Linux'
+        run: go build -tags desktop ./...
       - name: Vet
         run: go vet ./...
       - name: Test
