@@ -79,8 +79,9 @@ DRAG_SAME_JS = """(text) => {
   return src.classList.contains('dragging') ? 'still dimmed' : 'ok';
 }"""
 
-# Drag a project tab onto the left/right half of another one: the strip
-# reorders in localStorage, no request is sent.
+# Drag a project tab onto the start/end edge of another one: the strip
+# reorders in localStorage, no request is sent. The edge follows the
+# strip axis: left/right halves on top, top/bottom edges in the left rail.
 TAB_DRAG_JS = """([fromName, toName, side]) => {
   const strip = document.getElementById('tab-list');
   const tabs = [...strip.querySelectorAll('.tab')];
@@ -90,8 +91,11 @@ TAB_DRAG_JS = """([fromName, toName, side]) => {
   if (!dst) return 'target tab not found: ' + toName;
   const dt = new DataTransfer();
   const r = dst.getBoundingClientRect();
-  const x = side === 'before' ? r.left + 4 : r.right - 4;
-  const y = r.top + r.height / 2;
+  const vertical = document.body.classList.contains('tabs-left');
+  const x = vertical ? r.left + r.width / 2
+                     : (side === 'before' ? r.left + 4 : r.right - 4);
+  const y = vertical ? (side === 'before' ? r.top + 4 : r.bottom - 4)
+                     : r.top + r.height / 2;
   src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
   strip.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
   strip.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
@@ -1250,7 +1254,57 @@ def main():
             page.locator("#settings-tab-theme").click()
             page.wait_for_selector("#settings-body .theme-options", state="visible")
             check("theme tab renders the theme picker",
-                  page.locator("#settings-body .theme-opt").count() == 2)
+                  page.locator("#settings-body .theme-opt[data-theme]").count() == 2)
+            check("theme tab renders the tabs position picker",
+                  page.locator("#settings-body .tabs-pos-opt").count() == 2)
+            search_box_top = page.locator("#search").bounding_box()
+            page.locator('#settings-body .tabs-pos-opt[data-tabs-pos="left"]').click()
+            check("tabs position left applies the left rail",
+                  page.evaluate("() => document.body.classList.contains('tabs-left')"))
+            search_box_left = page.locator("#search").bounding_box()
+            check("search field keeps its place in left tabs mode",
+                  search_box_top == search_box_left,
+                  f"{search_box_top} != {search_box_left}")
+            header_box = page.locator("header").bounding_box()
+            tabs_box = page.locator("#tabs").bounding_box()
+            check("left tabs rail starts right under the header",
+                  tabs_box["y"] == header_box["y"] + header_box["height"],
+                  f"{tabs_box} vs header {header_box}")
+            # vertical drag reorder in left mode: open two projects, drag
+            # project2 above project1 along Y, then drag it back below.
+            # Earlier steps deleted the project1 folder; recreate it here.
+            create_test_project(base_dir, project1_name)
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#settings-modal", state="hidden")
+            page.click("#add-tab")
+            page.wait_for_selector("#projects-modal", state="visible")
+            page.locator('input[data-project="%s"]' % project1_name).check()
+            page.locator('input[data-project="%s"]' % project2_name).check()
+            page.click("#projects-close")
+            page.wait_for_selector("#projects-modal", state="hidden")
+            page.wait_for_selector("#tab-list .tab")
+            res = page.evaluate(TAB_DRAG_JS, [project2_name, project1_name, "before"])
+            time.sleep(0.3)
+            names = page.evaluate(
+                "() => [...document.querySelectorAll('#tab-list .tab .name')].map((e) => e.textContent)")
+            check("dragging a tab up in left mode reorders the rail",
+                  res == "ok" and names == [project2_name, project1_name], (res, names))
+            res = page.evaluate(TAB_DRAG_JS, [project2_name, project1_name, "after"])
+            time.sleep(0.3)
+            names = page.evaluate(
+                "() => [...document.querySelectorAll('#tab-list .tab .name')].map((e) => e.textContent)")
+            check("dragging a tab down in left mode restores the order",
+                  res == "ok" and names == [project1_name, project2_name], (res, names))
+            page.reload()
+            page.wait_for_selector("#add-tab")
+            check("tabs position left persists after reload",
+                  page.evaluate("() => document.body.classList.contains('tabs-left')"))
+            page.click("#settings-btn")
+            page.locator("#settings-tab-theme").click()
+            page.wait_for_selector("#settings-body .tabs-pos-opt", state="visible")
+            page.locator('#settings-body .tabs-pos-opt[data-tabs-pos="top"]').click()
+            check("tabs position top restores the default layout",
+                  not page.evaluate("() => document.body.classList.contains('tabs-left')"))
             page.locator("#settings-tab-lan").click()
             page.wait_for_selector("#settings-body #lan-access", state="visible")
             check("lan tab renders the LAN access toggle",

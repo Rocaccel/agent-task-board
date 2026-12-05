@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Версия 0.4.6.
 - Версия 0.4.7.
 
+## [0.8.24] - 2026-12-06
+
+### Added
+- Положение вкладок проектов переключается в настройках (вкладка Theme): сверху или вертикальной панелью слева. Выбор хранится в localStorage браузера; поле поиска остаётся в шапке на прежнем месте при любом положении вкладок.
+
 ## [0.8.23] - 2026-12-05
 
 ### Fixed
@@ -188,7 +193,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Skill test: SKIP_SKILL_DRIFT_CHECK=1 skips the installed skill drift check (for MCP users).
 - Removed /skill/ from .gitignore so skill/task-board/ (SKILL.md + scripts/board.py) is tracked in the repository.
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.23...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.24...HEAD
+[0.8.24]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.23...v0.8.24
 [0.8.23]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.22...v0.8.23
 [0.8.22]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.21...v0.8.22
 [0.8.21]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.20...v0.8.21

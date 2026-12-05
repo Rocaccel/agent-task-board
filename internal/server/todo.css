@@ -120,6 +120,58 @@ header {
 }
 #add-tab:hover { color: #fff; border-color: var(--accent); }
 
+/* Tabs on the left: the strip leaves the header and becomes a fixed rail
+   under it (55px = the header's height: 12px padding + 30px button row +
+   12px padding + 1px border). The header itself stays untouched — body
+   padding only shifts its content box, and the search field's right edge
+   is anchored to the header's right padding, so it does not move. */
+body.tabs-left {
+  padding-left: 232px;
+  /* fill the corner above the rail with the header's panel color */
+  background: linear-gradient(var(--panel), var(--panel)) 0 0 / 232px 55px no-repeat, var(--bg);
+}
+body.tabs-left #tabs {
+  position: fixed;
+  left: 0;
+  top: 55px;
+  bottom: 0;
+  width: 232px;
+  flex-direction: column;
+  align-items: stretch;
+  overflow-x: hidden;
+  overflow-y: auto;
+  margin-bottom: 0;
+  padding: 12px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+body.tabs-left #tab-list {
+  flex-direction: column;
+  align-items: stretch;
+}
+body.tabs-left .tab {
+  max-width: none;
+  min-width: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 8px;
+}
+body.tabs-left .tab.active { border-color: var(--border); }
+body.tabs-left #add-tab {
+  align-self: flex-start;
+  margin: 4px 0 0;
+}
+/* drop markers become horizontal lines above/below the tab */
+body.tabs-left .tab.drop-before::before,
+body.tabs-left .tab.drop-last::after {
+  top: -3px;
+  bottom: auto;
+  left: 4px;
+  right: 4px;
+  width: auto;
+  height: 2px;
+}
+body.tabs-left .tab.drop-last::after { top: auto; bottom: -3px; }
+
 #settings-btn {
   flex: none;
   width: 30px;

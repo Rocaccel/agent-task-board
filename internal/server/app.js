@@ -55,6 +55,7 @@
   let settingsTab = 'general';
   let settingsView = null; // last loaded server settings, kept for tab switches back to General
   let themeId = 'dark';
+  let tabsPos = 'top'; // 'top' | 'left': project tabs strip placement
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -158,12 +159,15 @@
   }
 
   // Slot in the strip the dragged tab would land on, judged by the middle
-  // of every tab; the slot is the index before the tab it points at.
-  function tabSlotAt(x) {
+  // of every tab along the strip's axis; the slot is the index before the
+  // tab it points at.
+  function tabSlotAt(x, y) {
+    const vertical = tabsPos === 'left';
     const els = [...tabList.querySelectorAll('.tab')];
     for (let i = 0; i < els.length; i++) {
       const r = els[i].getBoundingClientRect();
-      if (x < r.left + r.width / 2) return i;
+      const before = vertical ? y < r.top + r.height / 2 : x < r.left + r.width / 2;
+      if (before) return i;
     }
     return els.length;
   }
@@ -768,14 +772,14 @@
     if (tabDragIdx === null) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    markTabSlot(tabSlotAt(e.clientX));
+    markTabSlot(tabSlotAt(e.clientX, e.clientY));
   });
 
   tabList.addEventListener('drop', (e) => {
     if (tabDragIdx === null) return;
     e.preventDefault();
     const from = tabDragIdx;
-    let to = tabSlotAt(e.clientX);
+    let to = tabSlotAt(e.clientX, e.clientY);
     tabDragIdx = null;
     clearTabSlot();
     if (from < to) to--; // the dragged tab is gone before the insert
@@ -1277,11 +1281,25 @@
         </div>
         <p class="hint">Preview and apply instantly. The choice is saved in this browser.</p>
       </div>
+      <div class="setting-row">
+        <label>Tabs position</label>
+        <div class="theme-options">
+          <button type="button" class="theme-opt tabs-pos-opt${tabsPos === 'top' ? ' active' : ''}" data-tabs-pos="top" aria-pressed="${tabsPos === 'top'}">Top</button>
+          <button type="button" class="theme-opt tabs-pos-opt${tabsPos === 'left' ? ' active' : ''}" data-tabs-pos="left" aria-pressed="${tabsPos === 'left'}">Left</button>
+        </div>
+        <p class="hint">Project tabs on top, or as a vertical rail on the left. The search field stays in the header.</p>
+      </div>
     `;
-    body.querySelectorAll('.theme-opt').forEach((btn) => {
+    body.querySelectorAll('.theme-opt[data-theme]').forEach((btn) => {
       btn.addEventListener('click', () => {
         themeId = btn.dataset.theme;
         applyTheme(themeId);
+        renderSettingsTheme();
+      });
+    });
+    body.querySelectorAll('.tabs-pos-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyTabsPos(btn.dataset.tabsPos);
         renderSettingsTheme();
       });
     });
@@ -1293,6 +1311,12 @@
     Object.keys(t.vars).forEach((k) => root.style.setProperty(k, t.vars[k]));
     try { localStorage.setItem('tb-theme', id); } catch {}
     themeId = id;
+  }
+
+  function applyTabsPos(pos) {
+    tabsPos = pos === 'left' ? 'left' : 'top';
+    document.body.classList.toggle('tabs-left', tabsPos === 'left');
+    try { localStorage.setItem('tb-tabs-position', tabsPos); } catch {}
   }
 
   function renderSettingsSystem(port, savedPort, portFromEnv, portLocked) {
@@ -1514,6 +1538,10 @@
   // Restore the theme picked in the settings dialog, if any.
   try { themeId = localStorage.getItem('tb-theme') || 'dark'; } catch {}
   applyTheme(themeId);
+
+  // Restore the project tabs position picked in the settings dialog, if any.
+  try { tabsPos = localStorage.getItem('tb-tabs-position') || 'top'; } catch {}
+  applyTabsPos(tabsPos);
 
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem('tb-tabs') || '[]'); } catch {}
