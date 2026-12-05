@@ -383,9 +383,6 @@ func (e *httpError) Error() string { return e.message }
 // answers 500.
 var errNullBody = errors.New("cannot read properties of null")
 
-// userProfileRe matches the %USERPROFILE% placeholder case-insensitively.
-var userProfileRe = regexp.MustCompile(`(?i)%USERPROFILE%`)
-
 // osErrCode maps a filesystem error to the Node-style errno.
 func osErrCode(err error) string {
 	switch {

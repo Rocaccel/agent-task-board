@@ -82,6 +82,12 @@ func (s *Store) expand(p string) string {
 	return userProfile.ReplaceAllString(p, s.home)
 }
 
+// Expand replaces every %USERPROFILE% placeholder in p with the home
+// directory. Exported for the server's baseDir resolution.
+func (s *Store) Expand(p string) string {
+	return s.expand(p)
+}
+
 // LanAccess reports the LAN setting. When the key is unset the default is
 // true (LAN access enabled). Only an explicit false disables it.
 func (s *Store) LanAccess() bool {
@@ -99,13 +105,14 @@ func (s *Store) Pin() string {
 		return "0000"
 	}
 	pin = strings.TrimSpace(pin)
-	if !isFourDigits(pin) {
+	if !IsFourDigits(pin) {
 		return "0000"
 	}
 	return pin
 }
 
-func isFourDigits(s string) bool {
+// IsFourDigits reports whether s is exactly four ASCII digits (a PIN shape).
+func IsFourDigits(s string) bool {
 	if len(s) != 4 {
 		return false
 	}

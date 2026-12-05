@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Версия 0.4.6.
 - Версия 0.4.7.
 
+## [0.8.19] - 2026-12-05
+
+### Changed
+- Убраны дубли из аудита Karpathy: проверка PIN-формата одна (`config.IsFourDigits`), раскрытие `%USERPROFILE%` одно (`Store.Expand`), алфавит тега один (`isTagCore`; `isTagChar` добавляет `:`).
+
 ## [0.8.18] - 2026-12-05
 
 ### Changed
@@ -163,7 +168,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Skill test: SKIP_SKILL_DRIFT_CHECK=1 skips the installed skill drift check (for MCP users).
 - Removed /skill/ from .gitignore so skill/task-board/ (SKILL.md + scripts/board.py) is tracked in the repository.
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.18...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.19...HEAD
+[0.8.19]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.18...v0.8.19
 [0.8.18]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.17...v0.8.18
 [0.8.17]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.16...v0.8.17
 [0.8.16]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.15...v0.8.16

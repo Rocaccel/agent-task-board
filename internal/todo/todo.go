@@ -221,7 +221,12 @@ func ExtractTags(text string) []string {
 }
 
 func isTagChar(r rune) bool {
-	return r == '_' || r == ':' || r == '-' ||
+	return r == ':' || isTagCore(r)
+}
+
+// isTagCore is the tag alphabet without ':': word characters and '-'.
+func isTagCore(r rune) bool {
+	return r == '_' || r == '-' ||
 		(r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
 }
 
@@ -760,9 +765,10 @@ func hasLoopTag(text string) bool {
 	return false
 }
 
+// isWordOrDash stops the @loop lookahead (`(?![\w-])`): a word character or a
+// dash right after "@loop" means it is a different tag.
 func isWordOrDash(r rune) bool {
-	return r == '_' || r == '-' ||
-		(r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+	return isTagCore(r)
 }
 
 // StripSysTags removes legacy @created/@edited markers and collapses spaces.
@@ -796,4 +802,3 @@ func StripSysTags(text string) string {
 	}
 	return strings.Join(strings.Fields(b.String()), " ")
 }
-

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Rocaccel/agent-task-board-go/internal/config"
 	"github.com/Rocaccel/agent-task-board-go/internal/todo"
 )
 
@@ -500,7 +501,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			pin := gate.currentPin()
 			if raw, ok := body["pin"]; ok {
 				v, isString := raw.(string)
-				if !isString || !isFourDigitPin(strings.TrimSpace(v)) {
+				if !isString || !config.IsFourDigits(strings.TrimSpace(v)) {
 					return &httpError{400, "pin must be 4 digits"}
 				}
 				pin = strings.TrimSpace(v)
@@ -516,7 +517,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				}
 				port = int(f)
 			}
-			resolved := userProfileRe.ReplaceAllString(dir, s.cfg.Home())
+			resolved := s.cfg.Expand(dir)
 			absDir, err := filepath.Abs(resolved)
 			if err != nil {
 				return err
@@ -585,18 +586,6 @@ func lanUrls(port int) []string {
 		urls = append(urls, "http://"+ip+":"+strconv.Itoa(port)+"/")
 	}
 	return urls
-}
-
-func isFourDigitPin(pin string) bool {
-	if len(pin) != 4 {
-		return false
-	}
-	for i := 0; i < 4; i++ {
-		if pin[i] < '0' || pin[i] > '9' {
-			return false
-		}
-	}
-	return true
 }
 
 // ---------- /api/restart ----------
