@@ -49,9 +49,9 @@ func TestProbeLocalURL(t *testing.T) {
 	}))
 	defer ours.Close()
 
-	ok, err := ProbeLocalURL(ours.URL, 2*time.Second)
-	if err != nil || !ok {
-		t.Errorf("our server: got ok=%v err=%v, want true nil", ok, err)
+	ok := ProbeLocalURL(ours.URL, 2*time.Second)
+	if !ok {
+		t.Errorf("our server: got false, want true")
 	}
 
 	// Not our server: no marker.
@@ -61,15 +61,15 @@ func TestProbeLocalURL(t *testing.T) {
 	}))
 	defer notOurs.Close()
 
-	ok, err = ProbeLocalURL(notOurs.URL, 2*time.Second)
-	if err != nil || ok {
-		t.Errorf("other server: got ok=%v err=%v, want false nil", ok, err)
+	ok = ProbeLocalURL(notOurs.URL, 2*time.Second)
+	if ok {
+		t.Errorf("other server: got true, want false")
 	}
 
 	// No server at all.
-	ok, err = ProbeLocalURL("http://127.0.0.1:1", 200*time.Millisecond)
-	if err != nil || ok {
-		t.Errorf("dead port: got ok=%v err=%v, want false nil", ok, err)
+	ok = ProbeLocalURL("http://127.0.0.1:1", 200*time.Millisecond)
+	if ok {
+		t.Errorf("dead port: got true, want false")
 	}
 }
 
@@ -79,23 +79,23 @@ func TestProbeRemote(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(code)
 		}))
-		ok, err := ProbeRemote(srv.URL, 2*time.Second)
-		if err != nil || !ok {
-			t.Errorf("status %d: got ok=%v err=%v, want true nil", code, ok, err)
+		ok := ProbeRemote(srv.URL, 2*time.Second)
+		if !ok {
+			t.Errorf("status %d: got false, want true", code)
 		}
 		srv.Close()
 	}
 
 	// Unreachable.
-	ok, err := ProbeRemote("http://127.0.0.1:1", 200*time.Millisecond)
-	if err != nil || ok {
-		t.Errorf("dead port: got ok=%v err=%v, want false nil", ok, err)
+	ok := ProbeRemote("http://127.0.0.1:1", 200*time.Millisecond)
+	if ok {
+		t.Errorf("dead port: got true, want false")
 	}
 
 	// Bad scheme is treated as unreachable (http client cannot dial it).
-	ok, err = ProbeRemote("ftp://host", 2*time.Second)
-	if err != nil || ok {
-		t.Errorf("ftp scheme: got ok=%v err=%v, want false nil", ok, err)
+	ok = ProbeRemote("ftp://host", 2*time.Second)
+	if ok {
+		t.Errorf("ftp scheme: got true, want false")
 	}
 }
 

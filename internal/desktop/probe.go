@@ -68,36 +68,38 @@ func NormalizeAddress(raw string) (string, error) {
 
 // ProbeLocalURL reports whether the board server owns url. It requires a 200
 // JSON answer to /api/state carrying the "app":"task-board" marker, so the
-// window never attaches to an unrelated process on the same port.
-func ProbeLocalURL(url string, timeout time.Duration) (bool, error) {
+// window never attaches to an unrelated process on the same port. Any failure
+// (unreachable, wrong status, unreadable body) means false: the caller only
+// needs the yes/no answer.
+func ProbeLocalURL(url string, timeout time.Duration) bool {
 	client := &http.Client{Timeout: timeout}
 	res, err := client.Get(strings.TrimRight(url, "/") + "/api/state")
 	if err != nil {
-		return false, nil // not reachable: not our server
+		return false
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return false, nil
+		return false
 	}
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
-		return false, nil
+		return false
 	}
-	return strings.Contains(string(body), `"app":"task-board"`), nil
+	return strings.Contains(string(body), `"app":"task-board"`)
 }
 
 // ProbeRemote reports whether anything answers at url. Any HTTP response,
 // including 401 and the PIN page, counts as reachable. Only a transport error
 // means unreachable.
-func ProbeRemote(url string, timeout time.Duration) (bool, error) {
+func ProbeRemote(url string, timeout time.Duration) bool {
 	client := &http.Client{Timeout: timeout}
 	res, err := client.Get(strings.TrimRight(url, "/") + "/")
 	if err != nil {
-		return false, nil
+		return false
 	}
 	defer res.Body.Close()
 	_, _ = io.Copy(io.Discard, res.Body)
-	return true, nil
+	return true
 }
 
 // windowConfigDir is ~/.task-board-desktop. Tests may set stateDirOverride to a

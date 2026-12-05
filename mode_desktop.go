@@ -38,7 +38,7 @@ func run(port int, baseDir string, lan bool, connect string) error {
 		os.Exit(1)
 	}
 
-	localUp, _ := desktop.ProbeLocalURL(localURL, 2*time.Second)
+	localUp := desktop.ProbeLocalURL(localURL, 2*time.Second)
 
 	lastState, _ := desktop.LoadWindowState()
 	lastAddress, _ := lastState["last"].(string)
@@ -53,7 +53,7 @@ func run(port int, baseDir string, lan bool, connect string) error {
 		url, err := desktop.NormalizeAddress(connect)
 		if err != nil {
 			startupError = err.Error()
-		} else if ok, _ := desktop.ProbeRemote(url, 5*time.Second); !ok {
+		} else if !desktop.ProbeRemote(url, 5*time.Second) {
 			startupError = "адрес не отвечает"
 		} else {
 			_ = desktop.SaveWindowState(map[string]any{"last": url})
@@ -110,8 +110,7 @@ func run(port int, baseDir string, lan bool, connect string) error {
 		if err != nil {
 			return "", err
 		}
-		ok, _ := desktop.ProbeRemote(url, 5*time.Second)
-		if !ok {
+		if !desktop.ProbeRemote(url, 5*time.Second) {
 			return "", errors.New("адрес не отвечает")
 		}
 		_ = desktop.SaveWindowState(map[string]any{"last": url})
