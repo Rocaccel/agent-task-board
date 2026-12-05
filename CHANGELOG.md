@@ -34,6 +34,12 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Версия 0.4.6.
 - Версия 0.4.7.
 
+## [0.8.15] - 2026-12-05
+
+### Fixed
+- CI: сборка `go build -tags desktop`, `go vet -tags desktop`, `go test -tags desktop` запускаются на всех ОС (ранее только на Linux), не только на Linux.
+- gofmt: `internal/desktop/open_windows.go` приведён к форматированию (изменений не требовалось — проверено).
+
 ## [0.8.14] - 2026-12-05
 
 ### Fixed
@@ -142,7 +148,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Skill test: SKIP_SKILL_DRIFT_CHECK=1 skips the installed skill drift check (for MCP users).
 - Removed /skill/ from .gitignore so skill/task-board/ (SKILL.md + scripts/board.py) is tracked in the repository.
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.14...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.15...HEAD
+[0.8.15]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.14...v0.8.15
 [0.8.14]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.13...v0.8.14
 [0.8.13]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.12...v0.8.13
 [0.8.12]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.11...v0.8.12
