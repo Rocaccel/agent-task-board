@@ -1283,6 +1283,16 @@ def main():
             page.click("#projects-close")
             page.wait_for_selector("#projects-modal", state="hidden")
             page.wait_for_selector("#tab-list .tab")
+            check("tab name aligns left in left tabs mode",
+                  page.evaluate("() => getComputedStyle(document.querySelector('#tab-list .tab .name')).textAlign") == "left")
+            check("tab text sits at the left edge in left tabs mode",
+                  page.evaluate("""() => {
+                    const tab = document.querySelector('#tab-list .tab');
+                    const range = document.createRange();
+                    range.selectNodeContents(tab.querySelector('.name'));
+                    const textLeft = range.getBoundingClientRect().left;
+                    return Math.abs(textLeft - (tab.getBoundingClientRect().left + 13)) <= 1;
+                  }"""))
             res = page.evaluate(TAB_DRAG_JS, [project2_name, project1_name, "before"])
             time.sleep(0.3)
             names = page.evaluate(
@@ -1305,6 +1315,8 @@ def main():
             page.locator('#settings-body .tabs-pos-opt[data-tabs-pos="top"]').click()
             check("tabs position top restores the default layout",
                   not page.evaluate("() => document.body.classList.contains('tabs-left')"))
+            check("tab name aligns center in top tabs mode",
+                  page.evaluate("() => getComputedStyle(document.querySelector('#tab-list .tab .name')).textAlign") == "center")
             page.locator("#settings-tab-lan").click()
             page.wait_for_selector("#settings-body #lan-access", state="visible")
             check("lan tab renders the LAN access toggle",

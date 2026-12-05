@@ -156,6 +156,8 @@ body.tabs-left .tab {
   border-radius: 8px;
 }
 body.tabs-left .tab.active { border-color: var(--border); }
+/* left rail: tab names align left (top mode keeps the centred default) */
+body.tabs-left .tab .name { text-align: left; }
 body.tabs-left #add-tab {
   align-self: flex-start;
   margin: 4px 0 0;
