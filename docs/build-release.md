@@ -5,7 +5,7 @@
 | Platform | Script | Output |
 |----------|--------|--------|
 | Windows | `scripts\build-release.ps1` | `release/vX.Y.Z/` and `release/latest/`: `task-board.exe` (windowed, `-tags desktop`) + `task-board-cli.exe` (console) |
-| POSIX | `scripts/build-release.sh` | Same structure, single console binary `task-board` |
+| POSIX | `scripts/build-release.sh` | Same structure; single console binary `task-board`, or both binaries with `-tags desktop` when `GOOS=windows` |
 
 ## What the Build Does
 
