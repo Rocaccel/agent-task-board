@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Версия 0.4.6.
 - Версия 0.4.7.
 
+## [0.8.22] - 2026-12-05
+
+### Fixed
+- Оконный режим, ветка `--connect`: при ошибке открытия окна теперь показывается `MessageBox` (как в основном пути) — раньше ошибка уходила только в невидимый stderr.
+
 ## [0.8.21] - 2026-12-05
 
 ### Added
@@ -178,7 +183,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Skill test: SKIP_SKILL_DRIFT_CHECK=1 skips the installed skill drift check (for MCP users).
 - Removed /skill/ from .gitignore so skill/task-board/ (SKILL.md + scripts/board.py) is tracked in the repository.
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.21...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.22...HEAD
+[0.8.22]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.21...v0.8.22
 [0.8.21]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.20...v0.8.21
 [0.8.20]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.19...v0.8.20
 [0.8.19]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.18...v0.8.19

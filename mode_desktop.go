@@ -65,6 +65,7 @@ func run(port int, baseDir string, lan bool, connect string) error {
 				Height: 860,
 			})
 			if err != nil {
+				desktop.MessageBox("Task Board", "Не удалось открыть окно: "+err.Error())
 				return err
 			}
 			win.Navigate(url)
