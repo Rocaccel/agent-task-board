@@ -6,6 +6,8 @@
 
 **Managed by:** `internal/config/config.go` — `Store.Load()` / `Store.Save()`
 
+**Example:** [`config.example.json`](../config.example.json) — образец всех настроек.
+
 ## Settings
 
 | Key | Type | Default | Description |

@@ -34,8 +34,18 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Версия 0.4.6.
 - Версия 0.4.7.
 
+## [0.8.13] - 2026-12-05
+
+### Removed
+- Удалены неиспользуемые дубли: `test/fixtures/grammar.json` (копия `test/test/fixtures/`) и `images/board.png` — ссылок на них в коде нет.
+
+### Changed
+- В `docs/configuration.md` добавлена ссылка на образец `config.example.json`.
+
+## [0.8.12] - 2026-12-05
+
 ### Fixed
-- CHANGELOG приведён к Keep a Changelog: `Unreleased` наверху, секции 0.8.2–0.8.11 по тегам, убраны дубли и блок без родителя, один блок ссылок внизу.
+- CHANGELOG приведён к Keep a Changelog: `Unreleased` наверху, секции по тегам, убраны дубли и блок без родителя, один блок ссылок внизу.
 
 ## [0.8.11] - 2026-12-05
 
@@ -127,7 +137,9 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Skill test: SKIP_SKILL_DRIFT_CHECK=1 skips the installed skill drift check (for MCP users).
 - Removed /skill/ from .gitignore so skill/task-board/ (SKILL.md + scripts/board.py) is tracked in the repository.
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.11...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.13...HEAD
+[0.8.13]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.12...v0.8.13
+[0.8.12]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.11...v0.8.12
 [0.8.11]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.10...v0.8.11
 [0.8.10]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.9...v0.8.10
 [0.8.9]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.8...v0.8.9
