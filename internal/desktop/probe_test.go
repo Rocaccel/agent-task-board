@@ -3,6 +3,8 @@ package desktop
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -100,26 +102,47 @@ func TestProbeRemote(t *testing.T) {
 }
 
 func TestLoadSaveWindowState(t *testing.T) {
-	stateDirOverride = t.TempDir()
-	defer func() { stateDirOverride = "" }()
+	dir := t.TempDir()
 
-	state, err := LoadWindowState()
-	if err != nil {
-		t.Fatalf("LoadWindowState on missing file: %v", err)
-	}
+	state := loadWindowState(dir)
 	if len(state) != 0 {
 		t.Fatalf("expected empty state, got %v", state)
 	}
 
+	if err := saveWindowState(dir, map[string]any{"last": "http://127.0.0.1:3000/"}); err != nil {
+		t.Fatalf("saveWindowState: %v", err)
+	}
+	state = loadWindowState(dir)
+	if state["last"] != "http://127.0.0.1:3000/" {
+		t.Fatalf("state not persisted: %v", state)
+	}
+
+	// A broken state file reads as an empty state, never an error.
+	if err := os.WriteFile(windowStateFile(dir), []byte("{broken"), 0o666); err != nil {
+		t.Fatalf("write broken state: %v", err)
+	}
+	if state := loadWindowState(dir); len(state) != 0 {
+		t.Fatalf("expected empty state for broken file, got %v", state)
+	}
+}
+
+func TestPublicWindowStateWrappers(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("USERPROFILE", home) // Windows
+	t.Setenv("HOME", home)        // Unix
+
 	if err := SaveWindowState(map[string]any{"last": "http://127.0.0.1:3000/"}); err != nil {
 		t.Fatalf("SaveWindowState: %v", err)
 	}
-	state, err = LoadWindowState()
+	if _, err := os.Stat(filepath.Join(home, ".task-board-desktop", "window.json")); err != nil {
+		t.Fatalf("state file not created under fake home: %v", err)
+	}
+	state, err := LoadWindowState()
 	if err != nil {
-		t.Fatalf("LoadWindowState after save: %v", err)
+		t.Fatalf("LoadWindowState: %v", err)
 	}
 	if state["last"] != "http://127.0.0.1:3000/" {
-		t.Fatalf("state not persisted: %v", state)
+		t.Fatalf("state not persisted via wrappers: %v", state)
 	}
 }
 

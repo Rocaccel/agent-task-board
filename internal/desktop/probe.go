@@ -102,16 +102,10 @@ func ProbeRemote(url string, timeout time.Duration) bool {
 	return true
 }
 
-// windowConfigDir is ~/.task-board-desktop. Tests may set stateDirOverride to a
-// temp dir so they do not touch the real config folder. The desktop app keeps
-// its own state (for example the last opened address) separate from the
-// console server config that lives in ~/.task-board/config.json.
-var stateDirOverride string
-
+// windowConfigDir is ~/.task-board-desktop. The desktop app keeps its own
+// state (for example the last opened address) separate from the console
+// server config that lives in ~/.task-board/config.json.
 func windowConfigDir() (string, error) {
-	if stateDirOverride != "" {
-		return stateDirOverride, nil
-	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
@@ -119,40 +113,27 @@ func windowConfigDir() (string, error) {
 	return filepath.Join(home, ".task-board-desktop"), nil
 }
 
-// windowStateFile is ~/.task-board-desktop/window.json.
-func windowStateFile() (string, error) {
-	dir, err := windowConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "window.json"), nil
+// windowStateFile is <dir>/window.json.
+func windowStateFile(dir string) string {
+	return filepath.Join(dir, "window.json")
 }
 
-// LoadWindowState reads the last window state. A missing or broken file is an
-// empty state, never an error.
-func LoadWindowState() (map[string]any, error) {
-	path, err := windowStateFile()
+// loadWindowState reads the state file in dir. A missing or broken file is an
+// empty state.
+func loadWindowState(dir string) map[string]any {
+	data, err := os.ReadFile(windowStateFile(dir))
 	if err != nil {
-		return map[string]any{}, nil
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return map[string]any{}, nil
+		return map[string]any{}
 	}
 	var state map[string]any
 	if err := json.Unmarshal(data, &state); err != nil || state == nil {
-		return map[string]any{}, nil
+		return map[string]any{}
 	}
-	return state, nil
+	return state
 }
 
-// SaveWindowState writes the window state to ~/.task-board/window.json.
-func SaveWindowState(state map[string]any) error {
-	path, err := windowStateFile()
-	if err != nil {
-		return err
-	}
-	dir := filepath.Dir(path)
+// saveWindowState writes the state file in dir, creating dir when needed.
+func saveWindowState(dir string, state map[string]any) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
@@ -161,5 +142,24 @@ func SaveWindowState(state map[string]any) error {
 		return err
 	}
 	data = append(data, '\n')
-	return os.WriteFile(path, data, 0o666)
+	return os.WriteFile(windowStateFile(dir), data, 0o666)
+}
+
+// LoadWindowState reads the last window state. A missing or broken file is an
+// empty state, never an error.
+func LoadWindowState() (map[string]any, error) {
+	dir, err := windowConfigDir()
+	if err != nil {
+		return map[string]any{}, nil
+	}
+	return loadWindowState(dir), nil
+}
+
+// SaveWindowState writes the window state to ~/.task-board-desktop/window.json.
+func SaveWindowState(state map[string]any) error {
+	dir, err := windowConfigDir()
+	if err != nil {
+		return err
+	}
+	return saveWindowState(dir, state)
 }
