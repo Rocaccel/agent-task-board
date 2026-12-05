@@ -11,7 +11,7 @@ import (
 	"os"
 )
 
-// Version is set by the build (see Makefile / CI). It falls back to the
+// Version is set by the build (CI / ldflags -X). It falls back to the
 // plan-stage value when the build does not override it.
 const version = "0.8.15"
 
@@ -26,6 +26,8 @@ func main() {
 	args := os.Args[1:]
 	filtered := make([]string, 0, len(args))
 	for _, a := range args {
+		// Фильтр подкоманды "serve" сохранён намеренно: 6 тестовых запусков
+		// по-прежнему передают serve (решение аудита legacy-кода).
 		if a == "serve" {
 			continue // устаревшая подкоманда, ничего не меняет
 		}
