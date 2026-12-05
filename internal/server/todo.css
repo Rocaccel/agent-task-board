@@ -91,6 +91,7 @@ header {
 
 
 /* dragging a tab along the strip: dim the source, mark the landing gap */
+.tab.dragging { opacity: .4; }
 .tab.drag-over { background: var(--accent); color: #fff; }
 .tab.drop-before::before,
 .tab.drop-last::after {
