@@ -11,6 +11,7 @@
   --medium: #ffeb3b;
   --low: #6aa8ff;
   --done: #3fbf6f;
+  --tabs-width: 232px;
 }
 
 * { box-sizing: border-box; }
@@ -126,16 +127,16 @@ header {
    padding only shifts its content box, and the search field's right edge
    is anchored to the header's right padding, so it does not move. */
 body.tabs-left {
-  padding-left: 232px;
+  padding-left: var(--tabs-width);
   /* fill the corner above the rail with the header's panel color */
-  background: linear-gradient(var(--panel), var(--panel)) 0 0 / 232px 55px no-repeat, var(--bg);
+  background: linear-gradient(var(--panel), var(--panel)) 0 0 / var(--tabs-width) 55px no-repeat, var(--bg);
 }
 body.tabs-left #tabs {
   position: fixed;
   left: 0;
   top: 55px;
   bottom: 0;
-  width: 232px;
+  width: var(--tabs-width);
   flex-direction: column;
   align-items: stretch;
   overflow-x: hidden;
@@ -215,6 +216,25 @@ body.tabs-left.tabs-collapsed {
   background: var(--bg);
 }
 body.tabs-left.tabs-collapsed #tabs { display: none; }
+
+/* Width drag handle on the rail's right edge: left mode only, and only
+   while the rail is expanded. */
+#tabs-resize { display: none; }
+body.tabs-left:not(.tabs-collapsed) #tabs-resize {
+  display: block;
+  position: fixed;
+  left: calc(var(--tabs-width) - 3px);
+  top: 55px;
+  bottom: 0;
+  width: 6px;
+  z-index: 20;
+  cursor: col-resize;
+  touch-action: none;
+}
+#tabs-resize:hover,
+body.tabs-resizing #tabs-resize { background: var(--accent); }
+body.tabs-resizing, body.tabs-resizing * { cursor: col-resize !important; }
+body.tabs-resizing { user-select: none; }
 
 #settings-btn {
   flex: none;

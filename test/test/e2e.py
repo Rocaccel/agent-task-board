@@ -136,6 +136,16 @@ def check(name, cond, detail=""):
     print(("PASS " if cond else "FAIL ") + name + ((" | " + str(detail)) if detail and not cond else ""))
 
 
+def drag_tabs_resize(page, delta):
+    box = page.locator("#tabs-resize").bounding_box()
+    cx = box["x"] + box["width"] / 2
+    cy = box["y"] + 100
+    page.mouse.move(cx, cy)
+    page.mouse.down()
+    page.mouse.move(cx + delta, cy)
+    page.mouse.up()
+
+
 def read_todo(project_dir):
     """Read the board file; retry while an atomic rename swap locks it."""
     for _ in range(100):
@@ -1349,12 +1359,32 @@ def main():
             check("collapsed rail persists after reload",
                   page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
                   and page.locator("#tabs").is_hidden()
+                  and page.locator("#tabs-resize").is_hidden()
                   and page.locator("#tabs-active-name").is_visible()
                   and page.locator("#tabs-active-name").inner_text() == active_name)
             page.locator("#tabs-toggle").click()
             check("tabs toggle expands the rail after reload",
                   not page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
                   and page.locator("#tabs").is_visible())
+            check("tabs resize handle is visible in left tabs mode",
+                  page.locator("#tabs-resize").is_visible())
+            drag_tabs_resize(page, 68)
+            check("dragging the resize handle widens the left rail",
+                  page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "300px"
+                  and abs(page.locator("#tabs").bounding_box()["width"] - 300) <= 1)
+            page.reload()
+            page.wait_for_selector("#tabs-resize", state="visible")
+            check("rail width persists after reload",
+                  page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "300px")
+            drag_tabs_resize(page, 1000)
+            check("rail width stops at the maximum",
+                  page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "480px")
+            drag_tabs_resize(page, -1000)
+            check("rail width stops at the minimum",
+                  page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "160px")
+            drag_tabs_resize(page, 72)
+            check("rail width returns to the default",
+                  page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "232px")
             page.click("#settings-btn")
             page.locator("#settings-tab-theme").click()
             page.wait_for_selector("#settings-body .tabs-pos-opt", state="visible")
@@ -1362,7 +1392,8 @@ def main():
             check("tabs position top restores the default layout",
                   not page.evaluate("() => document.body.classList.contains('tabs-left')"))
             check("tabs toggle hides in top tabs mode",
-                  page.locator("#tabs-toggle").is_hidden())
+                  page.locator("#tabs-toggle").is_hidden()
+                  and page.locator("#tabs-resize").is_hidden())
             check("tab name aligns center in top tabs mode",
                   page.evaluate("() => getComputedStyle(document.querySelector('#tab-list .tab .name')).textAlign") == "center")
             page.locator("#settings-tab-lan").click()

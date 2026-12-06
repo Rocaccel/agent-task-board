@@ -17,6 +17,7 @@
   const noticeEl = $('#notice');
   const tabList = $('#tab-list');
   const tabsToggleEl = $('#tabs-toggle');
+  const tabsResizeEl = $('#tabs-resize');
   const tabsActiveNameEl = $('#tabs-active-name');
   const projectsModal = $('#projects-modal');
   const projectsList = $('#projects-list');
@@ -60,6 +61,10 @@
   let themeId = 'dark';
   let tabsPos = 'top'; // 'top' | 'left': project tabs strip placement
   let tabsCollapsed = false; // left rail collapsed to the toggle button
+  const TABS_WIDTH_DEFAULT = 232;
+  const TABS_WIDTH_MIN = 160;
+  const TABS_WIDTH_MAX = 480;
+  let tabsWidth = TABS_WIDTH_DEFAULT; // left rail width in px
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1348,6 +1353,38 @@
 
   tabsToggleEl.addEventListener('click', () => applyTabsCollapsed(!tabsCollapsed));
 
+  function applyTabsWidth(width) {
+    const value = Number(width);
+    tabsWidth = Number.isFinite(value)
+      ? Math.min(TABS_WIDTH_MAX, Math.max(TABS_WIDTH_MIN, Math.round(value)))
+      : TABS_WIDTH_DEFAULT;
+    document.documentElement.style.setProperty('--tabs-width', tabsWidth + 'px');
+  }
+
+  tabsResizeEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    e.preventDefault();
+    const pointerId = e.pointerId;
+    const startX = e.clientX;
+    const startWidth = tabsWidth;
+    document.body.classList.add('tabs-resizing');
+    const onMove = (move) => {
+      if (move.pointerId !== pointerId) return;
+      applyTabsWidth(startWidth + move.clientX - startX);
+    };
+    const onUp = (up) => {
+      if (up.pointerId !== pointerId) return;
+      document.body.classList.remove('tabs-resizing');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      try { localStorage.setItem('tb-tabs-width', String(tabsWidth)); } catch {}
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  });
+
   function renderSettingsSystem(port, savedPort, portFromEnv, portLocked) {
     const remote = settingsView && settingsView.remote === true;
     const body = $('#settings-body');
@@ -1571,6 +1608,8 @@
   // Restore the project tabs position picked in the settings dialog, if any.
   try { tabsPos = localStorage.getItem('tb-tabs-position') || 'top'; } catch {}
   try { tabsCollapsed = localStorage.getItem('tb-tabs-collapsed') === '1'; } catch {}
+  try { tabsWidth = Number(localStorage.getItem('tb-tabs-width')) || TABS_WIDTH_DEFAULT; } catch {}
+  applyTabsWidth(tabsWidth);
   applyTabsPos(tabsPos);
   applyTabsCollapsed(tabsCollapsed);
 
