@@ -204,9 +204,9 @@ func makePinHandler(gate *pinGate, s *startup) handlerFunc {
 		if v, ok := body["pin"].(string); ok {
 			given = strings.TrimSpace(v)
 		}
-		cookie, err := gate.verify(ip, given)
-		if err != nil {
-			return err
+		cookie, verr := gate.verify(ip, given)
+		if verr != nil {
+			return verr
 		}
 		w.Header().Set("Set-Cookie", cookie)
 		return sendJSON(w, 200, map[string]bool{"ok": true})

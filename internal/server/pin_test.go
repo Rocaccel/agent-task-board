@@ -1,6 +1,11 @@
 package server
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
 
 const testIP = "192.0.2.10"
 
@@ -76,5 +81,40 @@ func TestPinGateLongBlockAfterTenFailures(t *testing.T) {
 	// Another IP is unaffected.
 	if _, err := g.verify("192.0.2.11", "1234"); err != nil {
 		t.Errorf("other IP with correct PIN rejected: %v", err)
+	}
+}
+
+// TestPinHandlerCorrectPin exercises the full /api/pin handler: a correct
+// PIN must answer 200 with a session cookie. Regression: the handler reused
+// the error-interface variable for verify's *httpError result, so success
+// became a typed-nil error and respondWithError panicked on it, closing the
+// connection without a response.
+func TestPinHandlerCorrectPin(t *testing.T) {
+	gate := newPinGate("secret", "1234")
+	handler := makePinHandler(gate, &startup{port: 3000})
+
+	post := func(pin string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/pin", strings.NewReader(`{"pin":"`+pin+`"}`))
+		req.Host = "127.0.0.1:3000"
+		req.RemoteAddr = testIP + ":12345"
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", "http://127.0.0.1:3000")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	if rec := post("9999"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("wrong PIN: got %d, want 401; body=%q", rec.Code, rec.Body.String())
+	}
+	rec := post("1234")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("correct PIN: got %d, want 200; body=%q", rec.Code, rec.Body.String())
+	}
+	if cookie := rec.Header().Get("Set-Cookie"); !strings.HasPrefix(cookie, pinCookie+"=") {
+		t.Fatalf("correct PIN: Set-Cookie = %q, want %s=...", cookie, pinCookie)
+	}
+	if body := rec.Body.String(); body != `{"ok":true}` {
+		t.Fatalf("correct PIN: body = %q, want {\"ok\":true}", body)
 	}
 }
