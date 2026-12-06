@@ -146,9 +146,9 @@
     noticeEl.setAttribute('role', isError ? 'alert' : 'status');
     noticeEl.setAttribute('aria-live', isError ? 'assertive' : 'polite');
     clearTimeout(noticeTimer);
-    // an error fades after 4s — except a sticky one: after a failed load
-    // the board stays empty, so its reason must stay on screen too
-    if (isError && !sticky) noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 4000);
+    // a transient notice fades after 3s — except a sticky one: after a
+    // failed load the board stays empty, so its reason must stay too
+    if (!sticky) noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 3000);
   }
 
   // ---------- tabs ----------
@@ -1597,9 +1597,9 @@
             body: JSON.stringify(payload),
           }, 'cannot save settings');
           if (saved && saved.restartRequired) {
-            notice('Settings saved. Restart the server for changes to take effect.', false, true);
+            notice('Settings saved. Restart the server for changes to take effect.');
           } else {
-            notice('Settings saved.', false, true);
+            notice('Settings saved.');
           }
           closeSettingsModal();
         } catch (err) {
