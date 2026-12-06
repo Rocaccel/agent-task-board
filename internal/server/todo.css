@@ -242,18 +242,33 @@ button {
 }
 button:hover { filter: brightness(1.1); }
 
-#search {
+#search-wrap {
+  position: relative;
   margin-left: auto;
-  padding: 4px 10px;
+  width: 200px;
+  flex: none;
+}
+#search {
+  padding: 4px 48px 4px 10px;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 6px;
   color: var(--text);
   font-size: 13px;
-  width: 200px;
+  width: 100%;
 }
 #search::placeholder { color: var(--muted); }
 #search:focus { outline: none; border-color: var(--accent); }
+#search-count {
+  position: absolute;
+  right: 26px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: none;
+}
 
 .task.search-hit {
   border-color: var(--accent) !important;

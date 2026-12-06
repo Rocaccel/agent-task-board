@@ -12,6 +12,7 @@
   const $ = (s) => document.querySelector(s);
   const boardEl = $('#board');
   const searchEl = $('#search');
+  const searchCountEl = $('#search-count');
   const connEl = $('#conn');
   const noticeEl = $('#notice');
   const tabList = $('#tab-list');
@@ -592,6 +593,7 @@
     pendingBoard = null;
     boardRev = board.rev || '';
     searchEl.value = '';
+    clearSearchHighlight();
     // Only the sections the file actually has — no phantom canonical columns;
     // a board without any section (new project) starts with the canonical four
     // so the first task has somewhere to go.
@@ -804,18 +806,27 @@
   $('#settings-btn').addEventListener('click', openSettingsModal);
 
   // Search tasks: highlight cards matching the query while the search field
-  // holds text. The highlight stays until the field is cleared.
+  // holds text. The highlight stays until the field is cleared. The count
+  // sits inside the field, before its native clear (×) button.
   function clearSearchHighlight() {
     boardEl.querySelectorAll('.task.search-hit').forEach(el => el.classList.remove('search-hit'));
+    searchCountEl.textContent = '';
+    searchCountEl.hidden = true;
   }
   function highlightSearchResults(query) {
     clearSearchHighlight();
     if (!query) return;
     const q = query.toLowerCase();
+    let count = 0;
     boardEl.querySelectorAll('.task').forEach((task) => {
       const raw = (task.dataset.raw || '').toLowerCase();
-      if (raw.includes(q)) task.classList.add('search-hit');
+      if (raw.includes(q)) {
+        task.classList.add('search-hit');
+        count++;
+      }
     });
+    searchCountEl.textContent = String(count);
+    searchCountEl.hidden = false;
   }
   searchEl.addEventListener('input', () => highlightSearchResults(searchEl.value.trim()));
 

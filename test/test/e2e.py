@@ -684,8 +684,22 @@ def main():
             check("queued update applies after editor closes",
                   page.locator(".task", has_text="during edit").count() == 1)
 
-            # 21. search field present
+            # 21. search field present; the match count sits inside the
+            #     field and tracks the highlighted cards
             check("search field present", page.locator("#search").is_visible())
+            page.fill("#search", "a")
+            hits = page.locator(".task.search-hit").count()
+            count_text = page.locator("#search-count").inner_text()
+            check("search count shows the number of matching cards",
+                  page.locator("#search-count").is_visible()
+                  and count_text == str(hits),
+                  (count_text, hits))
+            page.fill("#search", "zzz-no-such-task")
+            check("search count shows zero when nothing matches",
+                  page.locator("#search-count").inner_text() == "0")
+            page.fill("#search", "")
+            check("search count hides when the field is cleared",
+                  page.locator("#search-count").is_hidden())
 
             # ---------- tabs & projects modal ----------
 
