@@ -12,7 +12,7 @@
 1. Reads version from `main.go` (`const version = "..."`)
 2. Creates `release/v{version}/` and `release/latest/`
 3. Builds binaries: windowed `task-board.exe` with `-tags desktop -ldflags "-H=windowsgui -s -w"` and console `task-board-cli.exe` with `-ldflags "-s -w"` (Windows); a single console binary on POSIX
-4. Copies to `release/latest/` for scheduler/launch scripts
+4. Copies to `release/latest/` for scheduler/launch scripts. A running server locks its exe on Windows, so the script stops it, copies, and restarts it headless; a locked windowed app is skipped with a warning (the new binary stays in the version folder)
 
 Nothing is written to the repository root.
 

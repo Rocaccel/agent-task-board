@@ -59,7 +59,68 @@ if ($failed.Count -gt 0) {
 $latestDir = Join-Path $repoRoot "release\latest"
 New-Item -ItemType Directory -Path $latestDir -Force | Out-Null
 $latestBinary = Join-Path $latestDir "task-board-cli.exe"
-Copy-Item $binary $latestBinary -Force
+
+# A running server locks its own exe on Windows, so a plain Copy-Item to
+# release\latest fails while the scheduler server is up. Stop the server
+# processes running from that exact path, copy, then relaunch the server
+# headless (the same way the scheduled task starts it). A promotion
+# failure only warns: every suite has already passed at this point.
+$promoted = $false
+try {
+    Copy-Item $binary $latestBinary -Force
+    $promoted = $true
+} catch {
+    $copyError = $_.Exception.Message
+    $locking = @(Get-Process -Name "task-board-cli" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -eq $latestBinary })
+    if ($locking.Count -eq 0) {
+        # The locking process may have exited between the failed copy and
+        # the check above: retry once before giving up.
+        try {
+            Copy-Item $binary $latestBinary -Force
+            $promoted = $true
+        } catch {
+            Write-Warning "Could not update ${latestBinary}: $copyError"
+        }
+    } else {
+        Write-Host "Stopping $($locking.Count) server process(es) running from $latestBinary ..."
+        $locking | Stop-Process -Force -ErrorAction SilentlyContinue
+        $deadline = (Get-Date).AddSeconds(10)
+        while ((Get-Date) -lt $deadline -and
+               @(Get-Process -Name "task-board-cli" -ErrorAction SilentlyContinue |
+                   Where-Object { $_.Path -eq $latestBinary }).Count -gt 0) {
+            Start-Sleep -Milliseconds 200
+        }
+        try {
+            Copy-Item $binary $latestBinary -Force
+            $promoted = $true
+        } catch {
+            Write-Warning "Could not update ${latestBinary}: $copyError"
+        } finally {
+            Start-Process "conhost.exe" -ArgumentList "--headless", ('"' + $latestBinary + '"') `
+                -WindowStyle Hidden -ErrorAction SilentlyContinue
+            $restartDeadline = (Get-Date).AddSeconds(10)
+            $restarted = $false
+            while ((Get-Date) -lt $restartDeadline) {
+                if (@(Get-Process -Name "task-board-cli" -ErrorAction SilentlyContinue |
+                        Where-Object { $_.Path -eq $latestBinary }).Count -gt 0) {
+                    $restarted = $true
+                    break
+                }
+                Start-Sleep -Milliseconds 250
+            }
+            if ($restarted) {
+                Write-Host "Server restarted from $latestBinary"
+            } else {
+                Write-Warning "Server did not restart automatically; start $latestBinary manually."
+            }
+        }
+    }
+}
 
 Write-Host "All suites passed."
-Write-Host "Binary promoted to $latestBinary"
+if ($promoted) {
+    Write-Host "Binary promoted to $latestBinary"
+} else {
+    Write-Warning "release/latest was not updated. Stop the server running from $latestBinary and re-run."
+}

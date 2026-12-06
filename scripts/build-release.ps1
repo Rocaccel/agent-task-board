@@ -90,11 +90,74 @@ if (-not (Test-Path $cliPath)) {
     exit 1
 }
 
-# Copy to latest
+# Copy to latest. A running executable locks its own file on Windows:
+# the scheduler server locks task-board-cli.exe, and an open windowed
+# app locks task-board.exe. For the server we stop the locking
+# processes, copy, and relaunch headless (the scheduler's launch mode).
+# The windowed app we never stop: skip its copy with a warning instead
+# (the new binary is already in the version folder).
+function Copy-ToLatest {
+    param([string]$Source, [string]$Destination, [switch]$RestartServer)
+    try {
+        Copy-Item $Source $Destination -Force
+        return
+    } catch {
+        $copyError = $_.Exception.Message
+        $processName = [System.IO.Path]::GetFileNameWithoutExtension($Destination)
+        $locking = @(Get-Process -Name $processName -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -eq $Destination })
+        if ($locking.Count -eq 0) {
+            # The locking process may have exited between the failed copy
+            # and the check above: retry once before giving up.
+            try {
+                Copy-Item $Source $Destination -Force
+            } catch {
+                Write-Warning "Could not update ${Destination}: $copyError New binary stays in $versionDir."
+            }
+            return
+        }
+        if (-not $RestartServer) {
+            Write-Warning "Could not update ${Destination}: $copyError New binary stays in $versionDir."
+            return
+        }
+        Write-Host "Stopping $($locking.Count) process(es) running from $Destination ..."
+        $locking | Stop-Process -Force -ErrorAction SilentlyContinue
+        $deadline = (Get-Date).AddSeconds(10)
+        while ((Get-Date) -lt $deadline -and
+               @(Get-Process -Name $processName -ErrorAction SilentlyContinue |
+                   Where-Object { $_.Path -eq $Destination }).Count -gt 0) {
+            Start-Sleep -Milliseconds 200
+        }
+        try {
+            Copy-Item $Source $Destination -Force
+        } catch {
+            Write-Warning "Could not update ${Destination}: $copyError New binary stays in $versionDir."
+        } finally {
+            Start-Process "conhost.exe" -ArgumentList "--headless", ('"' + $Destination + '"') `
+                -WindowStyle Hidden -ErrorAction SilentlyContinue
+            $restartDeadline = (Get-Date).AddSeconds(10)
+            $restarted = $false
+            while ((Get-Date) -lt $restartDeadline) {
+                if (@(Get-Process -Name $processName -ErrorAction SilentlyContinue |
+                        Where-Object { $_.Path -eq $Destination }).Count -gt 0) {
+                    $restarted = $true
+                    break
+                }
+                Start-Sleep -Milliseconds 250
+            }
+            if ($restarted) {
+                Write-Host "Server restarted from $Destination"
+            } else {
+                Write-Warning "Server did not restart automatically; start $Destination manually."
+            }
+        }
+    }
+}
+
 $latestWindowed = Join-Path $latestDir "task-board.exe"
 $latestCli = Join-Path $latestDir "task-board-cli.exe"
-Copy-Item $windowedPath $latestWindowed -Force
-Copy-Item $cliPath $latestCli -Force
+Copy-ToLatest $windowedPath $latestWindowed
+Copy-ToLatest $cliPath $latestCli -RestartServer
 
 Write-Host "Done. Binaries in:"
 Write-Host "  $versionDir"
