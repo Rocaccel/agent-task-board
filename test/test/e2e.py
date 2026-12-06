@@ -280,6 +280,28 @@ def click_expect(page, locator, project_dir, section, needle, expected,
     return False
 
 
+def sort_expect(page, project_dir, section, first, second,
+                quick_timeout=0.6, full_timeout=4.0, retries=4):
+    """Click the section sort button and wait until `first` precedes `second`.
+
+    The sort click can race the previous card mutation: the TODO file
+    already reflects that mutation, but the frontend has not processed
+    its response yet, so the sort posts a stale rev and the server
+    refuses it with 409. Sorting is idempotent, so retry the click
+    until the file order changes instead of failing on the first
+    refused click.
+    """
+    button = page.locator('.sort-btn[data-section="%s"]' % section)
+    for _ in range(retries):
+        button.click()
+        if wait_order(project_dir, section, first, second,
+                      timeout=quick_timeout):
+            return True
+    button.click()
+    return wait_order(project_dir, section, first, second,
+                      timeout=full_timeout)
+
+
 def api_state(port):
     """GET /api/state — live watchers and SSE connections of the server."""
     with urllib.request.urlopen(
@@ -399,9 +421,8 @@ def main():
                   head == ["add-btn", "sort-btn"], head)
             check("counter sits next to the section name",
                   page.locator('.col[data-section="Backlog"] .h2-left .count').count() == 1)
-            page.locator('.sort-btn[data-section="Backlog"]').click()
             check("sort button re-orders the column by priority",
-                  wait_order(project1_dir, "Backlog", "Beta", "Alpha"),
+                  sort_expect(page, project1_dir, "Backlog", "Beta", "Alpha"),
                   section_text(project1_dir, "Backlog"))
 
             # 3. dropping a card back on its own spot is a no-op: without a
