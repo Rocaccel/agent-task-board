@@ -174,6 +174,48 @@ body.tabs-left .tab.drop-last::after {
 }
 body.tabs-left .tab.drop-last::after { top: auto; bottom: -3px; }
 
+/* Rail collapse toggle: only in left mode. It sits in the empty corner
+   above the rail and stays put when the rail collapses; the active
+   project name then shows next to it. */
+#tabs-toggle-wrap { display: none; }
+body.tabs-left #tabs-toggle-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 20;
+}
+#tabs-toggle {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+#tabs-toggle:hover { color: var(--accent); border-color: var(--accent); background: rgba(79, 140, 255, .12); }
+#tabs-active-name {
+  display: none;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-weight: 600;
+}
+body.tabs-left.tabs-collapsed #tabs-active-name { display: block; }
+body.tabs-left.tabs-collapsed {
+  padding-left: 0;
+  background: var(--bg);
+}
+body.tabs-left.tabs-collapsed #tabs { display: none; }
+
 #settings-btn {
   flex: none;
   width: 30px;

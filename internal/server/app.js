@@ -15,6 +15,8 @@
   const connEl = $('#conn');
   const noticeEl = $('#notice');
   const tabList = $('#tab-list');
+  const tabsToggleEl = $('#tabs-toggle');
+  const tabsActiveNameEl = $('#tabs-active-name');
   const projectsModal = $('#projects-modal');
   const projectsList = $('#projects-list');
   const projectsError = $('#projects-error');
@@ -56,6 +58,7 @@
   let settingsView = null; // last loaded server settings, kept for tab switches back to General
   let themeId = 'dark';
   let tabsPos = 'top'; // 'top' | 'left': project tabs strip placement
+  let tabsCollapsed = false; // left rail collapsed to the toggle button
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -156,6 +159,7 @@
       '><span class="name">' + esc(t.name) +
       '</span></button>'
     ).join('');
+    tabsActiveNameEl.textContent = projectName;
   }
 
   // Slot in the strip the dragged tab would land on, judged by the middle
@@ -1316,8 +1320,22 @@
   function applyTabsPos(pos) {
     tabsPos = pos === 'left' ? 'left' : 'top';
     document.body.classList.toggle('tabs-left', tabsPos === 'left');
+    document.body.classList.toggle('tabs-collapsed', tabsCollapsed && tabsPos === 'left');
     try { localStorage.setItem('tb-tabs-position', tabsPos); } catch {}
   }
+
+  function applyTabsCollapsed(collapsed) {
+    tabsCollapsed = !!collapsed;
+    document.body.classList.toggle('tabs-collapsed', tabsCollapsed && tabsPos === 'left');
+    tabsToggleEl.textContent = tabsCollapsed ? '›' : '‹';
+    tabsToggleEl.setAttribute('aria-expanded', String(!tabsCollapsed));
+    const label = tabsCollapsed ? 'Expand project tabs' : 'Collapse project tabs';
+    tabsToggleEl.title = label;
+    tabsToggleEl.setAttribute('aria-label', label);
+    try { localStorage.setItem('tb-tabs-collapsed', tabsCollapsed ? '1' : '0'); } catch {}
+  }
+
+  tabsToggleEl.addEventListener('click', () => applyTabsCollapsed(!tabsCollapsed));
 
   function renderSettingsSystem(port, savedPort, portFromEnv, portLocked) {
     const remote = settingsView && settingsView.remote === true;
@@ -1541,7 +1559,9 @@
 
   // Restore the project tabs position picked in the settings dialog, if any.
   try { tabsPos = localStorage.getItem('tb-tabs-position') || 'top'; } catch {}
+  try { tabsCollapsed = localStorage.getItem('tb-tabs-collapsed') === '1'; } catch {}
   applyTabsPos(tabsPos);
+  applyTabsCollapsed(tabsCollapsed);
 
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem('tb-tabs') || '[]'); } catch {}

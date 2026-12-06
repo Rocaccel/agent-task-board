@@ -1309,12 +1309,46 @@ def main():
             page.wait_for_selector("#add-tab")
             check("tabs position left persists after reload",
                   page.evaluate("() => document.body.classList.contains('tabs-left')"))
+            check("tabs toggle is visible in left tabs mode",
+                  page.locator("#tabs-toggle").is_visible())
+            active_name = page.evaluate(
+                "() => document.querySelector('#tab-list .tab.active .name').textContent")
+            page.locator("#tabs-toggle").click()
+            check("tabs toggle collapses the left rail",
+                  page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
+                  and page.locator("#tabs").is_hidden()
+                  and page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "0px"
+                  and page.locator("#tabs-toggle").get_attribute("aria-expanded") == "false")
+            check("collapsed rail shows the active project name",
+                  page.locator("#tabs-active-name").is_visible()
+                  and page.locator("#tabs-active-name").inner_text() == active_name,
+                  (page.locator("#tabs-active-name").inner_text(), active_name))
+            page.locator("#tabs-toggle").click()
+            check("tabs toggle expands the left rail",
+                  not page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
+                  and page.locator("#tabs").is_visible()
+                  and page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "232px"
+                  and page.locator("#tabs-toggle").get_attribute("aria-expanded") == "true")
+            page.locator("#tabs-toggle").click()
+            page.reload()
+            page.wait_for_selector("#tabs-toggle", state="visible")
+            check("collapsed rail persists after reload",
+                  page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
+                  and page.locator("#tabs").is_hidden()
+                  and page.locator("#tabs-active-name").is_visible()
+                  and page.locator("#tabs-active-name").inner_text() == active_name)
+            page.locator("#tabs-toggle").click()
+            check("tabs toggle expands the rail after reload",
+                  not page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
+                  and page.locator("#tabs").is_visible())
             page.click("#settings-btn")
             page.locator("#settings-tab-theme").click()
             page.wait_for_selector("#settings-body .tabs-pos-opt", state="visible")
             page.locator('#settings-body .tabs-pos-opt[data-tabs-pos="top"]').click()
             check("tabs position top restores the default layout",
                   not page.evaluate("() => document.body.classList.contains('tabs-left')"))
+            check("tabs toggle hides in top tabs mode",
+                  page.locator("#tabs-toggle").is_hidden())
             check("tab name aligns center in top tabs mode",
                   page.evaluate("() => getComputedStyle(document.querySelector('#tab-list .tab .name')).textAlign") == "center")
             page.locator("#settings-tab-lan").click()
