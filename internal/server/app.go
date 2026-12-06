@@ -73,6 +73,9 @@ func New(opts Options) (*App, error) {
 	mux.HandleFunc("/api/pick-folder", func(w http.ResponseWriter, r *http.Request) {
 		makePickFolderHandler().ServeHTTP(w, r)
 	})
+	mux.HandleFunc("/api/desktop-shortcut", func(w http.ResponseWriter, r *http.Request) {
+		makeDesktopShortcutHandler(s).ServeHTTP(w, r)
+	})
 	mux.HandleFunc("/events", func(w http.ResponseWriter, r *http.Request) {
 		makeSSEHandler(gate, s).ServeHTTP(w, r)
 	})

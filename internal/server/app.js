@@ -1459,6 +1459,11 @@
         </div>
         <p class="hint">Changes require server restart to take effect. Environment variable <code>TODO_BASE_DIR</code> overrides this setting.</p>
       </div>
+      <div class="setting-row">
+        <label>Desktop shortcut</label>
+        <button id="settings-desktop-shortcut" type="button" class="ghost">Add to desktop</button>
+        <p class="hint">Creates a shortcut on the desktop with the current board address. The shortcut opens this board as an application window.</p>
+      </div>
       <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
     `;
     const input = $('#base-dir');
@@ -1482,6 +1487,23 @@
         showSettingsError(err.message);
       } finally {
         browseBtn.disabled = false;
+      }
+    });
+
+    const shortcutBtn = $('#settings-desktop-shortcut');
+    shortcutBtn.addEventListener('click', async () => {
+      shortcutBtn.disabled = true;
+      try {
+        const res = await api('/api/desktop-shortcut', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        }, 'cannot create desktop shortcut');
+        notice('Desktop shortcut created: ' + res.path, false);
+      } catch (err) {
+        showSettingsError(err.message);
+      } finally {
+        shortcutBtn.disabled = false;
       }
     });
   }
