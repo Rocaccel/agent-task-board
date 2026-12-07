@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Версия 0.4.6.
 - Версия 0.4.7.
 
+## [0.8.34] - 2026-12-07
+
+### Changed
+- Ярлык на рабочем столе теперь открывает доску в браузере по умолчанию в режиме `--app`. Раньше ярлык запускал окно приложения.
+
 ## [0.8.33] - 2026-12-07
 
 ### Fixed
@@ -238,7 +243,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Skill test: SKIP_SKILL_DRIFT_CHECK=1 skips the installed skill drift check (for MCP users).
 - Removed /skill/ from .gitignore so skill/task-board/ (SKILL.md + scripts/board.py) is tracked in the repository.
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.33...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.34...HEAD
+[0.8.34]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.33...v0.8.34
 [0.8.33]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.32...v0.8.33
 [0.8.28]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.27...v0.8.28
 [0.8.27]: https://github.com/Rocaccel/agent-task-board-go/compare/v0.8.26...v0.8.27

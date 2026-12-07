@@ -1462,7 +1462,7 @@
       <div class="setting-row">
         <label>Desktop shortcut</label>
         <button id="settings-desktop-shortcut" type="button" class="ghost">Add to desktop</button>
-        <p class="hint">Creates a shortcut on the desktop with the current board address. The shortcut opens this board as an application window.</p>
+        <p class="hint">Creates a shortcut on the desktop with the current board address. The shortcut opens this board in the default browser as an application window.</p>
       </div>
       <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
     `;
