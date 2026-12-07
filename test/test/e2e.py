@@ -543,6 +543,20 @@ def main():
             check("Cancel adds nothing to the board",
                   page.locator(".task", has_text="Cancelled task text").count() == 0)
 
+            # 10a2. a click on the backdrop keeps the modal open: a misclick
+            # outside the dialog must not drop the typed text
+            add_btn.click()
+            form.fill("Keep typing")
+            page.mouse.click(3, 3)
+            time.sleep(0.2)
+            check("backdrop click keeps the add-task modal open",
+                  page.locator('#task-modal').is_visible()
+                  and form.input_value() == "Keep typing")
+            page.click("#task-cancel")
+            time.sleep(0.2)
+            check("Cancel still closes after a backdrop click",
+                  page.locator('#task-modal').is_hidden())
+
             # 10b. multiline field: a typed line break (Shift+Enter) collapses
             # to a space on submit (a card is one TODO.md line; server rejects \n)
             add_btn.click()

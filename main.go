@@ -13,7 +13,7 @@ import (
 
 // Version is set by the build (CI / ldflags -X). It falls back to the
 // plan-stage value when the build does not override it.
-const version = "0.8.42"
+const version = "0.8.43"
 
 func main() {
 	fs := flag.NewFlagSet("task-board", flag.ExitOnError)

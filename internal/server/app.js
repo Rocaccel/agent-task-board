@@ -1036,9 +1036,8 @@
   createForm.addEventListener('submit', createProject);
   $('#create-cancel').addEventListener('click', closeCreateModal);
   $('#task-cancel').addEventListener('click', closeTaskModal);
-  taskModal.addEventListener('click', (e) => {
-    if (e.target === taskModal) closeTaskModal();
-  });
+  // No backdrop click handler: a misclick outside the dialog must keep the
+  // typed text alive. Cancel, Add and Escape are the only ways out.
   createModal.addEventListener('click', (e) => {
     if (e.target === createModal) closeCreateModal();
   });
