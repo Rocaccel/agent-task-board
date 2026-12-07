@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Версия 0.5.2.
 - Версия 0.4.6.
 - Версия 0.4.7.
+- README: возвращён скриншот доски (`images/board.png`).
 
 ### Fixed
 - `TestAppStartShutdown` больше не паникует в отложенном `Shutdown` при сбое `Start`: `Shutdown` на сервере, который не был запущен, возвращает `nil` вместо паники, так что первопричина (ошибка `Start`) не затирается.
