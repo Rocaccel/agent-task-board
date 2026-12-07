@@ -506,40 +506,44 @@ def main():
             time.sleep(0.4)
             check("drop into Stash", res == "ok" and "Beta" in section_text(project1_dir, "Stash"), res)
 
-            # 10. add task: the form is hidden, "+" next to the counter opens it
+            # 10. add task: the modal is hidden, "+" next to the counter opens it
             add_btn = page.locator('.add-btn[data-section="Backlog"]')
-            form = page.locator('.add[data-section="Backlog"] input')
-            check("add form hidden until + is clicked",
-                  page.locator('.add[data-section="Backlog"]').is_hidden())
+            form = page.locator('#task-text')
+            check("add-task modal hidden until + is clicked",
+                  page.locator('#task-modal').is_hidden())
             add_btn.click()
-            check("+ button opens the add form", form.is_visible())
+            check("+ button opens the add-task modal",
+                  page.locator('#task-modal').is_visible() and form.is_visible())
             check("add input caps a card at 600 chars",
                   form.get_attribute("maxlength") == "600",
                   form.get_attribute("maxlength"))
             form.fill("Fresh task from UI")
             form.press("Enter")
             check("add task writes to file", wait_file(project1_dir, "- Fresh task from UI"))
+            check("Enter closes the add-task modal",
+                  page.locator('#task-modal').is_hidden())
             time.sleep(0.3)
             check("added task visible on board",
                   page.locator(".task", has_text="Fresh task from UI").count() == 1)
 
-            # 10a. clicking away from a half-typed add form commits the text
-            # just like Enter — the form closes and the card reaches TODO.md
+            # 10a. Cancel closes the modal and drops the typed text:
+            # nothing reaches TODO.md and the board stays unchanged
             add_btn.click()
-            form.fill("Click away saves me")
-            page.locator("#search").click()
-            check("click away commits typed task to file",
-                  wait_file(project1_dir, "- Click away saves me"))
-            check("click away closes the add form",
-                  page.locator('.add[data-section="Backlog"]').is_hidden())
+            form.fill("Cancelled task text")
+            page.click("#task-cancel")
             time.sleep(0.3)
-            check("click away task visible on board",
-                  page.locator(".task", has_text="Click away saves me").count() == 1)
+            check("Cancel closes the add-task modal",
+                  page.locator('#task-modal').is_hidden())
+            check("Cancel writes nothing to file",
+                  "Cancelled task text" not in read_todo(project1_dir))
+            check("Cancel adds nothing to the board",
+                  page.locator(".task", has_text="Cancelled task text").count() == 0)
 
-            # 11. delete button removes the task from file and board
+            # 11. delete button removes the task from file and board;
+            # the card is created through the modal's Add button here
             add_btn.click()
             form.fill("Doomed to die")
-            form.press("Enter")
+            page.click("#task-add")
             check("pre-delete: task added", wait_file(project1_dir, "- Doomed to die"))
             time.sleep(0.3)
             doomed = page.locator(".task", has_text="Doomed to die")
@@ -588,9 +592,9 @@ def main():
             # 13. a mutation carrying a stale rev must be refused with 409
             #      plus the current board, leaving the file untouched —
             #      server side is in /api/board
-            # the same staleness through the UI: type into the add form, let
+            # the same staleness through the UI: type into the add-task modal, let
             # the file change outside (the SSE update queues behind the open
-            # form), submit — the client auto-retries once on 409 for 'add',
+            # modal), submit — the client auto-retries once on 409 for 'add',
             # adopts the fresh board and saves the typed text
             add_btn.click()
             form.fill("Typed before the external change")

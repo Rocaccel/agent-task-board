@@ -30,6 +30,9 @@
   const createForm = $('#create-form');
   const createName = $('#create-name');
   const createError = $('#create-error');
+  const taskModal = $('#task-modal');
+  const taskForm = $('#task-form');
+  const taskText = $('#task-text');
   const settingsModal = $('#settings-modal');
 
   let tabs = [];
@@ -56,6 +59,7 @@
     dark: { label: 'Dark', vars: { '--bg': '#0f1115', '--panel': '#171a21', '--card': '#1e222b', '--card-hover': '#232833', '--border': '#2a2f3a', '--text': '#e6e9ef', '--muted': '#8b93a3', '--accent': '#4f8cff' } },
     light: { label: 'Light', vars: { '--bg': '#eef1f6', '--panel': '#ffffff', '--card': '#ffffff', '--card-hover': '#f2f4f9', '--border': '#d8dee8', '--text': '#1b2333', '--muted': '#5a6375', '--accent': '#2f6fdd' } },
   };
+  let addSection = ''; // section of the "+" button that opened the add-task modal
   let settingsTab = 'general';
   let settingsView = null; // last loaded server settings, kept for tab switches back to General
   let themeId = 'dark';
@@ -402,6 +406,19 @@
     closeModal(createModal);
   }
 
+  // The "+" button in a column header opens this modal for that column;
+  // the card goes to the section whose button was clicked.
+  function openTaskModal(section) {
+    addSection = section;
+    taskText.value = '';
+    openModal(taskModal, taskText);
+  }
+
+  function closeTaskModal() {
+    closeModal(taskModal);
+    flushPending(); // apply any update that arrived while typing
+  }
+
   // The same modal shell as the projects list: name field, inline error and
   // Create/Cancel actions. Validation stays on the server; the client only
   // refuses an empty name so the round trip is not wasted.
@@ -533,10 +550,12 @@
       '</div>';
   }
 
-  // An open add form or inline editor must not be wiped by an external
-  // update: renders coming from SSE are queued and applied on close.
+  // An open add-task modal or inline editor must not be wiped by an
+  // external update: renders coming from SSE are queued and applied on
+  // close. The modal lives outside #board, so a re-render never touches
+  // the text typed into it.
   function inputWindowOpen() {
-    return !!document.querySelector('textarea.edit, .add:not([hidden])');
+    return !!document.querySelector('textarea.edit, #task-modal:not([hidden])');
   }
 
   function flushPending() {
@@ -544,13 +563,9 @@
   }
 
   // A mutation response re-renders the board while the user may be typing.
-  // capture/restore rebuilds the DOM yet keeps every open add form and
-  // inline editor — minus the input whose submission just succeeded.
+  // capture/restore rebuilds the DOM yet keeps every open inline editor —
+  // minus the editor whose submission just succeeded.
   function captureInputs() {
-    const forms = [...document.querySelectorAll('.add:not([hidden])')].map((f) => ({
-      section: f.dataset.section,
-      value: f.querySelector('input').value,
-    }));
     const editors = [...document.querySelectorAll('textarea.edit')].map((ta) => {
       const task = ta.closest('.task');
       return task && {
@@ -561,21 +576,10 @@
         end: ta.selectionEnd,
       };
     }).filter(Boolean);
-    return { forms, editors };
+    return { editors };
   }
 
   function restoreInputs(saved, consumed) {
-    for (const f of saved.forms) {
-      if (consumed && consumed.kind === 'add' && consumed.section === f.section) continue;
-      const form = [...boardEl.querySelectorAll('.add')]
-        .find((el) => el.dataset.section === f.section);
-      if (!form) continue;
-      form.hidden = false;
-      const input = form.querySelector('input');
-      input.value = f.value;
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
     for (const e of saved.editors) {
       if (consumed && consumed.kind === 'edit' &&
           consumed.section === e.section && consumed.raw === e.raw) continue;
@@ -625,10 +629,6 @@
         '<button class="sort-btn" data-section="' + esc(name) +
         '" title="Sort by priority" aria-label="sort by priority">⇅</button>' +
         '</span></h2>' +
-        (canAdd
-          ? '<form class="add" data-section="' + esc(name) + '" hidden>' +
-            '<input placeholder="+ Add task" maxlength="600" spellcheck="false"></form>'
-          : '') +
         '<div class="list" data-section="' + esc(name) + '">' +
         sec.tasks.map((t) => taskHtml(t, name)).join('') + '</div>' +
         '</section>';
@@ -835,35 +835,25 @@
   }
   searchEl.addEventListener('input', () => highlightSearchResults(searchEl.value.trim()));
 
-  // One place that commits an add form. Enter and a click-away (focusout)
-  // both go through here, so typed text is never silently dropped. The flag
-  // prevents a focusout following submit from adding the same card twice.
-  function submitAdd(form) {
-    if (form.dataset.committing) return;
-    const input = form.querySelector('input');
-    const text = input.value.trim();
+  // The modal's Add button (and Enter in its field) commits the card to
+  // the section whose "+" button opened the modal. An empty field refuses
+  // the round trip and leaves the modal open, like the old inline form.
+  function submitTask(e) {
+    if (e) e.preventDefault();
+    const text = taskText.value.trim();
     if (!text) return;
-    form.dataset.committing = '1';
-    input.value = '';
-    form.hidden = true;
-    flushPending();
-    post({ action: 'add', section: form.dataset.section, text },
-      { kind: 'add', section: form.dataset.section })
-      .catch(() => {})
-      .finally(() => { delete form.dataset.committing; });
+    const section = addSection;
+    closeTaskModal();
+    post({ action: 'add', section, text }).catch(() => {});
   }
 
-  boardEl.addEventListener('submit', (e) => {
-    const form = e.target.closest('.add');
-    if (!form) return;
-    e.preventDefault();
-    submitAdd(form);
-  });
+  taskForm.addEventListener('submit', submitTask);
 
-  // One click handler for the board: header buttons first ("+" opens the add
-  // form, "⇅" sorts the column by priority, "✕" on Done clears every completed
-  // task — confirm first, it deletes lines), then card controls (edit, delete,
-  // drag handle) and finally the priority cycle on the card body itself.
+  // One click handler for the board: header buttons first ("+" opens the
+  // add-task modal, "⇅" sorts the column by priority, "✕" on Done clears
+  // every completed task — confirm first, it deletes lines), then card
+  // controls (edit, delete, drag handle) and finally the priority cycle on
+  // the card body itself.
   boardEl.addEventListener('click', (e) => {
     const sort = e.target.closest('.sort-btn');
     if (sort) {
@@ -885,10 +875,7 @@
     }
     const btn = e.target.closest('.add-btn');
     if (btn) {
-      const col = btn.closest('.col');
-      const form = col.querySelector('.add');
-      form.hidden = false;
-      form.querySelector('input').focus();
+      openTaskModal(btn.dataset.section);
       return;
     }
     if (e.target.id === 'empty-add') {
@@ -938,34 +925,6 @@
     // ordering of the column does not change on click
     post({ action: 'priority', section: task.dataset.section, index: Number(task.dataset.index) })
       .catch(() => {});
-  });
-
-  boardEl.addEventListener('keydown', (e) => {
-    const input = e.target.closest('.add input');
-    if (!input) return;
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      input.value = '';
-      input.closest('.add').hidden = true;
-      flushPending();
-    }
-  });
-
-  boardEl.addEventListener('focusout', (e) => {
-    const input = e.target.closest('.add input');
-    if (!input) return;
-    // Clicking away with text in the form commits it exactly like Enter.
-    // An empty form just closes. The timeout lets a click land first, so a
-    // click on another "+" opens that form instead of being swallowed.
-    setTimeout(() => {
-      const form = input.closest('.add');
-      if (!form || form.contains(document.activeElement)) return;
-      if (input.value.trim()) submitAdd(form);
-      else {
-        form.hidden = true;
-        flushPending();
-      }
-    }, 0);
   });
 
   boardEl.addEventListener('dragstart', (e) => {
@@ -1067,6 +1026,10 @@
   });
   createForm.addEventListener('submit', createProject);
   $('#create-cancel').addEventListener('click', closeCreateModal);
+  $('#task-cancel').addEventListener('click', closeTaskModal);
+  taskModal.addEventListener('click', (e) => {
+    if (e.target === taskModal) closeTaskModal();
+  });
   createModal.addEventListener('click', (e) => {
     if (e.target === createModal) closeCreateModal();
   });
@@ -1616,6 +1579,7 @@
     if (e.key !== 'Escape' || !modalStack.length) return;
     const top = modalStack[modalStack.length - 1].modal;
     if (top === confirmModal) closeConfirm(false);
+    else if (top === taskModal) closeTaskModal();
     else if (top === createModal) closeCreateModal();
     else if (top === projectsModal) closeProjectsModal();
     else if (top === settingsModal) closeSettingsModal();
