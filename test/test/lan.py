@@ -205,6 +205,54 @@ finally:
     except subprocess.TimeoutExpired:
         srv.kill()
 
+# 5. Saving the toggle off, then saving without lanAccess (the restart
+# button saves from the System tab, which has no LAN field), must keep
+# the saved off value instead of reverting to the running on value.
+srv = start_server(home)
+try:
+    code, body = request("/api/config", method="POST",
+                         payload={"baseDir": str(BASE), "lanAccess": False})
+    saved = json.loads(body) if code == 200 else {}
+    check("POST /api/config saves lanAccess off",
+          code == 200 and saved.get("lanAccess") is False
+          and saved.get("restartRequired") is True, (code, body))
+    code, body = request("/api/config", method="POST",
+                         payload={"baseDir": str(BASE)})
+    saved = json.loads(body) if code == 200 else {}
+    check("save without lanAccess keeps the saved off value",
+          code == 200 and saved.get("lanAccess") is False
+          and saved.get("restartRequired") is True, (code, body))
+    stored = json.loads(cfg_file.read_text(encoding="utf-8"))
+    check("lanAccess stays off in config.json after the second save",
+          stored.get("lanAccess") is False, stored)
+finally:
+    srv.terminate()
+    try:
+        srv.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        srv.kill()
+
+# 6. Restart with the toggle off
+srv = start_server(home)
+try:
+    code, body = request("/api/config")
+    cfg = json.loads(body) if code == 200 else {}
+    check("GET /api/config reports lanAccess off after restart",
+          code == 200 and cfg.get("lanAccess") is False, (code, body))
+    check("loopback Host accepted with LAN access off after restart",
+          probe_host("localhost:%d" % PORT) == "200")
+    if ip:
+        check("LAN address refused with LAN access off after restart",
+              probe_host("%s:%d" % (ip, PORT)) == "400")
+    else:
+        skip("LAN address refused with LAN access off after restart", "no LAN IPv4")
+finally:
+    srv.terminate()
+    try:
+        srv.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        srv.kill()
+
 shutil.rmtree(home, ignore_errors=True)
 shutil.rmtree(BASE, ignore_errors=True)
 

@@ -493,7 +493,10 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			if dir == "" {
 				return &httpError{400, "baseDir required"}
 			}
-			lanAccess := s.lanAccess
+			// An omitted lanAccess keeps the saved value, not the running
+			// one: a saved change is still pending until the restart, so
+			// s.lanAccess can differ from the config the restart will read.
+			lanAccess := s.cfg.LanAccess()
 			if v, ok := body["lanAccess"]; ok {
 				if _, isBool := v.(bool); !isBool {
 					return &httpError{400, "lanAccess must be true or false"}
