@@ -667,7 +667,6 @@
     const input = document.createElement('textarea');
     input.className = 'edit';
     input.value = stripSysTags(task.dataset.raw);
-    input.maxLength = 600;
     input.spellcheck = false;
     body.innerHTML = '';
     body.appendChild(input);

@@ -514,8 +514,8 @@ def main():
             add_btn.click()
             check("+ button opens the add-task modal",
                   page.locator('#task-modal').is_visible() and form.is_visible())
-            check("add input caps a card at 600 chars",
-                  form.get_attribute("maxlength") == "600",
+            check("add input has no length cap",
+                  form.get_attribute("maxlength") is None,
                   form.get_attribute("maxlength"))
             check("add field is a multiline textarea",
                   form.evaluate("el => el.tagName") == "TEXTAREA"
@@ -649,8 +649,8 @@ def main():
             check("pencil opens inline editor",
                   edit_input.input_value() == "Fresh task from UI",
                   edit_input.input_value())
-            check("edit textarea caps a card at 600 chars",
-                  edit_input.evaluate("el => el.maxLength") == 600,
+            check("edit textarea has no length cap",
+                  edit_input.evaluate("el => el.maxLength") == -1,
                   edit_input.evaluate("el => el.maxLength"))
             edit_input.press("Escape")
             check("Escape cancels edit",
@@ -669,12 +669,15 @@ def main():
                 edited_ui = False
             check("edited task visible on board", edited_ui)
 
-            # 18. edit field grows to fit a long text (wraps, no single line)
-            long_text = ("очень длинная задача для проверки переноса " * 6).strip()
+            # 18. no length cap: a card well past 600 chars saves in full,
+            #     and the edit field grows to fit it (wraps, no single line)
+            long_text = ("очень длинная задача для проверки переноса " * 16).strip()
             add_btn.click()
             form.fill(long_text)
             form.press("Enter")
             check("long task added", wait_file(project1_dir, long_text[:30]))
+            check("long task saved in full, past 600 chars",
+                  long_text in read_todo(project1_dir))
             time.sleep(0.3)
             long_card = page.locator(".task", has_text=long_text[:30])
             long_card.hover()
