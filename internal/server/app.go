@@ -125,7 +125,15 @@ func (a *App) Wait() error {
 }
 
 // Shutdown stops the listener and waits for active requests until ctx ends.
+// It is safe to call on an App that was never started: it returns nil
+// instead of panicking on a server that was never bound.
 func (a *App) Shutdown(ctx context.Context) error {
+	a.mu.Lock()
+	started := a.ln != nil
+	a.mu.Unlock()
+	if !started {
+		return nil
+	}
 	err := a.server.Shutdown(ctx)
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil

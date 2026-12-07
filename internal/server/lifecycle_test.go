@@ -34,9 +34,7 @@ func TestAppStartShutdown(t *testing.T) {
 	if _, err := app.Start(); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	defer func() {
-		_ = app.Shutdown(nil)
-	}()
+	t.Cleanup(func() { _ = app.Shutdown(nil) })
 
 	client := &http.Client{Timeout: 5 * time.Second}
 	res, err := client.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/api/state")
