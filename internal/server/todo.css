@@ -761,10 +761,12 @@ button:hover { filter: brightness(1.1); }
 #task-text {
   padding: 10px 12px;
   font: inherit;
+  line-height: 1.4;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px;
+  resize: vertical;
 }
 #task-text::placeholder { color: var(--muted); }
 #task-text:focus { outline: none; border-color: var(--accent); }

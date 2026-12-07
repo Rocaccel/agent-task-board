@@ -838,9 +838,12 @@
   // The modal's Add button (and Enter in its field) commits the card to
   // the section whose "+" button opened the modal. An empty field refuses
   // the round trip and leaves the modal open, like the old inline form.
+  // The field is multiline: Shift+Enter inserts a line break while typing,
+  // and any break collapses to a space on submit — a card is one TODO.md
+  // line and the server rejects text containing a newline.
   function submitTask(e) {
     if (e) e.preventDefault();
-    const text = taskText.value.trim();
+    const text = taskText.value.trim().replace(/[\r\n]+/g, ' ');
     if (!text) return;
     const section = addSection;
     closeTaskModal();
@@ -848,6 +851,12 @@
   }
 
   taskForm.addEventListener('submit', submitTask);
+  taskText.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      submitTask();
+    }
+  });
 
   // One click handler for the board: header buttons first ("+" opens the
   // add-task modal, "⇅" sorts the column by priority, "✕" on Done clears

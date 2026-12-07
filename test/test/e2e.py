@@ -517,6 +517,10 @@ def main():
             check("add input caps a card at 600 chars",
                   form.get_attribute("maxlength") == "600",
                   form.get_attribute("maxlength"))
+            check("add field is a multiline textarea",
+                  form.evaluate("el => el.tagName") == "TEXTAREA"
+                  and int(form.get_attribute("rows") or 0) >= 2,
+                  form.evaluate("el => el.tagName"))
             form.fill("Fresh task from UI")
             form.press("Enter")
             check("add task writes to file", wait_file(project1_dir, "- Fresh task from UI"))
@@ -538,6 +542,17 @@ def main():
                   "Cancelled task text" not in read_todo(project1_dir))
             check("Cancel adds nothing to the board",
                   page.locator(".task", has_text="Cancelled task text").count() == 0)
+
+            # 10b. multiline field: a typed line break (Shift+Enter) collapses
+            # to a space on submit (a card is one TODO.md line; server rejects \n)
+            add_btn.click()
+            form.click()
+            form.press_sequentially("First line")
+            form.press("Shift+Enter")
+            form.press_sequentially("Second line")
+            page.click("#task-add")
+            check("multiline add collapses the line break",
+                  wait_file(project1_dir, "- First line Second line"))
 
             # 11. delete button removes the task from file and board;
             # the card is created through the modal's Add button here
