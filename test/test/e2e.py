@@ -1067,6 +1067,30 @@ def main():
                   r.status == 200 and "image/svg+xml" in (r.headers.get("content-type") or ""),
                   (r.status, r.headers.get("content-type")))
 
+            # 39b. installable web manifest: linked, served as manifest+json,
+            #      and icons of 192 and 512 px present as PNG
+            check("manifest link tag present",
+                  page.locator('link[rel="manifest"][href="/manifest.webmanifest"]').count() == 1)
+            r = page.request.get("http://localhost:%d/manifest.webmanifest" % PORT)
+            manifest = r.json() if r.status == 200 else {}
+            icon_sizes = {i.get("sizes") for i in manifest.get("icons", [])}
+            check("manifest served with required members",
+                  r.status == 200
+                  and "manifest+json" in (r.headers.get("content-type") or "")
+                  and manifest.get("name")
+                  and manifest.get("start_url")
+                  and manifest.get("display")
+                  and {"192x192", "512x512"} <= icon_sizes,
+                  (r.status, r.headers.get("content-type"), manifest))
+            for size in (192, 512):
+                r = page.request.get("http://localhost:%d/icon-%d.png" % (PORT, size))
+                body = r.body() if r.status == 200 else b""
+                px = (int.from_bytes(body[16:20], "big"), int.from_bytes(body[20:24], "big")) if len(body) > 24 else (0, 0)
+                check(f"icon-{size}.png served as image/png of {size}x{size}",
+                      r.status == 200 and "image/png" in (r.headers.get("content-type") or "")
+                      and px == (size, size),
+                      (r.status, r.headers.get("content-type"), px))
+
             # 40. resource limits: no watcher on a drive root, folder state
             #     released after the last client leaves, SSE connection cap.
             #     The open tab holds one stream (project1).

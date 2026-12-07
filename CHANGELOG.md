@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+### Added
+- Доска устанавливается как веб-приложение с рабочего стола: манифест и иконки 192/512 на странице дают браузеру основание предложить установку.
+
 ### Changed
 - Search field in header replaces task count chips. Matching cards are highlighted while the search field holds text.
 - CLI flags `--lan` and `--dir` (replaces `--base-dir`) for `task-board`.

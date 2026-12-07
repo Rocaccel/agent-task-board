@@ -3,7 +3,8 @@
 
 Рисует тот же дизайн, что описывает SVG (тёмный скруглённый фон и три
 цветных колонки), чтобы оба файла оставались в синхроне. Выход —
-многоразмерный Windows-ikon: 256, 128, 64, 48, 32, 24, 16 px.
+многоразмерный Windows-ikon: 256, 128, 64, 48, 32, 24, 16 px. Также пишет
+PNG-иконки 192 и 512 px для веб-манифеста (internal/server/icon-*.png).
 """
 import os
 import re
@@ -12,6 +13,8 @@ from PIL import Image, ImageDraw
 SCRIPT = os.path.dirname(os.path.abspath(__file__))
 SVG = os.path.join(SCRIPT, "..", "web", "favicon.svg")
 ICO = os.path.join(SCRIPT, "..", "web", "favicon.ico")
+PNG_DIR = os.path.join(SCRIPT, "..", "internal", "server")
+PNG_SIZES = (192, 512)
 
 BASE = 256      # размер отрисовки, затем downscaling до целевых размеров
 VIEWBOX = 32    # совпадает с viewBox="0 0 32 32" из web/favicon.svg
@@ -35,16 +38,11 @@ def parse_rects(text):
     return rects
 
 
-def scale(v):
-    return v / VIEWBOX * BASE
+def render(rects, size):
+    def scale(v):
+        return v / VIEWBOX * size
 
-
-def build():
-    with open(SVG, encoding="utf-8") as fh:
-        text = fh.read()
-    rects = parse_rects(text)
-
-    img = Image.new("RGBA", (BASE, BASE), (0, 0, 0, 0))
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     for r in rects:
         draw.rounded_rectangle(
@@ -52,6 +50,20 @@ def build():
             radius=scale(r["rx"]),
             fill=r["fill"],
         )
+    return img
+
+
+def build():
+    with open(SVG, encoding="utf-8") as fh:
+        text = fh.read()
+    rects = parse_rects(text)
+
+    for size in PNG_SIZES:
+        path = os.path.join(PNG_DIR, f"icon-{size}.png")
+        render(rects, size).save(path, format="PNG")
+        print(f"Wrote {path}")
+
+    img = render(rects, BASE)
 
     sizes = [256, 128, 64, 48, 32, 24, 16]
     images = [img.resize((s, s), Image.LANCZOS) for s in sizes]

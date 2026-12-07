@@ -4,7 +4,7 @@ package server
 
 import "embed"
 
-//go:embed index.html app.js todo.css favicon.svg
+//go:embed index.html app.js todo.css favicon.svg manifest.webmanifest icon-192.png icon-512.png
 var frontend embed.FS
 
 // asset returns the contents of an embedded frontend file.

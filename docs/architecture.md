@@ -28,7 +28,7 @@ HTTP Request → Router → Handler → Domain (todo) → File (TODO.md) → Res
 - **Lifecycle** — `New`, `Start`, `Wait`, `Shutdown`. `Serve()` is the thin
   blocking wrapper used by the console entry point.
 - **Routing** — `router.go` (stdlib `http.ServeMux`)
-- **Static** — embedded assets via `embed.go` (`index.html`, `app.js`, `todo.css`, `favicon.svg`)
+- **Static** — embedded assets via `embed.go` (`index.html`, `app.js`, `todo.css`, `favicon.svg`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`); the manifest and PNG icons make the board installable as a web app from a Chromium browser on localhost/HTTPS (a service worker is not required for Chromium to offer installation)
 - **PIN gate** — 4-digit PIN, cookie (30 days), rate limit (5 attempts/min, block 5 min after 10 failures)
 - **Host/Origin guard** — loopback + LAN IPs when `lanAccess=true` (default); loopback only when disabled
 - **SSE** — `/events?project=...` per-folder streams, ping every 15s, max 64 clients (`MAX_SSE_CLIENTS`)

@@ -562,11 +562,14 @@ func logHttp(req *http.Request, err *httpError) {
 // ---------- static ----------
 
 var staticRoutes = map[string]staticEntry{
-	"/":            {file: "index.html", typ: "text/html; charset=utf-8"},
-	"/index.html":  {file: "index.html", typ: "text/html; charset=utf-8"},
-	"/todo.css":    {file: "todo.css", typ: "text/css; charset=utf-8"},
-	"/app.js":      {file: "app.js", typ: "application/javascript; charset=utf-8"},
-	"/favicon.svg": {file: "favicon.svg", typ: "image/svg+xml"},
+	"/":                     {file: "index.html", typ: "text/html; charset=utf-8"},
+	"/index.html":           {file: "index.html", typ: "text/html; charset=utf-8"},
+	"/todo.css":             {file: "todo.css", typ: "text/css; charset=utf-8"},
+	"/app.js":               {file: "app.js", typ: "application/javascript; charset=utf-8"},
+	"/favicon.svg":          {file: "favicon.svg", typ: "image/svg+xml"},
+	"/manifest.webmanifest": {file: "manifest.webmanifest", typ: "application/manifest+json"},
+	"/icon-192.png":         {file: "icon-192.png", typ: "image/png"},
+	"/icon-512.png":         {file: "icon-512.png", typ: "image/png"},
 }
 
 type staticEntry struct {

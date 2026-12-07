@@ -38,7 +38,9 @@ The windowed binary `task-board.exe` gets an application icon (shown in the
 window title, taskbar, and File Explorer) generated at build time:
 
 1. `scripts\generate-icon.py` draws `web\favicon.ico` from `web\favicon.svg`
-   (requires Python 3 and Pillow: `pip install Pillow`).
+   (requires Python 3 and Pillow: `pip install Pillow`). The same script also
+   regenerates the web-manifest PNG icons `internal\server\icon-192.png` and
+   `icon-512.png` from the same SVG.
 2. `scripts\build-release.ps1` runs the generator, then embeds the icon into
    `task-board.exe` with `rsrc`
    (`go install github.com/akavel/rsrc@latest`). The temporary
