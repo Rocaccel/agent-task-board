@@ -412,6 +412,7 @@
     addSection = section;
     taskText.value = '';
     openModal(taskModal, taskText);
+    fitTaskText();
   }
 
   function closeTaskModal() {
@@ -857,6 +858,25 @@
       submitTask();
     }
   });
+
+  // The add-task field grows with its content: three rows when empty, up to
+  // the height the window leaves for the dialog, then it scrolls. The manual
+  // resize handle is gone, so JS owns the height.
+  function fitTaskText() {
+    if (taskModal.hidden) return;
+    taskText.style.height = 'auto';
+    const cs = getComputedStyle(taskText);
+    const border = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+    const dialog = taskModal.querySelector('.dialog');
+    const chrome = dialog.offsetHeight - taskText.offsetHeight;
+    const max = Math.max(taskText.offsetHeight, window.innerHeight - 40 - chrome);
+    const height = Math.min(taskText.scrollHeight + border, max);
+    taskText.style.height = height + 'px';
+    taskText.style.overflowY = taskText.scrollHeight + border > height ? 'auto' : 'hidden';
+  }
+
+  taskText.addEventListener('input', fitTaskText);
+  window.addEventListener('resize', fitTaskText);
 
   // One click handler for the board: header buttons first ("+" opens the
   // add-task modal, "⇅" sorts the column by priority, "✕" on Done clears

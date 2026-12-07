@@ -766,7 +766,8 @@ button:hover { filter: brightness(1.1); }
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px;
-  resize: vertical;
+  resize: none;
+  overflow-y: hidden;
 }
 #task-text::placeholder { color: var(--muted); }
 #task-text:focus { outline: none; border-color: var(--accent); }

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Сворачивание панели вкладок влево при сворачивании теперь имеет плавную анимацию (slide).
 
 ### Changed
+- Поле текста в окне Add task растёт по мере ввода: от трёх строк до высоты окна, дальше появляется внутренний скролл. Ручной уголок растягивания убран.
 - Поле текста в окне Add task стало многострочным: длинную карточку видно целиком, Shift+Enter добавляет перенос при вводе, а при сохранении переносы схлопываются в пробел.
 - Search field in header replaces task count chips. Matching cards are highlighted while the search field holds text.
 - CLI flags `--lan` and `--dir` (replaces `--base-dir`) for `task-board`.
@@ -37,6 +38,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Версия 0.5.2.
 - Версия 0.4.6.
 - Версия 0.4.7.
+- Версия 0.8.44.
 - Версия 0.8.43.
 - Версия 0.8.42.
 - Версия 0.8.41.
