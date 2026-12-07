@@ -128,6 +128,7 @@ header {
    is anchored to the header's right padding, so it does not move. */
 body.tabs-left {
   padding-left: var(--tabs-width);
+  transition: padding-left .3s ease, background-size .3s ease;
   /* fill the corner above the rail with the header's panel color */
   background: linear-gradient(var(--panel), var(--panel)) 0 0 / var(--tabs-width) 55px no-repeat, var(--bg);
 }
@@ -143,6 +144,7 @@ body.tabs-left #tabs {
   overflow-y: auto;
   margin-bottom: 0;
   padding: 12px;
+  transition: transform .3s ease, opacity .3s ease;
   background: var(--panel);
   border-right: 1px solid var(--border);
 }
@@ -213,14 +215,19 @@ body.tabs-left #tabs-toggle-wrap {
 body.tabs-left.tabs-collapsed #tabs-active-name { display: block; }
 body.tabs-left.tabs-collapsed {
   padding-left: 0;
-  background: var(--bg);
+  background: linear-gradient(var(--panel), var(--panel)) 0 0 / 0 55px no-repeat, var(--bg);
 }
-body.tabs-left.tabs-collapsed #tabs { display: none; }
+body.tabs-left.tabs-collapsed #tabs {
+  transform: translateX(-100%);
+  opacity: 0;
+  visibility: hidden;
+  transition: transform .3s ease, opacity .3s ease, visibility 0s linear .3s;
+}
 
-/* Width drag handle on the rail's right edge: left mode only, and only
-   while the rail is expanded. */
+/* Width drag handle on the rail's right edge: left mode only. It slides
+   away with the rail while the rail is collapsed. */
 #tabs-resize { display: none; }
-body.tabs-left:not(.tabs-collapsed) #tabs-resize {
+body.tabs-left #tabs-resize {
   display: block;
   position: fixed;
   left: calc(var(--tabs-width) - 3px);
@@ -230,11 +237,28 @@ body.tabs-left:not(.tabs-collapsed) #tabs-resize {
   z-index: 20;
   cursor: col-resize;
   touch-action: none;
+  transition: transform .3s ease, opacity .3s ease;
+}
+body.tabs-left.tabs-collapsed #tabs-resize {
+  transform: translateX(calc(-1 * var(--tabs-width)));
+  opacity: 0;
+  visibility: hidden;
+  transition: transform .3s ease, opacity .3s ease, visibility 0s linear .3s;
 }
 #tabs-resize:hover,
 body.tabs-resizing #tabs-resize { background: var(--accent); }
 body.tabs-resizing, body.tabs-resizing * { cursor: col-resize !important; }
 body.tabs-resizing { user-select: none; }
+/* Disable transitions during resize: both classes live on <body>. */
+body.tabs-resizing.tabs-left,
+body.tabs-resizing.tabs-left #tabs,
+body.tabs-resizing.tabs-left #tabs-resize { transition: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  body.tabs-left,
+  body.tabs-left #tabs,
+  body.tabs-left #tabs-resize { transition: none !important; }
+}
 
 #settings-btn {
   flex: none;

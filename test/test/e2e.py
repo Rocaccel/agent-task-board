@@ -146,6 +146,15 @@ def drag_tabs_resize(page, delta):
     page.mouse.up()
 
 
+def wait_body_padding_left(page, expected, timeout=3.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        if page.evaluate("() => getComputedStyle(document.body).paddingLeft") == expected:
+            return True
+        time.sleep(0.05)
+    return False
+
+
 def read_todo(project_dir):
     """Read the board file; retry while an atomic rename swap locks it."""
     for _ in range(100):
@@ -1382,9 +1391,13 @@ def main():
                   page.locator("#tabs-toggle").is_visible())
             active_name = page.evaluate(
                 "() => document.querySelector('#tab-list .tab.active .name').textContent")
+            check("left rail collapse is animated",
+                  "padding-left" in page.evaluate("() => getComputedStyle(document.body).transitionProperty")
+                  and "transform" in page.evaluate("() => getComputedStyle(document.querySelector('#tabs')).transitionProperty"))
             page.locator("#tabs-toggle").click()
             check("tabs toggle collapses the left rail",
-                  page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
+                  wait_body_padding_left(page, "0px")
+                  and page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
                   and page.locator("#tabs").is_hidden()
                   and page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "0px"
                   and page.locator("#tabs-toggle").get_attribute("aria-expanded") == "false")
@@ -1394,42 +1407,46 @@ def main():
                   (page.locator("#tabs-active-name").inner_text(), active_name))
             page.locator("#tabs-toggle").click()
             check("tabs toggle expands the left rail",
-                  not page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
+                  wait_body_padding_left(page, "232px")
+                  and not page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
                   and page.locator("#tabs").is_visible()
                   and page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "232px"
                   and page.locator("#tabs-toggle").get_attribute("aria-expanded") == "true")
             page.locator("#tabs-toggle").click()
             page.reload()
             page.wait_for_selector("#tabs-toggle", state="visible")
+            time.sleep(0.3)
             check("collapsed rail persists after reload",
-                  page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
+                  wait_body_padding_left(page, "0px", timeout=4.0)
+                  and page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
                   and page.locator("#tabs").is_hidden()
                   and page.locator("#tabs-resize").is_hidden()
                   and page.locator("#tabs-active-name").is_visible()
                   and page.locator("#tabs-active-name").inner_text() == active_name)
             page.locator("#tabs-toggle").click()
             check("tabs toggle expands the rail after reload",
-                  not page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
+                  wait_body_padding_left(page, "232px", timeout=4.0)
+                  and not page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
                   and page.locator("#tabs").is_visible())
             check("tabs resize handle is visible in left tabs mode",
                   page.locator("#tabs-resize").is_visible())
             drag_tabs_resize(page, 68)
             check("dragging the resize handle widens the left rail",
-                  page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "300px"
+                  wait_body_padding_left(page, "300px")
                   and abs(page.locator("#tabs").bounding_box()["width"] - 300) <= 1)
             page.reload()
             page.wait_for_selector("#tabs-resize", state="visible")
             check("rail width persists after reload",
-                  page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "300px")
+                  wait_body_padding_left(page, "300px"))
             drag_tabs_resize(page, 1000)
             check("rail width stops at the maximum",
-                  page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "480px")
+                  wait_body_padding_left(page, "480px"))
             drag_tabs_resize(page, -1000)
             check("rail width stops at the minimum",
-                  page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "160px")
+                  wait_body_padding_left(page, "160px"))
             drag_tabs_resize(page, 72)
             check("rail width returns to the default",
-                  page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "232px")
+                  wait_body_padding_left(page, "232px"))
             page.click("#settings-btn")
             page.locator("#settings-tab-theme").click()
             page.wait_for_selector("#settings-body .tabs-pos-opt", state="visible")

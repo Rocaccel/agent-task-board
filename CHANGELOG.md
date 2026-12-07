@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ### Added
 - Доска устанавливается как веб-приложение с рабочего стола: манифест и иконки 192/512 на странице дают браузеру основание предложить установку.
+- Сворачивание панели вкладок влево при сворачивании теперь имеет плавную анимацию (slide).
 
 ### Changed
 - Search field in header replaces task count chips. Matching cards are highlighted while the search field holds text.
@@ -29,13 +30,12 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - docs/architecture.md: пакет `internal/desktop`, жизненный цикл окна, правило владения сервером.
 - `/api/state` возвращает `"app": "task-board"` — окно отличает свою доску от
   чужого процесса на порту.
-- `SetLogFile` пишет ошибки в `~/.task-board/task-board.log` (окно не имеет
-  консоли). Ротация при 1 MiB.
-- `SetRestartArgs` и `restartArgs` сохраняют аргументы перезапуска и удаляют
-  устаревший `--connect`.
+- `SetLogFile` пишет ошибки в `~/.task-board/task-board.log` (окно не имеет консоли). Ротация при 1 MiB.
+- `SetRestartArgs` и `restartArgs` сохраняют аргументы перезапуска и удаляют устаревший `--connect`.
 - Версия 0.5.2.
 - Версия 0.4.6.
 - Версия 0.4.7.
+- Версия 0.8.40.
 - README: возвращён скриншот доски (`images/board.png`).
 - README переписан простыми короткими предложениями.
 
