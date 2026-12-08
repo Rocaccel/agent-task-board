@@ -13,6 +13,7 @@
   const boardEl = $('#board');
   const searchEl = $('#search');
   const searchCountEl = $('#search-count');
+  const searchClearEl = $('#search-clear');
   const connEl = $('#conn');
   const noticeEl = $('#notice');
   const tabList = $('#tab-list');
@@ -736,7 +737,7 @@
 
   // Search tasks: highlight cards matching the query while the search field
   // holds text. The highlight stays until the field is cleared. The count
-  // sits inside the field, before its native clear (×) button.
+  // sits inside the field, after the clear (×) button at its right edge.
   function clearSearchHighlight() {
     boardEl.querySelectorAll('.task.search-hit').forEach(el => el.classList.remove('search-hit'));
     searchCountEl.textContent = '';
@@ -758,6 +759,11 @@
     searchCountEl.hidden = false;
   }
   searchEl.addEventListener('input', () => highlightSearchResults(searchEl.value.trim()));
+  searchClearEl.addEventListener('click', () => {
+    searchEl.value = '';
+    clearSearchHighlight();
+    searchEl.focus();
+  });
 
   // The modal's Add button (and Enter in its field) commits the card to
   // the section whose "+" button opened the modal. In edit mode the same

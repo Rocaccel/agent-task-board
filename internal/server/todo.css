@@ -303,6 +303,13 @@ button:hover { filter: brightness(1.1); }
 }
 #search::placeholder { color: var(--muted); }
 #search:focus { outline: none; border-color: var(--accent); }
+/* The native (×) button sits inside the content box, so it cannot be placed
+   after the count. Hide it and use the custom clear button instead. */
+#search::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
 #search-count {
   position: absolute;
   right: 26px;
@@ -313,6 +320,24 @@ button:hover { filter: brightness(1.1); }
   line-height: 1;
   pointer-events: none;
 }
+#search-clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+#search:not(:placeholder-shown) ~ #search-clear { display: block; }
+#search-clear:hover { color: var(--text); }
 
 .task.search-hit {
   border-color: var(--accent) !important;
