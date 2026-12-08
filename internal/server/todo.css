@@ -774,20 +774,19 @@ button:hover { filter: brightness(1.1); }
 
 .tag-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
-  padding: 3px 10px;
+  padding: 3px 8px;
   background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: 0;
   color: var(--muted);
   font-size: 12px;
   font-weight: 400;
 }
-.chip:hover { filter: none; color: var(--text); border-color: var(--muted); }
-.chip[aria-pressed="true"] {
-  background: rgba(79, 140, 255, .15);
-  border-color: var(--accent);
-  color: var(--accent);
-}
+.chip:hover { filter: none; color: var(--text); }
+.chip[data-prio="high"][aria-pressed="true"] { color: var(--high); }
+.chip[data-prio="mid"][aria-pressed="true"] { color: var(--medium); }
+.chip[data-prio="low"][aria-pressed="true"] { color: var(--low); }
+.chip[data-loop][aria-pressed="true"] { color: var(--accent); }
+.tag-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
 
 .actions { display: flex; gap: 8px; justify-content: flex-end; }
 #projects-create { margin-right: auto; }

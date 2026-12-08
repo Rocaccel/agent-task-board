@@ -574,12 +574,27 @@ def main():
             check("add-task modal shows tag chips",
                   page.locator("#task-chips .chip").count() == 4
                   and page.locator("#task-chips").is_visible())
+            check("chips carry tag labels",
+                  page.locator("#task-chips .chip").all_inner_texts()
+                  == ["@high", "@mid", "@low", "@loop"],
+                  page.locator("#task-chips .chip").all_inner_texts())
+            check("chip hint explains the tags",
+                  page.locator("#task-modal .tag-hint").inner_text()
+                  == "Priority ranks the card in its column. @loop keeps it for reuse.")
+            check("chips have no border",
+                  page.locator('.chip[data-prio="high"]')
+                  .evaluate("el => getComputedStyle(el).borderTopWidth") == "0px")
             form.fill("Chip task")
             page.locator('.chip[data-prio="high"]').click()
             check("High chip appends @high",
                   form.input_value() == "Chip task @high", form.input_value())
             check("active chip is pressed",
                   page.locator('.chip[data-prio="high"]').get_attribute("aria-pressed") == "true")
+            check("active @high chip takes the high colour",
+                  page.locator('.chip[data-prio="high"]')
+                  .evaluate("el => getComputedStyle(el).color") == "rgb(255, 107, 107)",
+                  page.locator('.chip[data-prio="high"]')
+                  .evaluate("el => getComputedStyle(el).color"))
             page.locator('.chip[data-prio="mid"]').click()
             check("priority chips are exclusive",
                   form.input_value() == "Chip task @mid", form.input_value())
@@ -589,6 +604,11 @@ def main():
             page.locator('.chip[data-loop]').click()
             check("Repeat chip appends @loop",
                   form.input_value() == "Chip task @loop", form.input_value())
+            check("active @loop chip takes the accent colour",
+                  page.locator('.chip[data-loop]')
+                  .evaluate("el => getComputedStyle(el).color") == "rgb(79, 140, 255)",
+                  page.locator('.chip[data-loop]')
+                  .evaluate("el => getComputedStyle(el).color"))
             page.locator('.chip[data-loop]').click()
             check("second click removes @loop",
                   form.input_value() == "Chip task", form.input_value())

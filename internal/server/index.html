@@ -67,11 +67,12 @@
       <textarea id="task-text" placeholder="Task text" rows="3"
                 spellcheck="false" autocomplete="off"></textarea>
       <div id="task-chips" class="tag-chips" role="group" aria-label="Task tags">
-        <button type="button" class="chip" data-prio="high" title="@high" aria-pressed="false">High</button>
-        <button type="button" class="chip" data-prio="mid" title="@mid" aria-pressed="false">Mid</button>
-        <button type="button" class="chip" data-prio="low" title="@low" aria-pressed="false">Low</button>
-        <button type="button" class="chip" data-loop title="@loop" aria-pressed="false">Repeat</button>
+        <button type="button" class="chip" data-prio="high" aria-pressed="false">@high</button>
+        <button type="button" class="chip" data-prio="mid" aria-pressed="false">@mid</button>
+        <button type="button" class="chip" data-prio="low" aria-pressed="false">@low</button>
+        <button type="button" class="chip" data-loop aria-pressed="false">@loop</button>
       </div>
+      <p class="tag-hint">Priority ranks the card in its column. @loop keeps it for reuse.</p>
       <div class="actions">
         <button id="task-add" type="submit">Add</button>
         <button id="task-cancel" type="button" class="ghost">Cancel</button>
