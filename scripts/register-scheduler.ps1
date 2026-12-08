@@ -5,8 +5,6 @@
 .DESCRIPTION
     Creates (or updates) a scheduled task that starts the console server
     release\latest\task-board-cli.exe at user logon, without a console window.
-    The windowed task-board.exe must NOT be used here: it would open a window
-    at every login.
 
     The repository path is derived from the script location, so no personal
     absolute path is stored in the repository.

@@ -5,11 +5,12 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Rocaccel/agent-task-board-go/internal/config"
 )
 
 // TestAppStartShutdown starts a server on an ephemeral port, queries
@@ -66,20 +67,17 @@ func TestAppStartShutdown(t *testing.T) {
 
 // TestResolvePort applies flag > env > config > default.
 func TestResolvePort(t *testing.T) {
-	if got := ResolvePort(0); got != 3000 {
+	cfg := config.Load()
+	if got := resolvePort("", cfg, 0); got != 3000 {
 		t.Fatalf("default: got %d, want 3000", got)
 	}
-	if got := ResolvePort(9000); got != 9000 {
+	if got := resolvePort("", cfg, 9000); got != 9000 {
 		t.Fatalf("flag: got %d, want 9000", got)
 	}
-
-	old := os.Getenv("PORT")
-	t.Setenv("PORT", "5000")
-	defer t.Setenv("PORT", old)
-	if got := ResolvePort(0); got != 5000 {
+	if got := resolvePort("5000", cfg, 0); got != 5000 {
 		t.Fatalf("env: got %d, want 5000", got)
 	}
-	if got := ResolvePort(9000); got != 9000 {
+	if got := resolvePort("5000", cfg, 9000); got != 9000 {
 		t.Fatalf("flag beats env: got %d, want 9000", got)
 	}
 }

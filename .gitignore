@@ -1,9 +1,7 @@
 # Build output
 /bin/
 /task-board
-/task-board.exe
 /release/
-/rsrc_windows_*.syso
 
 # App icon generated at build time from web/favicon.svg
 /web/favicon.ico

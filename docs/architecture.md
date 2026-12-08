@@ -34,14 +34,7 @@ HTTP Request → Router → Handler → Domain (todo) → File (TODO.md) → Res
 - **SSE** — `/events?project=...` per-folder streams, ping every 15s, max 64 clients (`MAX_SSE_CLIENTS`)
 - **Watch** — `fsnotify` on `TODO.md`; debounced broadcast on change
 - **Restart** — `/api/restart` re-executes same binary with same args (platform-specific in `restart_*.go`)
-- **State marker** — `/api/state` returns `"app":"task-board"` so the window can tell its own server from an unrelated process on the port.
-
-### `internal/desktop` (Windows)
-- **`Window` interface** — `Run`, `Close`, `Navigate`, `Bind`.
-- **`open_windows.go`** — WebView2 window (`jchv/go-webview2`, no cgo), 1280×860, centered.
-- **Connect screen** — embedded HTML: "This computer" (local board or start one) vs remote address. Last address saved to `~/.task-board/window.json`.
-- **Ownership** — the window attaches to a running server, or starts its own and stops it on close. Windows that attach to a remote server leave it running.
-- **Restart** — the window passes `--connect <url>` via `SetRestartArgs`, so a restarted window returns to the same address.
+- **State marker** — `/api/state` returns `"app":"task-board"` so a client can tell this server from an unrelated process on the port.
 
 ## Data Model
 

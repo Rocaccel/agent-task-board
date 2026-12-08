@@ -36,8 +36,8 @@ type App struct {
 	done     chan struct{}
 }
 
-// New resolves the settings and builds the routes. It does not listen, so
-// callers can open a window before the server answers.
+// New resolves the settings and builds the routes. It does not listen yet:
+// Start binds the port.
 func New(opts Options) (*App, error) {
 	s, err := loadStartup(
 		os.Getenv("PORT"), os.Getenv("TODO_BASE_DIR"),
@@ -147,12 +147,6 @@ func (a *App) URL() string {
 		return ""
 	}
 	return "http://" + a.ln.Addr().String() + "/"
-}
-
-// ResolvePort reports the port the server would use for cliPort. The window
-// probes the same port the server will bind.
-func ResolvePort(cliPort int) int {
-	return resolvePort(os.Getenv("PORT"), config.Load(), cliPort)
 }
 
 // resolvePort applies the startup order: flag, env, saved config, 3000.

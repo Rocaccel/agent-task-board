@@ -15,7 +15,7 @@ Applies to all Go code in this project.
 - `gofmt` formatting; no custom style
 - Package comments on every file (see `main.go`, `server.go`, `todo.go`)
 - Errors as values — wrap with `fmt.Errorf` or custom types (`*HTTPError`)
-- Context only in shutdown paths (`App.Shutdown`, windowed exit); request handlers are synchronous
+- Context only in shutdown paths (`App.Shutdown`); request handlers are synchronous
 
 ## Project Structure
 
@@ -41,8 +41,6 @@ internal/
 
 ## Build Flags
 
-- **Windows GUI (no console):** `-ldflags "-s -w -H=windowsgui"`
-- Applied in `scripts/build-release.ps1` and `build-release.sh` (when `GOOS=windows`)
 - Version injected via `const version` in `main.go` (read by build script)
 
 ## Testing

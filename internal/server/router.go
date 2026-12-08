@@ -612,7 +612,7 @@ func makeRestartHandler(s *startup, gate *pinGate) handlerFunc {
 		if _, err := readJsonBody(r); err != nil {
 			return err
 		}
-		cmd := restartCommand(restartExtraSnapshot())
+		cmd := restartCommand()
 		cmd.Env = append(os.Environ(), "TB_RESTART_WAIT=1")
 		if err := cmd.Start(); err != nil {
 			return err

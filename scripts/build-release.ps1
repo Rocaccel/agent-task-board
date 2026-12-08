@@ -1,13 +1,11 @@
 <#
 .SYNOPSIS
-    Build the Go binaries and organize them into release/vX.Y.Z/ and release/latest/
+    Build the Go binary and organize it into release/vX.Y.Z/ and release/latest/
 
 .DESCRIPTION
-    Reads version from main.go, builds two binaries:
-      * task-board.exe  — windowed build (WebView2, -tags desktop, no console)
-      * task-board-cli.exe — console server build
-    Places them in release/v{version}/ and copies to release/latest/ for the
-    launch scripts and the scheduler.
+    Reads version from main.go, builds the console server binary
+    task-board-cli.exe, and places it in release/v{version}/ and
+    release/latest/ for the launch scripts and the scheduler.
 
 .USAGE
     powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
@@ -36,54 +34,12 @@ $latestDir = Join-Path $releaseDir "latest"
 # Clean and create directories
 if (Test-Path $versionDir) { Remove-Item $versionDir -Recurse -Force }
 New-Item -ItemType Directory -Path $versionDir -Force | Out-Null
-# Do NOT remove the 'latest' directory; it holds both binaries.
+# Do NOT remove the 'latest' directory; it holds the running binary.
 New-Item -ItemType Directory -Path $latestDir -Force | Out-Null
-
-# App icon for the windowed binary: generate web/favicon.ico from the SVG,
-# then embed it into task-board.exe as a Windows resource (window + file icon).
-$rsrc = Get-Command rsrc -ErrorAction SilentlyContinue
-if (-not $rsrc) {
-    $rsrcPath = Join-Path $env:USERPROFILE "go\bin\rsrc.exe"
-    if (-not (Test-Path $rsrcPath)) {
-        Write-Error "rsrc.exe not found. Install it: go install github.com/akavel/rsrc@latest"
-        exit 1
-    }
-    $rsrc = $rsrcPath
-}
-
-$iconPy = Join-Path $repoRoot "scripts\generate-icon.py"
-& python $iconPy
-if ($LASTEXITCODE -ne 0) {
-    Write-Error "Icon generation failed: $iconPy"
-    exit 1
-}
-
-$syso = Join-Path $repoRoot "rsrc_windows_amd64.syso"
-try {
-    & $rsrc -ico (Join-Path $repoRoot "web\favicon.ico") -o $syso
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "rsrc failed to embed the icon"
-        exit 1
-    }
-
-    # Windowed binary: WebView2 frontend, no console window.
-    $windowedPath = Join-Path $versionDir "task-board.exe"
-    Write-Host "Building windowed $windowedPath ..."
-    go build -tags desktop -o $windowedPath -ldflags "-H=windowsgui -s -w" $repoRoot
-    if (-not (Test-Path $windowedPath)) {
-        Write-Error "Build failed: $windowedPath not found"
-        exit 1
-    }
-}
-finally {
-    # The .syso is a build artifact: remove it so the console build below
-    # stays icon-free and the repository stays clean.
-    if (Test-Path $syso) { Remove-Item $syso -Force -ErrorAction SilentlyContinue }
-}
 
 # Console binary: server used by the launch scripts and the scheduler.
 $cliPath = Join-Path $versionDir "task-board-cli.exe"
-Write-Host "Building console $cliPath ..."
+Write-Host "Building $cliPath ..."
 go build -o $cliPath -ldflags "-s -w" $repoRoot
 if (-not (Test-Path $cliPath)) {
     Write-Error "Build failed: $cliPath not found"
@@ -91,13 +47,10 @@ if (-not (Test-Path $cliPath)) {
 }
 
 # Copy to latest. A running executable locks its own file on Windows:
-# the scheduler server locks task-board-cli.exe, and an open windowed
-# app locks task-board.exe. For the server we stop the locking
+# the scheduler server locks task-board-cli.exe. Stop the locking
 # processes, copy, and relaunch headless (the scheduler's launch mode).
-# The windowed app we never stop: skip its copy with a warning instead
-# (the new binary is already in the version folder).
 function Copy-ToLatest {
-    param([string]$Source, [string]$Destination, [switch]$RestartServer)
+    param([string]$Source, [string]$Destination)
     try {
         Copy-Item $Source $Destination -Force
         return
@@ -114,10 +67,6 @@ function Copy-ToLatest {
             } catch {
                 Write-Warning "Could not update ${Destination}: $copyError New binary stays in $versionDir."
             }
-            return
-        }
-        if (-not $RestartServer) {
-            Write-Warning "Could not update ${Destination}: $copyError New binary stays in $versionDir."
             return
         }
         Write-Host "Stopping $($locking.Count) process(es) running from $Destination ..."
@@ -154,13 +103,10 @@ function Copy-ToLatest {
     }
 }
 
-$latestWindowed = Join-Path $latestDir "task-board.exe"
 $latestCli = Join-Path $latestDir "task-board-cli.exe"
-Copy-ToLatest $windowedPath $latestWindowed
-Copy-ToLatest $cliPath $latestCli -RestartServer
+Copy-ToLatest $cliPath $latestCli
 
-Write-Host "Done. Binaries in:"
+Write-Host "Done. Binary in:"
 Write-Host "  $versionDir"
 Write-Host "  $latestDir (for scheduler)"
-Write-Host "  task-board.exe        — windowed app (default launch)"
 Write-Host "  task-board-cli.exe    — console server (start-server/restart-server)"
