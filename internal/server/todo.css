@@ -530,22 +530,6 @@ button:hover { filter: brightness(1.1); }
 .task .del:hover { color: var(--high); background: rgba(255, 107, 107, .12); }
 .task .edit-btn:hover { color: var(--accent); background: rgba(79, 140, 255, .12); }
 
-.body textarea.edit {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
-  padding: 2px 6px;
-  background: var(--bg);
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  color: var(--text);
-  font: inherit;
-  line-height: 1.4;
-  resize: none;
-  overflow: hidden;
-}
-.body textarea.edit:focus { outline: none; }
-
 /* ---------- empty state ---------- */
 
 .empty {

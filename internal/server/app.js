@@ -34,6 +34,9 @@
   const taskForm = $('#task-form');
   const taskText = $('#task-text');
   const taskChips = $('#task-chips');
+  const taskModalTitle = $('#task-modal-title');
+  const taskAddBtn = $('#task-add');
+  const taskDialog = taskModal.querySelector('.dialog');
   const settingsModal = $('#settings-modal');
 
   let tabs = [];
@@ -61,6 +64,7 @@
     light: { label: 'Light', vars: { '--bg': '#eef1f6', '--panel': '#ffffff', '--card': '#ffffff', '--card-hover': '#f2f4f9', '--border': '#d8dee8', '--text': '#1b2333', '--muted': '#5a6375', '--accent': '#2f6fdd' } },
   };
   let addSection = ''; // section of the "+" button that opened the add-task modal
+  let editTarget = null; // { section, index, raw } while the modal edits a card, null when adding
   let settingsTab = 'general';
   let settingsView = null; // last loaded server settings, kept for tab switches back to General
   let themeId = 'dark';
@@ -111,7 +115,7 @@
       .finally(() => clearTimeout(timer));
   }
 
-  function post(body, consumed) {
+  function post(body) {
     const project = projectName; // a tab switch must not retarget this action
     mutationInFlight++;
     const send = (rev, retried) => api('/api/board', {
@@ -121,14 +125,14 @@
     }, 'request failed').then((j) => {
       if (projectName !== project) return;
       if (retried) noticeEl.hidden = true;
-      return render(j, { consumed: consumed });
+      return render(j);
     }).catch((err) => {
       if (projectName !== project) return;
       if (err.status === 409 && err.body && err.body.board) {
         // someone else (agent, editor, other tab) changed the file since this
         // board was rendered: show their version instead of writing blind,
-        // keep every open input (keep={}) and say the action was refused
-        render(err.body.board, {});
+        // and say the action was refused
+        render(err.body.board);
         // creating a card while the file moved: adopt the fresh board and
         // retry the add once with the new rev instead of dropping the text
         if (body.action === 'add' && !retried) {
@@ -410,8 +414,29 @@
   // The "+" button in a column header opens this modal for that column;
   // the card goes to the section whose button was clicked.
   function openTaskModal(section) {
+    editTarget = null;
     addSection = section;
+    taskModalTitle.textContent = 'Add task';
+    taskAddBtn.textContent = 'Add';
+    taskDialog.setAttribute('aria-label', 'Add task');
     taskText.value = '';
+    syncTaskChips();
+    openModal(taskModal, taskText);
+    fitTaskText();
+  }
+
+  // The pencil on a card opens the same shell in edit mode: the field holds
+  // the card text, the submit button saves instead of adding.
+  function openEditTaskModal(task) {
+    editTarget = {
+      section: task.dataset.section,
+      index: Number(task.dataset.index),
+      raw: task.dataset.raw,
+    };
+    taskModalTitle.textContent = 'Edit task';
+    taskAddBtn.textContent = 'Save';
+    taskDialog.setAttribute('aria-label', 'Edit task');
+    taskText.value = stripSysTags(task.dataset.raw);
     syncTaskChips();
     openModal(taskModal, taskText);
     fitTaskText();
@@ -419,6 +444,7 @@
 
   function closeTaskModal() {
     closeModal(taskModal);
+    editTarget = null;
     flushPending(); // apply any update that arrived while typing
   }
 
@@ -553,55 +579,18 @@
       '</div>';
   }
 
-  // An open add-task modal or inline editor must not be wiped by an
-  // external update: renders coming from SSE are queued and applied on
-  // close. The modal lives outside #board, so a re-render never touches
-  // the text typed into it.
+  // An open add/edit-task modal must not be wiped by an external update:
+  // renders coming from SSE are queued and applied on close. The modal
+  // lives outside #board, so a re-render never touches the typed text.
   function inputWindowOpen() {
-    return !!document.querySelector('textarea.edit, #task-modal:not([hidden])');
+    return !!document.querySelector('#task-modal:not([hidden])');
   }
 
   function flushPending() {
     if (pendingBoard && !inputWindowOpen()) render(pendingBoard);
   }
 
-  // A mutation response re-renders the board while the user may be typing.
-  // capture/restore rebuilds the DOM yet keeps every open inline editor —
-  // minus the editor whose submission just succeeded.
-  function captureInputs() {
-    const editors = [...document.querySelectorAll('textarea.edit')].map((ta) => {
-      const task = ta.closest('.task');
-      return task && {
-        section: task.dataset.section,
-        raw: task.dataset.raw,
-        value: ta.value,
-        start: ta.selectionStart,
-        end: ta.selectionEnd,
-      };
-    }).filter(Boolean);
-    return { editors };
-  }
-
-  function restoreInputs(saved, consumed) {
-    for (const e of saved.editors) {
-      if (consumed && consumed.kind === 'edit' &&
-          consumed.section === e.section && consumed.raw === e.raw) continue;
-      const task = [...boardEl.querySelectorAll('.task')]
-        .find((t) => t.dataset.section === e.section && t.dataset.raw === e.raw);
-      if (!task) continue;
-      startEdit(task);
-      const ta = task.querySelector('textarea.edit');
-      ta.value = e.value;
-      ta.dispatchEvent(new Event('input')); // re-run autosize for the typed text
-      ta.setSelectionRange(e.start, e.end);
-    }
-  }
-
-  // keep: mutation responses pass an object so open inputs survive the
-  // rebuild (keep.consumed names the submitted one to drop); plain renders
-  // (project load, SSE flush) pass nothing and rebuild from scratch.
-  function render(board, keep) {
-    const saved = keep ? captureInputs() : null;
+  function render(board) {
     pendingBoard = null;
     boardRev = board.rev || '';
     searchEl.value = '';
@@ -636,7 +625,6 @@
         sec.tasks.map((t) => taskHtml(t, name)).join('') + '</div>' +
         '</section>';
     }).join('');
-    if (saved) restoreInputs(saved, keep.consumed);
     if (!board.exists) {
       notice('TODO.md not found in ' + board.folder + ' — add a task to create it.');
     } else if (!noticeEl.classList.contains('error')) {
@@ -656,72 +644,6 @@
       if (inputWindowOpen()) pendingBoard = msg.board;
       else render(msg.board);
     };
-  }
-
-  // Inline edit: pencil swaps the card body for an auto-growing textarea
-  // that shows the whole text. Enter or blur saves, Escape cancels; the
-  // saved line is plain markdown, a legacy checkbox is dropped.
-  function startEdit(task) {
-    if (task.querySelector('.edit')) return;
-    const body = task.querySelector('.body');
-    const saved = body.innerHTML;
-    const editBtn = task.querySelector('.edit-btn');
-    const input = document.createElement('textarea');
-    input.className = 'edit';
-    input.value = stripSysTags(task.dataset.raw);
-    input.spellcheck = false;
-    body.innerHTML = '';
-    body.appendChild(input);
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
-    function autosize() {
-      input.style.height = 'auto';
-      input.style.height = input.scrollHeight + 'px';
-    }
-    autosize();
-    input.addEventListener('input', autosize);
-
-    let closed = false;
-    function close(fn) {
-      if (closed) return;
-      closed = true;
-      fn();
-      flushPending(); // apply any update that arrived while editing
-    }
-    function cancel() {
-      close(() => {
-        body.innerHTML = saved;
-        if (editBtn) editBtn.focus();
-      });
-    }
-    function commit() {
-      const text = stripSysTags(input.value.trim().replace(/[\r\n]+/g, ' '));
-      if (!text || text === stripSysTags(task.dataset.raw)) {
-        cancel();
-        return;
-      }
-      close(() => {
-        post({
-          action: 'edit',
-          section: task.dataset.section,
-          index: Number(task.dataset.index),
-          text,
-        }, { kind: 'edit', section: task.dataset.section, raw: task.dataset.raw })
-          .catch(() => { body.innerHTML = saved; if (editBtn) editBtn.focus(); });
-      });
-    }
-    input.addEventListener('click', (e) => e.stopPropagation());
-    input.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        commit();
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        cancel();
-      }
-    });
-    input.addEventListener('blur', commit);
   }
 
   // ---------- events ----------
@@ -838,13 +760,26 @@
   searchEl.addEventListener('input', () => highlightSearchResults(searchEl.value.trim()));
 
   // The modal's Add button (and Enter in its field) commits the card to
-  // the section whose "+" button opened the modal. An empty field refuses
-  // the round trip and leaves the modal open, like the old inline form.
+  // the section whose "+" button opened the modal. In edit mode the same
+  // button saves the card text back to its section and index. In edit mode
+  // an empty or unchanged field just closes the modal without a request;
+  // in add mode an empty field leaves the modal open.
   // The field is multiline: Shift+Enter inserts a line break while typing,
   // and any break collapses to a space on submit — a card is one TODO.md
   // line and the server rejects text containing a newline.
   function submitTask(e) {
     if (e) e.preventDefault();
+    if (editTarget) {
+      const text = stripSysTags(taskText.value.trim().replace(/[\r\n]+/g, ' '));
+      if (!text || text === stripSysTags(editTarget.raw)) {
+        closeTaskModal();
+        return;
+      }
+      const { section, index } = editTarget;
+      closeTaskModal();
+      post({ action: 'edit', section, index, text }).catch(() => {});
+      return;
+    }
     const text = taskText.value.trim().replace(/[\r\n]+/g, ' ');
     if (!text) return;
     const section = addSection;
@@ -1006,7 +941,7 @@
     if (Date.now() - lastDragEnd < 250) return;
     if (e.target.closest('.edit-btn')) {
       const t = e.target.closest('.task');
-      if (t) startEdit(t);
+      if (t) openEditTaskModal(t);
       return;
     }
     if (e.target.closest('.del')) {

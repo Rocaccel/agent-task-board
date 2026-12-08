@@ -702,28 +702,35 @@ def main():
             # 14-16. request guards, Host rule, project wording and newline
             #        section names are tested by the Go test suite.
 
-            # 17. inline edit: pencil opens textarea, Escape cancels, Enter saves
+            # 17. edit modal: the pencil opens the same shell as Add task,
+            #     Escape cancels, Save writes the new text
             fresh = page.locator(".task", has_text="Fresh task from UI")
             fresh.hover()
             fresh.locator(".edit-btn").click()
-            edit_input = page.locator(".task textarea.edit")
-            edit_input.wait_for(timeout=3000)
-            check("pencil opens inline editor",
+            page.locator("#task-modal").wait_for(state="visible", timeout=3000)
+            check("pencil opens the edit modal",
+                  page.locator("#task-modal-title").text_content() == "Edit task"
+                  and page.locator("#task-add").inner_text() == "Save",
+                  (page.locator("#task-modal-title").text_content(),
+                   page.locator("#task-add").inner_text()))
+            edit_input = page.locator("#task-text")
+            check("edit modal is prefilled with the card text",
                   edit_input.input_value() == "Fresh task from UI",
                   edit_input.input_value())
-            check("edit textarea has no length cap",
+            check("edit field has no length cap",
                   edit_input.evaluate("el => el.maxLength") == -1,
                   edit_input.evaluate("el => el.maxLength"))
             edit_input.press("Escape")
             check("Escape cancels edit",
-                  page.locator(".task textarea.edit").count() == 0
+                  page.locator("#task-modal").is_hidden()
                   and page.locator(".task", has_text="Fresh task from UI").count() == 1)
             fresh = page.locator(".task", has_text="Fresh task from UI")
             fresh.hover()
             fresh.locator(".edit-btn").click()
-            page.locator(".task textarea.edit").fill("Fresh task from UI v2")
-            page.locator(".task textarea.edit").press("Enter")
-            check("Enter saves edit to file", wait_file(project1_dir, "Fresh task from UI v2"))
+            page.locator("#task-modal").wait_for(state="visible")
+            page.locator("#task-text").fill("Fresh task from UI v2")
+            page.locator("#task-add").click()
+            check("Save writes the edit to file", wait_file(project1_dir, "Fresh task from UI v2"))
             try:
                 page.locator(".task", has_text="Fresh task from UI v2").wait_for(timeout=4000)
                 edited_ui = True
@@ -744,8 +751,8 @@ def main():
             long_card = page.locator(".task", has_text=long_text[:30])
             long_card.hover()
             long_card.locator(".edit-btn").click()
-            long_ta = page.locator(".task textarea.edit")
-            long_ta.wait_for(timeout=3000)
+            page.locator("#task-modal").wait_for(state="visible")
+            long_ta = page.locator("#task-text")
             box = long_ta.bounding_box()
             check("edit field grows to fit long text",
                   box and box["height"] > 40, box and box["height"])
@@ -802,24 +809,24 @@ def main():
             except Exception as e:
                 check("board updates after the lock drops", False, e)
 
-            # 20. an external update must not wipe an open editor
+            # 20. an external update must not wipe an open edit modal
             edit_card = page.locator(".task", has_text="Fresh task from UI").first
             edit_card.hover()
             edit_card.locator(".edit-btn").click()
-            ta = page.locator("textarea.edit")
-            ta.wait_for(timeout=3000)
+            page.locator("#task-modal").wait_for(state="visible", timeout=3000)
+            ta = page.locator("#task-text")
             ta.fill("набранный текст не должен исчезнуть")
             txt = read_todo(project1_dir)
             write_todo(project1_dir, txt.replace(
                 "## Backlog\n", "## Backlog\n- during edit @low\n", 1))
             time.sleep(1.0)
-            still_there = (page.locator("textarea.edit").count() == 1
-                           and page.locator("textarea.edit").input_value()
+            still_there = (page.locator("#task-modal").is_visible()
+                           and ta.input_value()
                            == "набранный текст не должен исчезнуть")
-            check("external update keeps the open editor intact", still_there)
+            check("external update keeps the open edit modal intact", still_there)
             ta.press("Escape")
             time.sleep(0.5)
-            check("queued update applies after editor closes",
+            check("queued update applies after the modal closes",
                   page.locator(".task", has_text="during edit").count() == 1)
 
             # 21. search field present; the match count sits inside the
