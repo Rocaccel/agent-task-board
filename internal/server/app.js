@@ -33,6 +33,7 @@
   const taskModal = $('#task-modal');
   const taskForm = $('#task-form');
   const taskText = $('#task-text');
+  const taskChips = $('#task-chips');
   const settingsModal = $('#settings-modal');
 
   let tabs = [];
@@ -411,6 +412,7 @@
   function openTaskModal(section) {
     addSection = section;
     taskText.value = '';
+    syncTaskChips();
     openModal(taskModal, taskText);
     fitTaskText();
   }
@@ -874,8 +876,79 @@
     taskText.style.overflowY = taskText.scrollHeight + border > height ? 'auto' : 'hidden';
   }
 
-  taskText.addEventListener('input', fitTaskText);
+  taskText.addEventListener('input', () => {
+    fitTaskText();
+    syncTaskChips();
+  });
   window.addEventListener('resize', fitTaskText);
+
+  // The chips under the field write the tags the server already parses: one
+  // priority tag and the repeat tag @loop. The text stays the only source of
+  // truth, so a tag typed by hand lights its chip too. Clicking an active
+  // chip removes the tag; a priority chip replaces the previous one.
+  // The patterns mirror internal/todo: a tag starts after a space or tab and
+  // ends before one, and @loop must not continue with a word character.
+  const prioRe = /(^|[ \t])@(high|mid|medium|low)(?=[ \t]|$)/i;
+  const loopRe = /(^|[ \t])@loop(?![\w-])/i;
+
+  function currentPrio(text) {
+    const m = text.match(prioRe);
+    if (!m) return '';
+    const kind = m[2].toLowerCase();
+    return kind === 'medium' ? 'mid' : kind;
+  }
+
+  // Remove every match plus one adjacent separator, so the words around a
+  // dropped tag keep a single space and the rest of the text stays untouched.
+  function dropTag(text, re) {
+    let out = text;
+    for (;;) {
+      const m = out.match(re);
+      if (!m) return out.trim();
+      const start = m.index + (m[1] ? 1 : 0);
+      let end = m.index + m[0].length;
+      if (out[end] === ' ' || out[end] === '\t') end++;
+      out = out.slice(0, start) + out.slice(end);
+    }
+  }
+
+  function withTag(text, tag) {
+    const base = text.trim();
+    return base ? base + ' ' + tag : tag;
+  }
+
+  function syncTaskChips() {
+    const text = taskText.value;
+    const prio = currentPrio(text);
+    taskChips.querySelectorAll('.chip[data-prio]').forEach((chip) => {
+      chip.setAttribute('aria-pressed', String(chip.dataset.prio === prio));
+    });
+    taskChips.querySelector('.chip[data-loop]')
+      .setAttribute('aria-pressed', String(loopRe.test(text)));
+  }
+
+  taskChips.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    let text = taskText.value.trim();
+    if (chip.dataset.prio) {
+      const kind = chip.dataset.prio;
+      const active = currentPrio(text) === kind;
+      text = dropTag(text, prioRe);
+      if (!active) text = withTag(text, '@' + kind);
+    } else if (chip.dataset.loop !== undefined) {
+      const active = loopRe.test(text);
+      text = dropTag(text, loopRe);
+      if (!active) text = withTag(text, '@loop');
+    } else {
+      return;
+    }
+    taskText.value = text;
+    syncTaskChips();
+    fitTaskText();
+    taskText.focus();
+    taskText.setSelectionRange(text.length, text.length);
+  });
 
   // One click handler for the board: header buttons first ("+" opens the
   // add-task modal, "⇅" sorts the column by priority, "✕" on Done clears

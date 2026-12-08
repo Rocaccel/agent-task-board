@@ -66,6 +66,12 @@
     <form id="task-form">
       <textarea id="task-text" placeholder="Task text" rows="3"
                 spellcheck="false" autocomplete="off"></textarea>
+      <div id="task-chips" class="tag-chips" role="group" aria-label="Task tags">
+        <button type="button" class="chip" data-prio="high" title="@high" aria-pressed="false">High</button>
+        <button type="button" class="chip" data-prio="mid" title="@mid" aria-pressed="false">Mid</button>
+        <button type="button" class="chip" data-prio="low" title="@low" aria-pressed="false">Low</button>
+        <button type="button" class="chip" data-loop title="@loop" aria-pressed="false">Repeat</button>
+      </div>
       <div class="actions">
         <button id="task-add" type="submit">Add</button>
         <button id="task-cancel" type="button" class="ghost">Cancel</button>

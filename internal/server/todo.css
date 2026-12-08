@@ -772,6 +772,23 @@ button:hover { filter: brightness(1.1); }
 #task-text::placeholder { color: var(--muted); }
 #task-text:focus { outline: none; border-color: var(--accent); }
 
+.tag-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  padding: 3px 10px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.chip:hover { filter: none; color: var(--text); border-color: var(--muted); }
+.chip[aria-pressed="true"] {
+  background: rgba(79, 140, 255, .15);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .actions { display: flex; gap: 8px; justify-content: flex-end; }
 #projects-create { margin-right: auto; }
 .ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }

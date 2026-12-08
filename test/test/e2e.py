@@ -568,6 +568,48 @@ def main():
             check("multiline add collapses the line break",
                   wait_file(project1_dir, "- First line Second line"))
 
+            # 10c. tag chips: one click writes a priority tag or @loop; the
+            # text stays the source of truth, so typed tags light their chip
+            add_btn.click()
+            check("add-task modal shows tag chips",
+                  page.locator("#task-chips .chip").count() == 4
+                  and page.locator("#task-chips").is_visible())
+            form.fill("Chip task")
+            page.locator('.chip[data-prio="high"]').click()
+            check("High chip appends @high",
+                  form.input_value() == "Chip task @high", form.input_value())
+            check("active chip is pressed",
+                  page.locator('.chip[data-prio="high"]').get_attribute("aria-pressed") == "true")
+            page.locator('.chip[data-prio="mid"]').click()
+            check("priority chips are exclusive",
+                  form.input_value() == "Chip task @mid", form.input_value())
+            page.locator('.chip[data-prio="mid"]').click()
+            check("second click removes the priority tag",
+                  form.input_value() == "Chip task", form.input_value())
+            page.locator('.chip[data-loop]').click()
+            check("Repeat chip appends @loop",
+                  form.input_value() == "Chip task @loop", form.input_value())
+            page.locator('.chip[data-loop]').click()
+            check("second click removes @loop",
+                  form.input_value() == "Chip task", form.input_value())
+            form.fill("Typed @low")
+            check("typed tag lights its chip",
+                  page.locator('.chip[data-prio="low"]').get_attribute("aria-pressed") == "true")
+            form.fill("@high @low keep spacing")
+            page.locator('.chip[data-prio="low"]').click()
+            check("priority chip keeps one tag",
+                  form.input_value() == "keep spacing @low", form.input_value())
+            form.fill("Typed @low")
+            page.locator('.chip[data-prio="high"]').click()
+            page.locator('.chip[data-loop]').click()
+            page.click("#task-add")
+            check("chips add their tags to the file",
+                  wait_file(project1_dir, "- Typed @high @loop"))
+            add_btn.click()
+            check("chips reset when the modal opens",
+                  page.locator('#task-chips .chip[aria-pressed="true"]').count() == 0)
+            page.click("#task-cancel")
+
             # 11. delete button removes the task from file and board;
             # the card is created through the modal's Add button here
             add_btn.click()
