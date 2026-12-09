@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+### Fixed
+- **app.Shutdown**: now treats a nil context like `context.Background()` instead of panicking when there is an active connection. Added regression test that opens a raw TCP connection without sending a request to force the server to enter its shutdown polling loop.
+
 ### Added
 - Версия 0.9.0.
 - Версия 0.8.49.

@@ -65,6 +65,57 @@ func TestAppStartShutdown(t *testing.T) {
 	}
 }
 
+// TestShutdownNilContext keeps one raw connection open so Shutdown must
+// enter its polling loop, then shuts down with a nil context. Before the
+// fix this panicked: net/http Server.Shutdown calls ctx.Done() on the nil
+// interface while an active connection keeps closeIdleConns false.
+func TestShutdownNilContext(t *testing.T) {
+	base := t.TempDir()
+
+	probe, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("probe listen: %v", err)
+	}
+	port := probe.Addr().(*net.TCPAddr).Port
+	_ = probe.Close()
+
+	app, err := New(Options{Port: port, BaseDir: base})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	if _, err := app.Start(); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	t.Cleanup(func() { _ = app.Shutdown(nil) })
+
+	// Dial without sending a request: the server holds the conn as active
+	// while it waits for the first byte.
+	addr := strings.TrimSuffix(strings.TrimPrefix(app.URL(), "http://"), "/")
+	conn, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	time.Sleep(100 * time.Millisecond) // let the server accept the conn
+
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		_ = conn.Close()
+	}()
+
+	// While the conn is active, Shutdown must poll until it closes. If the
+	// server never accepted the conn, Shutdown would return at the first
+	// idle check without entering the loop; the elapsed guard catches that
+	// false pass.
+	start := time.Now()
+	if err := app.Shutdown(nil); err != nil {
+		t.Fatalf("Shutdown(nil): %v", err)
+	}
+	if elapsed := time.Since(start); elapsed < 90*time.Millisecond {
+		t.Fatalf("Shutdown returned in %v without waiting for the active conn; fix path not exercised", elapsed)
+	}
+}
+
 // TestResolvePort applies flag > env > config > default.
 func TestResolvePort(t *testing.T) {
 	cfg := config.Load()
