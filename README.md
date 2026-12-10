@@ -51,7 +51,7 @@ POSIX: `scripts/start-server.sh`, `scripts/restart-server.sh`
 
 ## Поведение
 
-- Сервер держит данные в `TODO.md` внутри папок проектов под `~/.task-board/` (или под `TODO_BASE_DIR`).
+- Сервер держит данные в `TODO.md` внутри папок проектов под `~/agent-task-board/` (или под `TODO_BASE_DIR`).
 - При старте сервер сам создаёт проект `global`.
 - Доска получает обновления по SSE из `/events?project=...`.
 - Сервер хранит настройки в `~/.task-board/config.json`.
