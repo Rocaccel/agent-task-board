@@ -14,6 +14,7 @@ The board shows tasks from a plain `TODO.md` file in the browser. Tasks live in 
 ![Agent Task Board](images/board.png)
 
 </div>
+
 ## Build
 
 ```powershell
