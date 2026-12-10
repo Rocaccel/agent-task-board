@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Rocaccel/agent-task-board-go/internal/autostart"
 	"github.com/Rocaccel/agent-task-board-go/internal/config"
 )
 
@@ -51,6 +52,15 @@ func New(opts Options) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Sync autostart status
+	mgr := autostart.NewManager("TaskBoard", "Task Board")
+	if s.autoStart {
+		exe, _ := os.Executable()
+		_ = mgr.Enable(exe, "--consoleless")
+	} else {
+		_ = mgr.Disable()
+	}
+
 	lanAccessGlobal = s.lanAccess
 	s.ensureGlobalProject()
 

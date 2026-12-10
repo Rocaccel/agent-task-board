@@ -98,6 +98,15 @@ func (s *Store) LanAccess() bool {
 	return v
 }
 
+// AutoStart reports the auto-start setting.
+func (s *Store) AutoStart() bool {
+	v, ok := s.raw["autoStart"].(bool)
+	if !ok {
+		return false
+	}
+	return v
+}
+
 // Pin returns the configured 4-digit PIN, or "0000" when unset or invalid.
 func (s *Store) Pin() string {
 	pin, ok := s.string("pin")

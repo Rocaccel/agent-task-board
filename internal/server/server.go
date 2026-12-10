@@ -80,6 +80,7 @@ type startup struct {
 	portFromCli   bool
 	portFromCfg   int
 	lanAccess     bool
+	autoStart     bool
 	version       string
 	currentPin    string
 	sessionSecret string
@@ -112,6 +113,7 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 	}
 
 	lanAccess := cfg.LanAccess() || cliLan
+	autoStart := cfg.AutoStart()
 	currentPin := cfg.Pin()
 	sessionSecret := cfg.SessionSecret()
 	if sessionSecret == "" {
@@ -126,6 +128,7 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 		portFromCli:   portFromCli,
 		portFromCfg:   portFromCfg,
 		lanAccess:     lanAccess,
+		autoStart:     autoStart,
 		version:       version,
 		currentPin:    currentPin,
 		sessionSecret: sessionSecret,

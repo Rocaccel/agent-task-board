@@ -461,6 +461,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			return sendJSON(w, 200, map[string]any{
 				"baseDir":     s.baseDir,
 				"lanAccess":   s.lanAccess,
+				"autoStart":   s.autoStart,
 				"pin":         gate.currentPin(),
 				"port":        s.port,
 				"savedPort":   savedPort,
@@ -503,6 +504,13 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				}
 				lanAccess = v.(bool)
 			}
+			autoStart := s.cfg.AutoStart()
+			if v, ok := body["autoStart"]; ok {
+				if _, isBool := v.(bool); !isBool {
+					return &httpError{400, "autoStart must be true or false"}
+				}
+				autoStart = v.(bool)
+			}
 			pin := gate.currentPin()
 			if raw, ok := body["pin"]; ok {
 				v, isString := raw.(string)
@@ -541,7 +549,8 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			_ = os.Remove(probe)
 			next := map[string]any{
 				"baseDir":       absDir,
-				"lanAccess":     lanAccess,
+				"lanAccess":       lanAccess,
+				"autoStart":       autoStart,
 				"pin":           pin,
 				"sessionSecret": s.sessionSecret,
 			}
@@ -556,6 +565,7 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 				s.portFromCfg = port
 			}
 			restartRequired := absDir != s.baseDir || lanAccess != s.lanAccess ||
+				autoStart != s.autoStart ||
 				(port != s.port && !s.portLocked())
 			return sendJSON(w, 200, map[string]any{
 				"baseDir":         absDir,
