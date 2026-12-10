@@ -1,7 +1,3 @@
-// Package server — file watcher for TODO.md changes.
-//
-// fsnotify watches each open project folder and debounces edits before
-// broadcasting the new board to attached SSE clients.
 
 package server
 
@@ -14,8 +10,6 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
-// debounceWait returns the trailing delay for a burst, capped at 250 ms past
-// its first event: max(0, min(80, 250 - elapsed)).
 func debounceWait(elapsed int64) time.Duration {
 	wait := int64(sseDebounceMax) - elapsed
 	if wait > sseDebounceMS {
@@ -27,8 +21,6 @@ func debounceWait(elapsed int64) time.Duration {
 	return time.Duration(wait) * time.Millisecond
 }
 
-// startWatch arms an fsnotify watcher on a folder. Drive roots are never
-// watched: they fire on every disk write.
 func startWatch(folder string, st *folderState) {
 	if filepath.Clean(folder) == filepath.VolumeName(folder)+string(filepath.Separator) {
 		return
@@ -76,8 +68,6 @@ func startWatch(folder string, st *folderState) {
 				if !ok {
 					return
 				}
-				// Close the dead watcher so its goroutine and OS handle do not
-				// linger while the retry arms a fresh one.
 				_ = watcher.Close()
 				st.mu.Lock()
 				if st.watcher != nil && st.watcher.watcher == watcher {
@@ -91,7 +81,6 @@ func startWatch(folder string, st *folderState) {
 	}()
 }
 
-// retryWatch re-arms a dead watcher a few times while clients remain.
 func retryWatch(folder string, st *folderState, err error) {
 	st.mu.Lock()
 	clients := len(st.clients)
@@ -115,13 +104,10 @@ func retryWatch(folder string, st *folderState, err error) {
 	st.mu.Unlock()
 }
 
-// notifyIfChanged re-reads the file and broadcasts when content changed.
 func notifyIfChanged(folder string, st *folderState) {
 	if lookupFolder(folder) != st {
 		return // released while the event was queued
 	}
-	// Sequence guard: if a newer read starts while this one is in flight, the
-	// older snapshot must not overwrite lastContent or push a stale board.
 	st.mu.Lock()
 	st.notifySeq++
 	seq := st.notifySeq

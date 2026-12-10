@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// stubShortcutCreator replaces the real creator and restores it after the
-// test, so tests never write to the developer's desktop.
 func stubShortcutCreator(t *testing.T, path string) *string {
 	t.Helper()
 	orig := createDesktopShortcut
@@ -28,8 +26,6 @@ func shortcutRequest(method, remoteAddr string) *http.Request {
 	return req
 }
 
-// A loopback POST creates the shortcut for the board address the client
-// used to reach this server.
 func TestDesktopShortcutCreatesForLoopback(t *testing.T) {
 	gotURL := stubShortcutCreator(t, `C:\Users\test\Desktop\Task Board.lnk`)
 	s := &startup{port: 3000}
@@ -48,8 +44,6 @@ func TestDesktopShortcutCreatesForLoopback(t *testing.T) {
 	}
 }
 
-// The shortcut lands on the server machine's desktop, so a remote client
-// must be refused before the creator runs.
 func TestDesktopShortcutRejectsRemote(t *testing.T) {
 	gotURL := stubShortcutCreator(t, "unused")
 	s := &startup{port: 3000}
@@ -65,7 +59,6 @@ func TestDesktopShortcutRejectsRemote(t *testing.T) {
 	}
 }
 
-// A non-POST request is refused without creating anything.
 func TestDesktopShortcutRejectsNonPost(t *testing.T) {
 	gotURL := stubShortcutCreator(t, "unused")
 	s := &startup{port: 3000}
@@ -81,7 +74,6 @@ func TestDesktopShortcutRejectsNonPost(t *testing.T) {
 	}
 }
 
-// reg.exe output carries the value after REG_SZ, spaces included.
 func TestParseRegistryString(t *testing.T) {
 	out := "\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http\\UserChoice\r\n    ProgId    REG_SZ    MSEdgeHTM\r\n"
 	if got := parseRegistryString([]byte(out)); got != "MSEdgeHTM" {
@@ -97,7 +89,6 @@ func TestParseRegistryString(t *testing.T) {
 	}
 }
 
-// The open command names the default browser executable, quoted or not.
 func TestExeFromOpenCommand(t *testing.T) {
 	cases := map[string]string{
 		`"C:\Program Files\Browser\browser.exe" --single-argument %1`: `C:\Program Files\Browser\browser.exe`,
@@ -112,7 +103,6 @@ func TestExeFromOpenCommand(t *testing.T) {
 	}
 }
 
-// A .desktop Exec line names the default browser executable first.
 func TestExeFromDesktopEntry(t *testing.T) {
 	content := "[Desktop Entry]\nExec=\"/opt/my browser/browser\" --app=%U\n"
 	if got := exeFromDesktopEntry(content); got != "/opt/my browser/browser" {

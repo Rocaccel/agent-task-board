@@ -1,5 +1,3 @@
-// Package todo implements the Task Board domain: TODO.md parsing, task
-// actions, board building and the atomic read-modify-write transaction.
 package todo
 
 import (
@@ -15,18 +13,14 @@ import (
 	"strings"
 )
 
-// FileNames is the only board file name.
 var FileNames = []string{"TODO.md"}
 
-// CanonicalSections is the canonical column order.
 var CanonicalSections = []string{"Backlog", "In Progress", "Done", "Stash"}
 
 const canonicalText = "# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Stash\n"
 
-// CanonicalText is the initial content of a new project.
 func CanonicalText() string { return canonicalText }
 
-// HTTPError is a domain error carrying the status the HTTP layer must send.
 type HTTPError struct {
 	Status  int
 	Message string
@@ -34,28 +28,23 @@ type HTTPError struct {
 
 func (e *HTTPError) Error() string { return e.Message }
 
-// StatusCode returns the HTTP status code for error inspection.
 func (e *HTTPError) StatusCode() int { return e.Status }
 
-// Errorf builds an HTTPError with a formatted message.
 func Errorf(status int, format string, args ...any) *HTTPError {
 	return &HTTPError{Status: status, Message: fmt.Sprintf(format, args...)}
 }
 
-// Section is one "## name" column.
 type Section struct {
 	Name  string
 	Lines []string
 }
 
-// Doc is a parsed TODO.md: text before the first heading, then sections.
 type Doc struct {
 	EOL      string
 	Preamble []string
 	Sections []*Section
 }
 
-// Board is the JSON payload served by GET /api/board and pushed over SSE.
 type Board struct {
 	Folder   string         `json:"folder"`
 	Exists   bool           `json:"exists"`
@@ -63,13 +52,11 @@ type Board struct {
 	Sections []BoardSection `json:"sections"`
 }
 
-// BoardSection is one column in the board payload.
 type BoardSection struct {
 	Name  string      `json:"name"`
 	Tasks []BoardTask `json:"tasks"`
 }
 
-// BoardTask is one card in the board payload.
 type BoardTask struct {
 	Index int      `json:"index"`
 	Text  string   `json:"text"`
@@ -77,14 +64,11 @@ type BoardTask struct {
 	Tags  []string `json:"tags"`
 }
 
-// TodoPath returns the board file of a project folder.
 func TodoPath(folder string) string {
 	return filepath.Join(folder, FileNames[0])
 }
 
-// ---------- TODO.md parsing ----------
 
-// parseHeading matches a line starting with "## " and returns the section name.
 func parseHeading(line string) (string, bool) {
 	if !strings.HasPrefix(line, "## ") {
 		return "", false
@@ -96,7 +80,6 @@ func parseHeading(line string) (string, bool) {
 	return name, true
 }
 
-// parseTask matches a task line "- [x] text" or "- text". Returns head and text.
 func parseTask(line string) (head, text string, ok bool) {
 	r := []rune(line)
 	i := 0
@@ -114,7 +97,6 @@ func parseTask(line string) (head, text string, ok bool) {
 		return "", "", false
 	}
 	headEnd := j
-	// Optional checkbox: "[", one of space/x/X, "]", then whitespace.
 	if j+2 < len(r) && r[j] == '[' &&
 		(r[j+1] == ' ' || r[j+1] == 'x' || r[j+1] == 'X') && r[j+2] == ']' {
 		k := j + 3
@@ -129,7 +111,6 @@ func parseTask(line string) (head, text string, ok bool) {
 	return string(r[:j]), strings.TrimSpace(string(r[headEnd:])), true
 }
 
-// splitLines splits on \n or \r\n.
 func splitLines(content string) ([]string, string) {
 	eol := "\n"
 	if strings.Contains(content, "\r\n") {
@@ -142,7 +123,6 @@ func splitLines(content string) ([]string, string) {
 	return lines, eol
 }
 
-// Parse splits TODO.md into preamble and sections.
 func Parse(content string) *Doc {
 	lines, eol := splitLines(content)
 	doc := &Doc{EOL: eol, Preamble: []string{}, Sections: []*Section{}}
@@ -175,7 +155,6 @@ func Parse(content string) *Doc {
 	return doc
 }
 
-// TasksOf returns the line indexes holding tasks in a section.
 func TasksOf(s *Section) []int {
 	out := []int{}
 	for i, line := range s.Lines {
@@ -186,13 +165,11 @@ func TasksOf(s *Section) []int {
 	return out
 }
 
-// TaskText returns the task text of a line, or "" when it is not a task.
 func TaskText(line string) string {
 	_, text, _ := parseTask(line)
 	return text
 }
 
-// PlainTask normalizes a task line to "- text" and drops a legacy checkbox.
 func PlainTask(line string) string {
 	head, text, ok := parseTask(line)
 	if !ok {
@@ -201,7 +178,6 @@ func PlainTask(line string) string {
 	return head + text
 }
 
-// ExtractTags returns every @tag in the text.
 func ExtractTags(text string) []string {
 	out := []string{}
 	r := []rune(text)
@@ -224,13 +200,11 @@ func isTagChar(r rune) bool {
 	return r == ':' || isTagCore(r)
 }
 
-// isTagCore is the tag alphabet without ':': word characters and '-'.
 func isTagCore(r rune) bool {
 	return r == '_' || r == '-' ||
 		(r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
 }
 
-// FindSection resolves a section name case-insensitively.
 func FindSection(doc *Doc, name string) *Section {
 	want := strings.ToLower(strings.TrimSpace(name))
 	if want == "" {
@@ -244,7 +218,6 @@ func FindSection(doc *Doc, name string) *Section {
 	return nil
 }
 
-// ---------- Priority ----------
 
 type prioMatch struct {
 	Start int
@@ -252,7 +225,6 @@ type prioMatch struct {
 	Kind  string
 }
 
-// findPrio matches @(high|mid|medium|low) at a word boundary.
 func findPrio(text string) *prioMatch {
 	r := []rune(text)
 	for i := 0; i < len(r); i++ {
@@ -280,7 +252,6 @@ func findPrio(text string) *prioMatch {
 	return nil
 }
 
-// PrioRank ranks a task: high 0, mid 1, low 2, none 3.
 func PrioRank(text string) int {
 	m := findPrio(text)
 	if m == nil {
@@ -296,7 +267,6 @@ func PrioRank(text string) int {
 	}
 }
 
-// CyclePrio walks none -> @low -> @mid -> @high -> none.
 func CyclePrio(text string) string {
 	m := findPrio(text)
 	next := "low"
@@ -330,7 +300,6 @@ func CyclePrio(text string) string {
 	return "@" + next
 }
 
-// SortSectionByPriority orders task lines by priority, stable within a rank.
 func SortSectionByPriority(sec *Section) {
 	positions := TasksOf(sec)
 	texts := make([]string, len(positions))
@@ -353,9 +322,7 @@ func SortSectionByPriority(sec *Section) {
 	}
 }
 
-// ---------- Sections ----------
 
-// AddSection inserts a missing section and returns it.
 func AddSection(doc *Doc, name string) *Section {
 	canon := make([]string, len(CanonicalSections))
 	for i, s := range CanonicalSections {
@@ -393,7 +360,6 @@ func indexOf(items []string, want string) int {
 	return -1
 }
 
-// InsertLineFor returns the line index for a task of the given ordinal.
 func InsertLineFor(section *Section, ordinal int, tasks []int) int {
 	if ordinal < len(tasks) {
 		return tasks[ordinal]
@@ -409,9 +375,7 @@ func InsertLineFor(section *Section, ordinal int, tasks []int) int {
 	return 0
 }
 
-// ---------- Serialization ----------
 
-// Serialize renders a document back to text.
 func Serialize(doc *Doc) string {
 	out := make([]string, 0, len(doc.Preamble)+len(doc.Sections)*2)
 	out = append(out, doc.Preamble...)
@@ -426,7 +390,6 @@ func Serialize(doc *Doc) string {
 	return text
 }
 
-// RevOf hashes the file content the client last saw.
 func RevOf(content *string) string {
 	body := ""
 	if content != nil {
@@ -436,8 +399,6 @@ func RevOf(content *string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// BuildBoard turns file content into the JSON board. A nil content means the
-// file does not exist.
 func BuildBoard(folder string, content *string) *Board {
 	exists := content != nil
 	doc := &Doc{EOL: "\n", Preamble: []string{}, Sections: []*Section{}}
@@ -466,9 +427,7 @@ func BuildBoard(folder string, content *string) *Board {
 	return board
 }
 
-// ---------- File IO ----------
 
-// ReadTodo reads the board file; nil means ENOENT.
 func ReadTodo(folder string) (*string, error) {
 	data, err := os.ReadFile(TodoPath(folder))
 	if err != nil {
@@ -481,7 +440,6 @@ func ReadTodo(folder string) (*string, error) {
 	return &text, nil
 }
 
-// ReadBoard reads the file and builds the board payload.
 func ReadBoard(folder string) (*Board, error) {
 	content, err := ReadTodo(folder)
 	if err != nil {
@@ -490,7 +448,6 @@ func ReadBoard(folder string) (*Board, error) {
 	return BuildBoard(folder, content), nil
 }
 
-// WriteAtomic writes through a temp file and renames it into place.
 func WriteAtomic(filePath, text string) error {
 	tmp := filePath + ".tmp"
 	if err := os.WriteFile(tmp, []byte(text), 0o666); err != nil {
@@ -499,10 +456,7 @@ func WriteAtomic(filePath, text string) error {
 	return os.Rename(tmp, filePath)
 }
 
-// ---------- Mutation ----------
 
-// Mutate applies one action to a project's TODO.md and returns the new text
-// and board.
 func Mutate(folder string, body map[string]any) (string, *Board, error) {
 	filePath := TodoPath(folder)
 	content, err := ReadTodo(folder)
@@ -510,7 +464,6 @@ func Mutate(folder string, body map[string]any) (string, *Board, error) {
 		return "", nil, err
 	}
 
-	// Stale-board check via rev.
 	if revValue, ok := body["rev"].(string); ok && revValue != "" {
 		if RevOf(content) != revValue {
 			return "", nil, Errorf(409, "stale board")
@@ -600,7 +553,6 @@ func RequireSectionName(value any, field string) (string, error) {
 	return name, nil
 }
 
-// ApplyAction mutates the parsed document.
 func ApplyAction(doc *Doc, body map[string]any) error {
 	actionValue, ok := body["action"].(string)
 	if !ok {
@@ -747,8 +699,6 @@ func insertLine(sec *Section, at int, line string) {
 	sec.Lines[at] = line
 }
 
-// hasLoopTag matches /@loop(?![\w-])/i: the tag must not continue with a word
-// character or a dash.
 func hasLoopTag(text string) bool {
 	r := []rune(text)
 	for i := 0; i < len(r); i++ {
@@ -765,13 +715,10 @@ func hasLoopTag(text string) bool {
 	return false
 }
 
-// isWordOrDash stops the @loop lookahead (`(?![\w-])`): a word character or a
-// dash right after "@loop" means it is a different tag.
 func isWordOrDash(r rune) bool {
 	return isTagCore(r)
 }
 
-// StripSysTags removes legacy @created/@edited markers and collapses spaces.
 func StripSysTags(text string) string {
 	r := []rune(text)
 	var b strings.Builder

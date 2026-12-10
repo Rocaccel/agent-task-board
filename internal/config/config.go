@@ -1,5 +1,3 @@
-// Package config reads and writes the user settings file
-// (~/.task-board/config.json) and resolves the startup settings.
 package config
 
 import (
@@ -14,8 +12,6 @@ import (
 	"strings"
 )
 
-// Store is the user settings file. The raw map keeps unknown keys so a save
-// does not drop settings another version wrote.
 type Store struct {
 	Dir  string
 	File string
@@ -23,7 +19,6 @@ type Store struct {
 	home string
 }
 
-// Load reads the settings file. A missing or broken file is an empty config.
 func Load() *Store {
 	home, _ := os.UserHomeDir()
 	dir := filepath.Join(home, ".task-board")
@@ -41,10 +36,8 @@ func Load() *Store {
 	return s
 }
 
-// Raw returns the loaded settings (read-only).
 func (s *Store) Raw() map[string]any { return s.raw }
 
-// Home is the user home directory used for %USERPROFILE%.
 func (s *Store) Home() string { return s.home }
 
 func (s *Store) string(key string) (string, bool) {
@@ -56,8 +49,6 @@ func (s *Store) string(key string) (string, bool) {
 	return str, ok
 }
 
-// BaseDir resolves the board folder: TODO_BASE_DIR, then the saved value,
-// then %USERPROFILE%/agent-task-board.
 func (s *Store) BaseDir(envDir string) string {
 	if envDir != "" {
 		abs, err := filepath.Abs(envDir)
@@ -82,14 +73,10 @@ func (s *Store) expand(p string) string {
 	return userProfile.ReplaceAllString(p, s.home)
 }
 
-// Expand replaces every %USERPROFILE% placeholder in p with the home
-// directory. Exported for the server's baseDir resolution.
 func (s *Store) Expand(p string) string {
 	return s.expand(p)
 }
 
-// LanAccess reports the LAN setting. When the key is unset the default is
-// true (LAN access enabled). Only an explicit false disables it.
 func (s *Store) LanAccess() bool {
 	v, ok := s.raw["lanAccess"].(bool)
 	if !ok {
@@ -98,7 +85,6 @@ func (s *Store) LanAccess() bool {
 	return v
 }
 
-// AutoStart reports the auto-start setting.
 func (s *Store) AutoStart() bool {
 	v, ok := s.raw["autoStart"].(bool)
 	if !ok {
@@ -107,7 +93,6 @@ func (s *Store) AutoStart() bool {
 	return v
 }
 
-// Pin returns the configured 4-digit PIN, or "0000" when unset or invalid.
 func (s *Store) Pin() string {
 	pin, ok := s.string("pin")
 	if !ok {
@@ -120,7 +105,6 @@ func (s *Store) Pin() string {
 	return pin
 }
 
-// IsFourDigits reports whether s is exactly four ASCII digits (a PIN shape).
 func IsFourDigits(s string) bool {
 	if len(s) != 4 {
 		return false
@@ -133,7 +117,6 @@ func IsFourDigits(s string) bool {
 	return true
 }
 
-// SessionSecret returns a valid saved secret, or "" when absent.
 func (s *Store) SessionSecret() string {
 	secret, ok := s.string("sessionSecret")
 	if !ok || len(secret) != 64 {
@@ -148,7 +131,6 @@ func (s *Store) SessionSecret() string {
 	return secret
 }
 
-// ParsePort parses a port value: integer in 1..65535, otherwise 0.
 func ParsePort(value any) int {
 	var n float64
 	switch x := value.(type) {
@@ -180,10 +162,8 @@ func ParsePort(value any) int {
 	return int(n)
 }
 
-// The canonical key order keeps config.json stable across saves.
 var knownKeys = []string{"baseDir", "lanAccess", "pin", "port", "sessionSecret"}
 
-// Save merges the given keys into the settings file.
 func (s *Store) Save(next map[string]any) error {
 	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
 		return err
@@ -258,7 +238,6 @@ func contains(items []string, want string) bool {
 	return false
 }
 
-// marshalJSON encodes a value without HTML escaping, like JSON.stringify.
 func marshalJSON(v any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

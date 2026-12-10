@@ -10,11 +10,6 @@ import (
 	"github.com/Rocaccel/agent-task-board-go/internal/config"
 )
 
-// TestConfigSaveWithoutLanAccessKeepsSavedValue covers a settings save that
-// omits lanAccess (the System tab's restart save sends no LAN field) after
-// the user already saved lanAccess=false. The running server still reports
-// true until the restart applies the change, so an omitted field must keep
-// the saved config value instead of overwriting it with the running one.
 func TestConfigSaveWithoutLanAccessKeepsSavedValue(t *testing.T) {
 	projects := t.TempDir()
 	cfgDir := t.TempDir()
@@ -54,8 +49,6 @@ func TestConfigSaveWithoutLanAccessKeepsSavedValue(t *testing.T) {
 		return out
 	}
 
-	// The user unchecks LAN access and saves. The change is pending until
-	// the server restarts, so the running value stays true for now.
 	saved := post(map[string]any{"baseDir": projects, "lanAccess": false})
 	if saved["lanAccess"] != false {
 		t.Fatalf("first save: got lanAccess=%v, want false", saved["lanAccess"])
@@ -64,8 +57,6 @@ func TestConfigSaveWithoutLanAccessKeepsSavedValue(t *testing.T) {
 		t.Fatalf("saved config: got lanAccess=%v, want false", store.LanAccess())
 	}
 
-	// A later save without the LAN field (for example the restart button
-	// saving from the System tab) must not revert the saved false.
 	again := post(map[string]any{"baseDir": projects})
 	if again["lanAccess"] != false {
 		t.Errorf("save without lanAccess: got lanAccess=%v, want saved false", again["lanAccess"])

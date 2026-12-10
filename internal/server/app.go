@@ -1,4 +1,3 @@
-// Package server — application lifecycle: build, listen, shut down.
 package server
 
 import (
@@ -17,7 +16,6 @@ import (
 	"github.com/Rocaccel/agent-task-board-go/internal/config"
 )
 
-// Options overrides the saved settings for a new App.
 type Options struct {
 	Port       int
 	BaseDir    string
@@ -26,12 +24,8 @@ type Options struct {
 	Consoleless bool
 }
 
-// openBrowserFn allows tests to replace the browser opener. It is set to
-// openBrowser in normal use.
 var openBrowserFn = openBrowser
 
-// App is one board server instance. A process runs one App: the package
-// keeps process-wide state for watchers, SSE clients and the boot ID.
 type App struct {
 	startup *startup
 	server  *http.Server
@@ -42,8 +36,6 @@ type App struct {
 	done     chan struct{}
 }
 
-// New resolves the settings and builds the routes. It does not listen yet:
-// Start binds the port.
 func New(opts Options) (*App, error) {
 	s, err := loadStartup(
 		os.Getenv("PORT"), os.Getenv("TODO_BASE_DIR"),
@@ -52,7 +44,6 @@ func New(opts Options) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Sync autostart status
 	mgr := autostart.NewManager("TaskBoard", "Task Board")
 	if s.autoStart {
 		exe, _ := os.Executable()
@@ -108,8 +99,6 @@ func New(opts Options) (*App, error) {
 	}, nil
 }
 
-// Start binds the listener and serves in the background. The returned
-// address is the one actually bound.
 func (a *App) Start() (string, error) {
 	addr := fmt.Sprintf("%s:%d", listenHost(a.startup.lanAccess), a.startup.port)
 	ln, err := listen(addr)
@@ -130,14 +119,12 @@ func (a *App) Start() (string, error) {
 	}()
 	if !a.startup.consoleless {
 		if err := openBrowserFn(a.URL()); err != nil {
-			// Log error but don't fail startup.
 			fmt.Fprintf(os.Stderr, "failed to open browser: %v\n", err)
 		}
 	}
 	return ln.Addr().String(), nil
 }
 
-// Wait blocks until the server stops and returns its final error.
 func (a *App) Wait() error {
 	<-a.done
 	a.mu.Lock()
@@ -145,10 +132,6 @@ func (a *App) Wait() error {
 	return a.serveErr
 }
 
-// Shutdown stops the listener and waits for active requests until ctx ends.
-// It is safe to call on an App that was never started: it returns nil
-// instead of panicking on a server that was never bound. A nil ctx is
-// treated like context.Background().
 func (a *App) Shutdown(ctx context.Context) error {
 	if ctx == nil {
 		ctx = context.Background()
@@ -166,9 +149,6 @@ func (a *App) Shutdown(ctx context.Context) error {
 	return err
 }
 
-// URL is the browser address of the running server, or "" before Start.
-// The host is localhost because the listener binds a wildcard
-// ([::]:3000 or 0.0.0.0:3000) — not a clickable address.
 func (a *App) URL() string {
 	if a.ln == nil {
 		return ""
@@ -176,8 +156,6 @@ func (a *App) URL() string {
 	return fmt.Sprintf("http://localhost:%d/", a.startup.port)
 }
 
-// addressLines is what the console prints: the click-to-open address,
-// plus the LAN addresses when the server is reachable from the network.
 func (a *App) addressLines() []string {
 	lines := []string{"Task Board: " + a.URL()}
 	if !a.startup.lanAccess {
@@ -189,7 +167,6 @@ func (a *App) addressLines() []string {
 	return lines
 }
 
-// resolvePort applies the startup order: flag, env, saved config, 3000.
 func resolvePort(envPort string, cfg *config.Store, cliPort int) int {
 	port := config.ParsePort(envPort)
 	if port == 0 {
@@ -204,9 +181,6 @@ func resolvePort(envPort string, cfg *config.Store, cliPort int) int {
 	return port
 }
 
-// Serve starts the HTTP server and blocks. cliPort/cliBaseDir override
-// config and env when > 0 / non-empty. cliLan enables listening on the local
-// network.
 func Serve(cliPort int, cliBaseDir string, cliLan bool, cliConsoleless bool, version string) error {
 	app, err := New(Options{Port: cliPort, BaseDir: cliBaseDir, Lan: cliLan, Consoleless: cliConsoleless, Version: version})
 	if err != nil {
@@ -221,8 +195,6 @@ func Serve(cliPort int, cliBaseDir string, cliLan bool, cliConsoleless bool, ver
 	return app.Wait()
 }
 
-// listen binds addr, retrying while a restarted child waits for the old
-// process to release the port.
 func listen(addr string) (net.Listener, error) {
 	for attempt := 0; ; attempt++ {
 		ln, err := net.Listen("tcp", addr)

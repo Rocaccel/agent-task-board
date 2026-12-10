@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// The folder dialog opens on the server machine's desktop, so a remote
-// client must be refused before any dialog is attempted.
 func TestPickFolderRejectsRemote(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/pick-folder", nil)
 	req.RemoteAddr = "192.168.1.44:51234"
@@ -20,7 +18,6 @@ func TestPickFolderRejectsRemote(t *testing.T) {
 	}
 }
 
-// A non-GET request is refused without opening a dialog.
 func TestPickFolderRejectsNonGet(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/pick-folder", nil)
 	req.RemoteAddr = "127.0.0.1:51234"

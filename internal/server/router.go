@@ -1,4 +1,3 @@
-// Package server provides the HTTP router for the Task Board.
 package server
 
 import (
@@ -19,7 +18,6 @@ import (
 	"github.com/Rocaccel/agent-task-board-go/internal/todo"
 )
 
-// ---------- request pipeline ----------
 
 type handlerFunc func(w http.ResponseWriter, r *http.Request) error
 
@@ -63,7 +61,6 @@ func sendJSON(w http.ResponseWriter, status int, v any) error {
 	return err
 }
 
-// assertLocalHost applies the Host guard to every request.
 func assertLocalHost(r *http.Request, port int) error {
 	if !isAllowedHost(r.Host, port) {
 		return &httpError{400, "invalid host"}
@@ -71,7 +68,6 @@ func assertLocalHost(r *http.Request, port int) error {
 	return nil
 }
 
-// assertOrigin applies the Origin guard. A missing Origin passes.
 func assertOrigin(r *http.Request, port int) error {
 	vals, present := r.Header["Origin"]
 	if !present {
@@ -87,8 +83,6 @@ func assertOrigin(r *http.Request, port int) error {
 	return nil
 }
 
-// assertMutationRequest guards state-changing requests: Origin then JSON
-// content type.
 func assertMutationRequest(r *http.Request, port int) error {
 	if err := assertOrigin(r, port); err != nil {
 		return err
@@ -99,9 +93,6 @@ func assertMutationRequest(r *http.Request, port int) error {
 	return nil
 }
 
-// readBody reads a request body with a 1e6-byte cap. A client that crosses
-// the cap and then stops sending is cut off 10 s after crossing it (the stall
-// timer starts at the crossing, not from the first byte).
 func readBody(r *http.Request) (string, error) {
 	var size int64
 	var chunks [][]byte
@@ -151,8 +142,6 @@ func readBody(r *http.Request) (string, error) {
 	return b.String(), nil
 }
 
-// readJsonBody parses a JSON body; empty body is {}. A JSON null returns a
-// nil map: callers that read a field must turn that into an internal error.
 func readJsonBody(r *http.Request) (map[string]any, error) {
 	body, err := readBody(r)
 	if err != nil {
@@ -171,12 +160,9 @@ func readJsonBody(r *http.Request) (map[string]any, error) {
 	if m, ok := v.(map[string]any); ok {
 		return m, nil
 	}
-	// Arrays, strings and numbers have no fields: this is the same as an
-	// empty object here.
 	return map[string]any{}, nil
 }
 
-// ---------- /api/pin ----------
 
 func makePinHandler(gate *pinGate, s *startup) handlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
@@ -213,7 +199,6 @@ func makePinHandler(gate *pinGate, s *startup) handlerFunc {
 	}
 }
 
-// ---------- /api/projects ----------
 
 func makeProjectsHandler(s *startup) handlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
@@ -358,7 +343,6 @@ func deleteProject(w http.ResponseWriter, baseDir, globalPath string, body map[s
 	return sendJSON(w, 200, map[string]any{"name": name, "deleted": true})
 }
 
-// ---------- /api/board ----------
 
 func makeBoardHandler(gate *pinGate, s *startup) handlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
@@ -443,7 +427,6 @@ func mutateWithStale(baseDir, globalPath, folder string, body map[string]any) (*
 	return board, 0, nil
 }
 
-// ---------- /api/config ----------
 
 func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
@@ -494,9 +477,6 @@ func makeConfigHandler(gate *pinGate, s *startup) handlerFunc {
 			if dir == "" {
 				return &httpError{400, "baseDir required"}
 			}
-			// An omitted lanAccess keeps the saved value, not the running
-			// one: a saved change is still pending until the restart, so
-			// s.lanAccess can differ from the config the restart will read.
 			lanAccess := s.cfg.LanAccess()
 			if v, ok := body["lanAccess"]; ok {
 				if _, isBool := v.(bool); !isBool {
@@ -606,7 +586,6 @@ func lanUrls(port int) []string {
 	return urls
 }
 
-// ---------- /api/restart ----------
 
 func makeRestartHandler(s *startup, gate *pinGate) handlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
@@ -643,7 +622,6 @@ func makeRestartHandler(s *startup, gate *pinGate) handlerFunc {
 	}
 }
 
-// ---------- /api/state ----------
 
 func makeStateHandler(s *startup) handlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
@@ -688,7 +666,6 @@ func makeStateHandler(s *startup) handlerFunc {
 	}
 }
 
-// ---------- static ----------
 
 func makeStaticHandler(s *startup) handlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
@@ -703,7 +680,6 @@ func makeStaticHandler(s *startup) handlerFunc {
 	}
 }
 
-// ---------- helpers ----------
 
 func remoteAddr(r *http.Request) string {
 	host := r.RemoteAddr
@@ -723,8 +699,6 @@ func remoteAddr(r *http.Request) string {
 	return host
 }
 
-// naturalLess compares two names: case-insensitively, with digit runs
-// compared numerically.
 func naturalLess(a, b string) bool {
 	a = strings.ToLower(a)
 	b = strings.ToLower(b)

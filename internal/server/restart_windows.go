@@ -1,4 +1,3 @@
-// Package server — process restart (Windows).
 
 //go:build windows
 
@@ -10,8 +9,6 @@ import (
 	"syscall"
 )
 
-// restartCommand builds the detached child process on Windows. It re-runs
-// this executable with the same arguments as the current process.
 func restartCommand() *exec.Cmd {
 	exe, err := os.Executable()
 	if err != nil {

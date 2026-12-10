@@ -1,7 +1,3 @@
-// Package server — SSE hub and folder watcher.
-//
-// SSE pushes board updates to attached clients; fsnotify watches TODO.md
-// and debounces changes before broadcasting.
 
 package server
 
@@ -15,7 +11,6 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
-// watcherHandle wraps an fsnotify watcher so it can be closed and tested.
 type watcherHandle struct {
 	watcher *fsnotify.Watcher
 	folder  string
@@ -27,11 +22,7 @@ func (h *watcherHandle) close() {
 	}
 }
 
-// ---------- folder state ----------
 
-// attachClient adds a client to the folder state, creating the state and its
-// watcher when needed. The add happens under statesMu, so the last-client
-// cleanup cannot delete the state between the lookup and the add.
 func attachClient(folder string, c *sseClient) *folderState {
 	statesMu.Lock()
 	st := states[folder]
@@ -48,7 +39,6 @@ func attachClient(folder string, c *sseClient) *folderState {
 	statesMu.Unlock()
 	if created {
 		startWatch(folder, st)
-		// The state can be released while the watcher arms: close it then.
 		if lookupFolder(folder) != st {
 			st.close()
 		}
@@ -56,7 +46,6 @@ func attachClient(folder string, c *sseClient) *folderState {
 	return st
 }
 
-// lookupFolder returns the live state, or nil when nobody listens.
 func lookupFolder(folder string) *folderState {
 	statesMu.RLock()
 	st := states[folder]
@@ -84,7 +73,6 @@ func releaseFolder(folder string) {
 	}
 }
 
-// close stops the timer and the watcher. The caller must own the state.
 func (st *folderState) close() {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -97,9 +85,6 @@ func (st *folderState) close() {
 	}
 }
 
-// removeClient drops one SSE client and releases the folder when it was the
-// last one. The map check and the delete happen under statesMu, so a client
-// attaching at the same moment either keeps the state or gets a fresh one.
 func removeClient(folder string, st *folderState, c *sseClient) {
 	statesMu.Lock()
 	st.mu.Lock()
@@ -111,8 +96,6 @@ func removeClient(folder string, st *folderState, c *sseClient) {
 		removeStateOrder(folder)
 	}
 	statesMu.Unlock()
-	// Wait for an in-flight write and stop later ones before the handler
-	// returns and the ResponseWriter becomes invalid.
 	c.mu.Lock()
 	c.dead = true
 	c.mu.Unlock()
@@ -121,7 +104,6 @@ func removeClient(folder string, st *folderState, c *sseClient) {
 	}
 }
 
-// ---------- SSE ----------
 
 const (
 	ssePingInterval = 25 * time.Second
@@ -129,7 +111,6 @@ const (
 	sseDebounceMax  = 250
 )
 
-// checkRequired enforces the PIN gate for a request that reached the API.
 func (g *pinGate) checkRequired(r *http.Request) error {
 	ip := remoteAddr(r)
 	hasSession := g.hasSession(r.Header.Get("Cookie"))
@@ -139,8 +120,6 @@ func (g *pinGate) checkRequired(r *http.Request) error {
 	return nil
 }
 
-// broadcast sends a board event to every client of a folder. The client set
-// is copied under the state lock so a disconnect cannot race the send.
 func broadcast(st *folderState, board *todo.Board) {
 	payload, err := json.Marshal(map[string]any{"type": "board", "board": board})
 	if err != nil {
@@ -159,7 +138,6 @@ func broadcast(st *folderState, board *todo.Board) {
 	}
 }
 
-// makeSSEHandler opens an SSE stream for a project folder.
 func makeSSEHandler(gate *pinGate, s *startup) handlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		if err := assertLocalHost(r, s.port); err != nil {
@@ -222,7 +200,6 @@ func makeSSEHandler(gate *pinGate, s *startup) handlerFunc {
 			removeClient(folder, st, client)
 		}
 
-		// Ping loop: keep the connection alive until the context is done.
 		done := r.Context().Done()
 		pingTicker := time.NewTicker(ssePingInterval)
 		defer pingTicker.Stop()

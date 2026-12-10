@@ -10,19 +10,16 @@ import (
 )
 
 func isEnabledPlatform(appName string) (bool, error) {
-	// For Unix/macOS/Linux, check existence of desktop file or plist
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return false, err
 	}
 
-	// Check macOS LaunchAgents
 	plistPath := filepath.Join(home, "Library", "LaunchAgents", "com."+strings.ToLower(appName)+".plist")
 	if _, err := os.Stat(plistPath); err == nil {
 		return true, nil
 	}
 
-	// Check Linux XDG autostart
 	desktopPath := filepath.Join(home, ".config", "autostart", strings.ToLower(appName)+".desktop")
 	if _, err := os.Stat(desktopPath); err == nil {
 		return true, nil
@@ -37,16 +34,13 @@ func enablePlatform(appName, displayName, fullCmd string) error {
 		return err
 	}
 
-	// Detect macOS vs Linux
 	if _, err := os.Stat(filepath.Join(home, "Library")); err == nil {
-		// macOS LaunchAgent
 		dir := filepath.Join(home, "Library", "LaunchAgents")
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			return err
 		}
 		plistPath := filepath.Join(dir, "com."+strings.ToLower(appName)+".plist")
 		
-		// Split command and args roughly or write shell wrapper
 		content := `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -65,7 +59,6 @@ func enablePlatform(appName, displayName, fullCmd string) error {
 		return os.WriteFile(plistPath, []byte(content), 0644)
 	}
 
-	// Linux XDG autostart
 	dir := filepath.Join(home, ".config", "autostart")
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err

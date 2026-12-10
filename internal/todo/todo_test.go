@@ -496,7 +496,6 @@ func sectionNames(b *Board) []string {
 	return out
 }
 
-// Cyrillic board text must survive a read and a mutation byte for byte.
 func TestCyrillicBoardRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, FileNames[0]), []byte("# Задачи\n\n## Бэклог\n- Сделать отчёт @high\n"), 0o666); err != nil {
@@ -536,7 +535,6 @@ func TestCyrillicBoardRoundTrip(t *testing.T) {
 	}
 }
 
-// A missing board file is not an error: ReadTodo reports nil.
 func TestReadTodoMissing(t *testing.T) {
 	dir := t.TempDir()
 	content, err := ReadTodo(dir)

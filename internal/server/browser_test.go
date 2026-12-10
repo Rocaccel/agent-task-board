@@ -1,4 +1,3 @@
-// Package server — tests for the browser-open behavior on startup.
 package server
 
 import (
@@ -7,8 +6,6 @@ import (
 	"testing"
 )
 
-// freePort returns an available TCP port so tests do not collide with a
-// running server.
 func freePort(t *testing.T) int {
 	t.Helper()
 	probe, err := net.Listen("tcp", "127.0.0.1:0")
@@ -20,8 +17,6 @@ func freePort(t *testing.T) int {
 	return port
 }
 
-// TestAppOpensBrowserWithoutConsoleless verifies that a normal start (no
-// --consoleless) tries to open the browser once, with the server URL.
 func TestAppOpensBrowserWithoutConsoleless(t *testing.T) {
 	base := t.TempDir()
 	var calls int32
@@ -51,8 +46,6 @@ func TestAppOpensBrowserWithoutConsoleless(t *testing.T) {
 	}
 }
 
-// TestAppSkipsBrowserWithConsoleless verifies that --consoleless suppresses
-// the browser open entirely.
 func TestAppSkipsBrowserWithConsoleless(t *testing.T) {
 	base := t.TempDir()
 	var calls int32

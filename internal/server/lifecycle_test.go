@@ -1,4 +1,3 @@
-// Package server — lifecycle tests for App: listen, serve, shut down.
 package server
 
 import (
@@ -13,13 +12,9 @@ import (
 	"github.com/Rocaccel/agent-task-board-go/internal/config"
 )
 
-// TestAppStartShutdown starts a server on an ephemeral port, queries
-// /api/state, shuts down, and confirms the port is free.
 func TestAppStartShutdown(t *testing.T) {
 	base := t.TempDir()
 
-	// Reserve a free port first so the test does not collide with another
-	// instance already running on 3000.
 	probe, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("probe listen: %v", err)
@@ -58,17 +53,12 @@ func TestAppStartShutdown(t *testing.T) {
 		t.Fatalf("Shutdown: %v", err)
 	}
 
-	// The port must accept a new listener after shutdown.
 	_, err = net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
 	if err != nil {
 		t.Fatalf("port not freed: %v", err)
 	}
 }
 
-// TestShutdownNilContext keeps one raw connection open so Shutdown must
-// enter its polling loop, then shuts down with a nil context. Before the
-// fix this panicked: net/http Server.Shutdown calls ctx.Done() on the nil
-// interface while an active connection keeps closeIdleConns false.
 func TestShutdownNilContext(t *testing.T) {
 	base := t.TempDir()
 
@@ -89,8 +79,6 @@ func TestShutdownNilContext(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = app.Shutdown(nil) })
 
-	// Dial without sending a request: the server holds the conn as active
-	// while it waits for the first byte.
 	addr := strings.TrimSuffix(strings.TrimPrefix(app.URL(), "http://"), "/")
 	conn, err := net.Dial("tcp", addr)
 	if err != nil {
@@ -103,10 +91,6 @@ func TestShutdownNilContext(t *testing.T) {
 		_ = conn.Close()
 	}()
 
-	// While the conn is active, Shutdown must poll until it closes. If the
-	// server never accepted the conn, Shutdown would return at the first
-	// idle check without entering the loop; the elapsed guard catches that
-	// false pass.
 	start := time.Now()
 	if err := app.Shutdown(nil); err != nil {
 		t.Fatalf("Shutdown(nil): %v", err)
@@ -116,9 +100,6 @@ func TestShutdownNilContext(t *testing.T) {
 	}
 }
 
-// TestAppConsoleLines: the console must print a click-to-open address, not
-// the wildcard the listener reports ([]:port), plus the LAN line when the
-// server is reachable from the network.
 func TestAppConsoleLines(t *testing.T) {
 	base := t.TempDir()
 
@@ -151,8 +132,6 @@ func TestAppConsoleLines(t *testing.T) {
 	if lines[0] != "Task Board: "+want {
 		t.Errorf("first line = %q, want %q", lines[0], "Task Board: "+want)
 	}
-	// The LAN line needs a non-loopback IPv4 address, so a machine
-	// without one prints a single line.
 	if len(lines) > 2 {
 		t.Fatalf("addressLines() = %d lines, want 1 or 2", len(lines))
 	}
@@ -161,7 +140,6 @@ func TestAppConsoleLines(t *testing.T) {
 	}
 }
 
-// TestResolvePort applies flag > env > config > default.
 func TestResolvePort(t *testing.T) {
 	cfg := config.Load()
 	if got := resolvePort("", cfg, 0); got != 3000 {

@@ -1,4 +1,3 @@
-// Package server — the PIN entry page shown to LAN clients without a session.
 
 package server
 
@@ -8,7 +7,6 @@ import (
 	"strings"
 )
 
-// pinPage is the PIN entry page embedded in the binary.
 const pinPage = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -84,16 +82,12 @@ func servePinPage(w http.ResponseWriter) {
 	_, _ = io.WriteString(w, pinPage)
 }
 
-// pinMiddleware enforces the PIN gate before routing: only the PIN endpoint
-// is public; a LAN client without a session gets the PIN
-// page, the favicon, or a 401.
 func pinMiddleware(gate *pinGate, s *startup, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := assertLocalHost(r, s.port); err != nil {
 			respondWithError(w, r, err)
 			return
 		}
-		// The PIN entry endpoint is the only unguarded door.
 		if r.URL.Path == "/api/pin" {
 			next.ServeHTTP(w, r)
 			return

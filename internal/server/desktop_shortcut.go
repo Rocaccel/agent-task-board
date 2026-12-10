@@ -1,15 +1,3 @@
-// Package server — desktop shortcut that opens this board in the default
-// browser as an application window (--app).
-//
-// The shortcut runs on the machine that hosts the server, so the endpoint
-// is loopback-only like the other server-local settings:
-//
-//   - Windows: a .lnk file on the Desktop pointing at the executable of
-//     the browser registered as the default for http, with --app=<board URL>
-//   - Linux: a .desktop file on the Desktop with the same target
-//
-// The browser is resolved from the system default at creation time, so
-// shortcut creation does not depend on a particular browser being installed.
 package server
 
 import (
@@ -23,16 +11,10 @@ import (
 	"strings"
 )
 
-// shortcutBaseName is the desktop entry name without its extension. A
-// repeat click overwrites the existing entry, so the stored board address
-// never goes stale.
 const shortcutBaseName = "Task Board"
 
-// createDesktopShortcut builds the shortcut for url and returns its path.
-// Tests replace it so they never write to the real desktop.
 var createDesktopShortcut = createDesktopShortcutForOS
 
-// makeDesktopShortcutHandler handles POST /api/desktop-shortcut.
 func makeDesktopShortcutHandler(s *startup) handlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		if err := assertLocalHost(r, s.port); err != nil {
@@ -41,8 +23,6 @@ func makeDesktopShortcutHandler(s *startup) handlerFunc {
 		if r.Method != http.MethodPost {
 			return &httpError{405, "method not allowed"}
 		}
-		// The shortcut lands on the server machine's desktop; a remote
-		// client must never create files there.
 		if !isLoopbackIP(remoteAddr(r)) {
 			return &httpError{403, "desktop shortcut is available only on the local machine"}
 		}
@@ -87,8 +67,6 @@ func desktopDir() (string, error) {
 	return dir, nil
 }
 
-// defaultBrowserWindows returns the executable of the browser that the
-// http UserChoice association names: ProgId first, then its open command.
 func defaultBrowserWindows() (string, error) {
 	progID, err := queryRegistryValue(`HKCU\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice`, "ProgId")
 	if err != nil {
@@ -108,8 +86,6 @@ func defaultBrowserWindows() (string, error) {
 	return exe, nil
 }
 
-// queryRegistryValue reads one REG_SZ value with reg.exe. An empty name
-// reads the key's default value.
 func queryRegistryValue(key, name string) (string, error) {
 	args := []string{"query", key}
 	if name == "" {
@@ -128,8 +104,6 @@ func queryRegistryValue(key, name string) (string, error) {
 	return data, nil
 }
 
-// parseRegistryString returns the data of the first REG_SZ value in
-// reg.exe output. The value may contain spaces, so take text after REG_SZ.
 func parseRegistryString(out []byte) string {
 	for _, line := range strings.Split(string(out), "\n") {
 		if idx := strings.Index(line, "REG_SZ"); idx >= 0 {
@@ -139,8 +113,6 @@ func parseRegistryString(out []byte) string {
 	return ""
 }
 
-// exeFromOpenCommand extracts the executable from a shell open command:
-// a quoted path wins, otherwise text up to and including .exe.
 func exeFromOpenCommand(command string) string {
 	command = strings.TrimSpace(command)
 	if command == "" {
@@ -161,9 +133,6 @@ func exeFromOpenCommand(command string) string {
 	return fields[0]
 }
 
-// defaultBrowserLinux returns the executable of the browser registered as
-// the default handler for http. The handler is a .desktop file id; its
-// Exec line names the executable.
 func defaultBrowserLinux() (string, error) {
 	id := ""
 	if out, err := exec.Command("xdg-mime", "query", "default", "x-scheme-handler/http").Output(); err == nil {
@@ -200,7 +169,6 @@ func defaultBrowserLinux() (string, error) {
 	return "", fmt.Errorf("cannot find default browser")
 }
 
-// desktopEntryDirs lists applications directories in XDG search order.
 func desktopEntryDirs() []string {
 	var dirs []string
 	if v := os.Getenv("XDG_DATA_HOME"); v != "" {
@@ -220,8 +188,6 @@ func desktopEntryDirs() []string {
 	return dirs
 }
 
-// exeFromDesktopEntry returns the executable token of the Exec line in a
-// .desktop file. Quoted paths with spaces stay intact.
 func exeFromDesktopEntry(content string) string {
 	for _, line := range strings.Split(content, "\n") {
 		line = strings.TrimSpace(line)
@@ -235,7 +201,6 @@ func exeFromDesktopEntry(content string) string {
 			}
 		}
 		fields := strings.Fields(value)
-		// An env wrapper (env FOO=1 browser ...) is not the browser.
 		if len(fields) > 0 && fields[0] == "env" {
 			fields = fields[1:]
 			for len(fields) > 0 && strings.Contains(fields[0], "=") {
@@ -257,9 +222,6 @@ const windowsShortcutScript = `$s = (New-Object -COM WScript.Shell).CreateShortc
 	`; $s.Description = 'Task Board'` +
 	`; $s.Save()`
 
-// createWindowsShortcut writes "Task Board.lnk" on the Desktop via the
-// shell shortcut COM object. Paths travel in environment variables, so no
-// PowerShell quoting of user paths is needed.
 func createWindowsShortcut(url string) (string, error) {
 	desktop, err := desktopDir()
 	if err != nil {

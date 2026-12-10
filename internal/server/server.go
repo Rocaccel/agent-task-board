@@ -1,8 +1,3 @@
-// Package server is the HTTP layer of the Task Board: routing, guards,
-// static files, projects, board API, config, PIN, restart and SSE.
-//
-// All request handling is synchronous per connection; domain mutations live
-// in internal/todo and are fully serialized inside this process.
 package server
 
 import (
@@ -31,12 +26,9 @@ import (
 )
 
 const (
-	// MAX_BODY caps a single request body (1e6 bytes).
 	MAX_BODY = 1000000
 )
 
-// maxSSEClients is the live-SSE ceiling. MAX_SSE_CLIENTS overrides it:
-// Number(env) || 64, so a negative value refuses every stream.
 var maxSSEClients = func() float64 {
 	if raw := os.Getenv("MAX_SSE_CLIENTS"); raw != "" {
 		if n, err := strconv.ParseFloat(strings.TrimSpace(raw), 64); err == nil && n != 0 {
@@ -47,19 +39,15 @@ var maxSSEClients = func() float64 {
 }()
 
 var (
-	// BOOT_ID identifies this process instance; the UI waits for a new
-	// value after a restart.
 	bootID = time.Now().Format("20060102150405") + "-" + hex.EncodeToString(randBytes(3))
 )
 
-// randBytes returns n random bytes.
 func randBytes(n int) []byte {
 	b := make([]byte, n)
 	_, _ = rand.Read(b)
 	return b
 }
 
-// PIN gate constants.
 const (
 	pinCookie     = "tb_pin"
 	pinTTLMS      = 30 * 24 * 60 * 60 * 1000
@@ -70,7 +58,6 @@ const (
 	pinWindowMS   = 60 * 1000
 )
 
-// ---------- startup configuration ----------
 
 type startup struct {
 	cfg           *config.Store
@@ -88,25 +75,18 @@ type startup struct {
 	consoleless   bool
 }
 
-// portLocked reports whether the listen port is pinned by something the
-// saved config cannot override: an environment variable or a command-line
-// flag. Both are handed to the restarted child process, so a save can never
-// move the port while one is set.
 func (s *startup) portLocked() bool {
 	return s.portFromEnv || s.portFromCli
 }
 
-// loadStartup resolves the startup settings: env, saved config, defaults.
 func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir string, cliLan bool, cliConsoleless bool, version string) (*startup, error) {
 	cfg := config.Load()
 
-	// Port: flag, then a valid PORT env var, then the saved setting, then 3000.
 	port := resolvePort(envPort, cfg, cliPort)
 	portFromEnv := config.ParsePort(envPort) > 0
 	portFromCli := cliPort > 0
 	portFromCfg := config.ParsePort(cfg.Raw()["port"])
 
-	// Base directory: env var > user config > default.
 	baseDir := cfg.BaseDir(envBaseDir)
 	if cliBaseDir != "" {
 		baseDir = cliBaseDir
@@ -137,8 +117,6 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 	}, nil
 }
 
-// ensureGlobalProject creates the default project at startup: only a missing
-// folder is created. An existing folder keeps whatever board file it has.
 func (s *startup) ensureGlobalProject() {
 	_ = os.MkdirAll(s.baseDir, 0o755)
 	if _, err := os.Stat(s.globalPath); err == nil {
@@ -151,7 +129,6 @@ func (s *startup) ensureGlobalProject() {
 	}
 }
 
-// ---------- PIN gate ----------
 
 type pinState struct {
 	hits         []int64
@@ -184,7 +161,6 @@ func (g *pinGate) required(ip string, hasSession bool) bool {
 	return !hasSession
 }
 
-// setPin applies a new PIN at once.
 func (g *pinGate) setPin(pin string) {
 	g.mu.Lock()
 	g.pin = pin
@@ -249,8 +225,6 @@ func (g *pinGate) clear(ip string) {
 	delete(g.states, ip)
 }
 
-// verify checks a submitted PIN. On success it returns the Set-Cookie value;
-// on failure it returns an *httpError.
 func (g *pinGate) verify(ip string, given string) (string, *httpError) {
 	if g.blocked(ip) {
 		return "", &httpError{429, "too many attempts, try again later"}
@@ -290,7 +264,6 @@ func (g *pinGate) hasSession(cookieHeader string) bool {
 	return constantTimeCompare(raw[cut+1:], g.signPin(expires))
 }
 
-// ---------- Host / Origin guards ----------
 
 var loopbackNames = map[string]bool{"localhost": true, "127.0.0.1": true, "[::1]": true}
 
@@ -328,16 +301,11 @@ func lanAddresses() []string {
 	return out
 }
 
-// showableIP reports whether an address is worth listing as a way to open
-// the board. The board is meant for the local network only, so only the
-// private ranges of RFC 1918 pass: APIPA (169.254/16), the benchmarking
-// range of RFC 2544 and public addresses never open it.
 func showableIP(s string) bool {
 	ip := net.ParseIP(s)
 	return ip != nil && ip.IsPrivate()
 }
 
-// lanAccessGlobal is set once at startup from the config (default true).
 var lanAccessGlobal = false
 
 func allowedHostNames(port int) map[string]bool {
@@ -384,7 +352,6 @@ func isAllowedOrigin(origin string, port int) bool {
 	return strings.EqualFold(u.Scheme, "http") && isAllowedHost(u.Host, port)
 }
 
-// ---------- errors ----------
 
 type httpError struct {
 	status  int
@@ -393,11 +360,8 @@ type httpError struct {
 
 func (e *httpError) Error() string { return e.message }
 
-// errNullBody mirrors reading a field of a null JSON body: the outer handler
-// answers 500.
 var errNullBody = errors.New("cannot read properties of null")
 
-// osErrCode maps a filesystem error to the Node-style errno.
 func osErrCode(err error) string {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -421,19 +385,13 @@ func osErrCode(err error) string {
 	return "EIO"
 }
 
-// ---------- live state ----------
 
-// sseClient is one live SSE stream. Its mutex serializes writes: the ping
-// loop and a broadcast can touch the same ResponseWriter from two goroutines,
-// and a ResponseWriter is not safe for concurrent use.
 type sseClient struct {
 	w    http.ResponseWriter
 	mu   sync.Mutex
 	dead bool
 }
 
-// write sends one SSE chunk and flushes it. A failed write marks the client
-// dead so later broadcasts skip it.
 func (c *sseClient) write(text string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -452,8 +410,6 @@ func (c *sseClient) write(text string) bool {
 }
 
 type folderState struct {
-	// mu guards every field below. statesMu guards the states map and the
-	// insertion order only; take statesMu first when both are needed.
 	mu           sync.Mutex
 	clients      map[*sseClient]bool
 	watcher      *watcherHandle
@@ -500,7 +456,6 @@ func logHttp(req *http.Request, err *httpError) {
 	logError("http", fmt.Sprintf("%d %s %s %s", err.status, req.Method, req.URL.String(), err.message))
 }
 
-// ---------- static ----------
 
 var staticRoutes = map[string]staticEntry{
 	"/":                     {file: "index.html", typ: "text/html; charset=utf-8"},
@@ -518,8 +473,6 @@ type staticEntry struct {
 	typ  string
 }
 
-// serveStatic writes an embedded asset. The data is populated by the embed
-// directives in embed.go.
 func serveStatic(w http.ResponseWriter, pathname string) {
 	entry, ok := staticRoutes[pathname]
 	if !ok {
@@ -541,7 +494,6 @@ func serveStatic(w http.ResponseWriter, pathname string) {
 	w.Write(data)
 }
 
-// isLoopbackIP reports whether addr is a loopback address.
 func isLoopbackIP(addr string) bool {
 	host := addr
 	if h, _, err := net.SplitHostPort(addr); err == nil {
@@ -550,7 +502,6 @@ func isLoopbackIP(addr string) bool {
 	return host == "127.0.0.1" || host == "::1" || host == "::ffff:127.0.0.1"
 }
 
-// readCookie extracts a single cookie value from the Cookie header.
 func readCookie(header, name string) string {
 	for _, part := range strings.Split(header, ";") {
 		cut := strings.Index(part, "=")
@@ -564,7 +515,6 @@ func readCookie(header, name string) string {
 	return ""
 }
 
-// projectPath validates and resolves a project folder under baseDir.
 func projectPath(baseDir string, name string) (string, error) {
 	safe := strings.TrimSpace(name)
 	if !projectNameRe.MatchString(safe) {
@@ -583,8 +533,6 @@ func isGlobalProject(baseDir, globalPath, name string) bool {
 	return strings.EqualFold(filepath.Clean(p), filepath.Clean(globalPath))
 }
 
-// assertProjectDirectory checks that p is a real directory inside baseDir,
-// rejecting symlinks and junctions.
 func assertProjectDirectory(p, baseDir string) error {
 	st, err := os.Lstat(p)
 	if err != nil {
@@ -611,7 +559,6 @@ func assertProjectDirectory(p, baseDir string) error {
 	return nil
 }
 
-// requireProject resolves a project folder, optionally creating it.
 func requireProject(baseDir, globalPath, name string, create bool) (string, error) {
 	p, err := projectPath(baseDir, name)
 	if err != nil {

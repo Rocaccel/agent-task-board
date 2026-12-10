@@ -19,7 +19,6 @@ func TestReadBodySmall(t *testing.T) {
 		t.Errorf("got %q, want %q", body, "hello")
 	}
 
-	// Exactly at the cap is accepted.
 	exact := strings.Repeat("a", MAX_BODY)
 	r = httptest.NewRequest(http.MethodPost, "/", strings.NewReader(exact))
 	body, err = readBody(r)
@@ -47,8 +46,6 @@ func TestReadBodyOverLimit(t *testing.T) {
 	}
 }
 
-// stallBody serves data once (more than the cap) and then blocks until Close,
-// simulating a client that stops sending after crossing the limit.
 type stallBody struct {
 	data   []byte
 	off    int
@@ -74,8 +71,6 @@ func (b *stallBody) Close() error {
 	return nil
 }
 
-// TestReadBodyStallAfterLimit is slow by design: the stall timer is 10 s.
-// It verifies the timer cuts off a client that stops sending after the cap.
 func TestReadBodyStallAfterLimit(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/", nil)
 	r.Body = &stallBody{data: []byte(strings.Repeat("a", MAX_BODY+1)), closed: make(chan struct{})}
@@ -93,7 +88,6 @@ func TestReadBodyStallAfterLimit(t *testing.T) {
 		if !ok || he.status != 413 {
 			t.Fatalf("expected 413, got %v", err)
 		}
-		// The cut-off must come from the 10 s stall timer, not sooner.
 		if elapsed := time.Since(start); elapsed < 9*time.Second {
 			t.Errorf("cut off after %v, want >= 9 s (stall timer)", elapsed)
 		}
@@ -102,9 +96,6 @@ func TestReadBodyStallAfterLimit(t *testing.T) {
 	}
 }
 
-// TestShowableIP keeps only the local-network ranges of RFC 1918: the
-// board is not meant for public addresses, and APIPA or the benchmarking
-// range of RFC 2544 never open it.
 func TestShowableIP(t *testing.T) {
 	cases := []struct {
 		ip   string

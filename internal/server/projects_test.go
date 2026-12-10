@@ -11,7 +11,6 @@ import (
 	"testing"
 )
 
-// projectNames decodes the projects list into plain names.
 func projectNames(t *testing.T, payload map[string]any) []string {
 	t.Helper()
 	data, err := json.Marshal(payload)
@@ -34,7 +33,6 @@ func projectNames(t *testing.T, payload map[string]any) []string {
 	return names
 }
 
-// The list shows real directories, hides dotted folders, and puts global first.
 func TestListProjectsOrderAndHidden(t *testing.T) {
 	base := t.TempDir()
 	for _, name := range []string{"global", "zeta", "alpha", "Проект", ".git"} {
@@ -57,7 +55,6 @@ func TestListProjectsOrderAndHidden(t *testing.T) {
 	}
 }
 
-// A missing projects directory is an empty list, not an error.
 func TestListProjectsMissingDir(t *testing.T) {
 	payload, err := listProjects(filepath.Join(t.TempDir(), "no-such"))
 	if err != nil {
@@ -68,7 +65,6 @@ func TestListProjectsMissingDir(t *testing.T) {
 	}
 }
 
-// A Cyrillic project name is accepted and gets a canonical board file.
 func TestCreateProjectCyrillic(t *testing.T) {
 	base := t.TempDir()
 	global := filepath.Join(base, "global")
@@ -90,7 +86,6 @@ func TestCreateProjectCyrillic(t *testing.T) {
 	}
 }
 
-// Names with separators, spaces or dots are refused before touching the disk.
 func TestCreateProjectRejectsHostileNames(t *testing.T) {
 	base := t.TempDir()
 	global := filepath.Join(base, "global")
@@ -107,8 +102,6 @@ func TestCreateProjectRejectsHostileNames(t *testing.T) {
 	}
 }
 
-// A junction inside the projects directory pointing outside must be refused
-// for reads. Junctions are Windows-only; other systems use a symlink.
 func TestRequireProjectRejectsEscape(t *testing.T) {
 	base := t.TempDir()
 	global := filepath.Join(base, "global")
@@ -136,7 +129,6 @@ func TestRequireProjectRejectsEscape(t *testing.T) {
 		t.Fatal("junction outside the projects directory was accepted")
 	}
 
-	// It must not be listed either.
 	payload, err := listProjects(base)
 	if err != nil {
 		t.Fatalf("listProjects: %v", err)
