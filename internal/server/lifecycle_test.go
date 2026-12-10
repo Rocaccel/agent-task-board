@@ -116,6 +116,51 @@ func TestShutdownNilContext(t *testing.T) {
 	}
 }
 
+// TestAppConsoleLines: the console must print a click-to-open address, not
+// the wildcard the listener reports ([]:port), plus the LAN line when the
+// server is reachable from the network.
+func TestAppConsoleLines(t *testing.T) {
+	base := t.TempDir()
+
+	probe, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("probe listen: %v", err)
+	}
+	port := probe.Addr().(*net.TCPAddr).Port
+	_ = probe.Close()
+
+	app, err := New(Options{Port: port, BaseDir: base, Lan: true})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if got := app.URL(); got != "" {
+		t.Fatalf("URL() before Start = %q, want empty", got)
+	}
+
+	if _, err := app.Start(); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	t.Cleanup(func() { _ = app.Shutdown(nil) })
+
+	want := "http://localhost:" + strconv.Itoa(port) + "/"
+	if got := app.URL(); got != want {
+		t.Errorf("URL() = %q, want %q", got, want)
+	}
+
+	lines := app.addressLines()
+	if lines[0] != "Task Board: "+want {
+		t.Errorf("first line = %q, want %q", lines[0], "Task Board: "+want)
+	}
+	// The LAN line needs a non-loopback IPv4 address, so a machine
+	// without one prints a single line.
+	if len(lines) > 2 {
+		t.Fatalf("addressLines() = %d lines, want 1 or 2", len(lines))
+	}
+	if len(lines) == 2 && !strings.HasPrefix(lines[1], "LAN: http://") {
+		t.Errorf("second line = %q, want a LAN: address", lines[1])
+	}
+}
+
 // TestResolvePort applies flag > env > config > default.
 func TestResolvePort(t *testing.T) {
 	cfg := config.Load()

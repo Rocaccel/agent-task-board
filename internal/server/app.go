@@ -146,11 +146,26 @@ func (a *App) Shutdown(ctx context.Context) error {
 }
 
 // URL is the browser address of the running server, or "" before Start.
+// The host is localhost because the listener binds a wildcard
+// ([::]:3000 or 0.0.0.0:3000) — not a clickable address.
 func (a *App) URL() string {
 	if a.ln == nil {
 		return ""
 	}
-	return "http://" + a.ln.Addr().String() + "/"
+	return fmt.Sprintf("http://localhost:%d/", a.startup.port)
+}
+
+// addressLines is what the console prints: the click-to-open address,
+// plus the LAN addresses when the server is reachable from the network.
+func (a *App) addressLines() []string {
+	lines := []string{"Task Board: " + a.URL()}
+	if !a.startup.lanAccess {
+		return lines
+	}
+	if urls := lanUrls(a.startup.port); len(urls) > 0 {
+		lines = append(lines, "LAN: "+strings.Join(urls, " "))
+	}
+	return lines
 }
 
 // resolvePort applies the startup order: flag, env, saved config, 3000.
@@ -179,7 +194,9 @@ func Serve(cliPort int, cliBaseDir string, cliLan bool, version string) error {
 	if _, err := app.Start(); err != nil {
 		return err
 	}
-	fmt.Println("Task Board: " + app.URL())
+	for _, line := range app.addressLines() {
+		fmt.Println(line)
+	}
 	return app.Wait()
 }
 
