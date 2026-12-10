@@ -41,6 +41,8 @@ Open `http://localhost:3000/` in a browser.
 |---|---|
 | `--port N` | Port (overrides config and env) |
 | `--dir DIR` | Base project folder (overrides config) |
+| `--lan` | Allow access from the local network |
+| `--consoleless` | Hide the console window and suppress browser opening (used by the scheduler and start scripts) |
 | `--version` | Print the version |
 
 The server reads these environment variables: `PORT`, `TODO_BASE_DIR`, `MAX_SSE_CLIENTS`, `TB_RESTART_WAIT`.
