@@ -4,5 +4,5 @@
 :: Usage: restart-server.bat
 powershell -ExecutionPolicy Bypass -Command "Get-Process task-board-cli -ErrorAction SilentlyContinue | Stop-Process -Force"
 timeout /t 1 >nul
-start /b "" release\latest\task-board-cli.exe
+start /b "" release\latest\task-board-cli.exe --consoleless
 exit

@@ -84,6 +84,7 @@ type startup struct {
 	currentPin    string
 	sessionSecret string
 	globalPath    string
+	consoleless   bool
 }
 
 // portLocked reports whether the listen port is pinned by something the
@@ -95,7 +96,7 @@ func (s *startup) portLocked() bool {
 }
 
 // loadStartup resolves the startup settings: env, saved config, defaults.
-func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir string, cliLan bool, version string) (*startup, error) {
+func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir string, cliLan bool, cliConsoleless bool, version string) (*startup, error) {
 	cfg := config.Load()
 
 	// Port: flag, then a valid PORT env var, then the saved setting, then 3000.
@@ -129,6 +130,7 @@ func loadStartup(envPort string, envBaseDir string, cliPort int, cliBaseDir stri
 		currentPin:    currentPin,
 		sessionSecret: sessionSecret,
 		globalPath:    filepath.Join(baseDir, "global"),
+		consoleless:   cliConsoleless,
 	}, nil
 }
 

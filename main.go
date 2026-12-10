@@ -14,13 +14,14 @@ import (
 
 // Version is set by the build (CI / ldflags -X). It falls back to the
 // plan-stage value when the build does not override it.
-const version = "0.9.8"
+const version = "0.9.9"
 
 func main() {
 	fs := flag.NewFlagSet("task-board", flag.ExitOnError)
 	port := fs.Int("port", 0, "port to listen on (overrides config and env)")
 	baseDir := fs.String("dir", "", "projects base directory (overrides config)")
 	lan := fs.Bool("lan", false, "allow access from the local network")
+	consoleless := fs.Bool("consoleless", false, "hide console window (use with scheduler)")
 	versionFlag := fs.Bool("version", false, "print version and exit")
 
 	args := os.Args[1:]
@@ -39,7 +40,7 @@ func main() {
 		fmt.Println(version)
 		return
 	}
-	if err := server.Serve(*port, *baseDir, *lan, version); err != nil {
+	if err := server.Serve(*port, *baseDir, *lan, *consoleless, version); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

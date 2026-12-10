@@ -60,7 +60,7 @@ if (-not (Test-Path $cliExe)) {
 # run it through conhost.exe --headless (a single process, no PowerShell
 # wrapper). The server keeps running with a hidden console for its lifetime.
 $action = New-ScheduledTaskAction -Execute "conhost.exe" `
-    -Argument "--headless $cliExe"
+    -Argument "--headless --consoleless $cliExe"
 
 # Trigger: at user logon, small delay so the desktop is ready.
 $trigger = New-ScheduledTaskTrigger -AtLogOn -Delay (New-TimeSpan -Seconds $DelaySeconds)

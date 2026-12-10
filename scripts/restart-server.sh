@@ -17,6 +17,6 @@ if [[ -f /tmp/task-board.pid ]]; then
 fi
 pkill -f "$binary" 2>/dev/null || true
 sleep 1
-nohup "$binary" > /tmp/task-board.log 2>&1 &
+nohup "$binary" --consoleless > /tmp/task-board.log 2>&1 &
 echo $! > /tmp/task-board.pid
 echo "Task Board restarted (pid $!)"

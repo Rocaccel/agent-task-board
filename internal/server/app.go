@@ -18,11 +18,16 @@ import (
 
 // Options overrides the saved settings for a new App.
 type Options struct {
-	Port    int
-	BaseDir string
-	Lan     bool
-	Version string
+	Port       int
+	BaseDir    string
+	Lan        bool
+	Version    string
+	Consoleless bool
 }
+
+// openBrowserFn allows tests to replace the browser opener. It is set to
+// openBrowser in normal use.
+var openBrowserFn = openBrowser
 
 // App is one board server instance. A process runs one App: the package
 // keeps process-wide state for watchers, SSE clients and the boot ID.
@@ -41,7 +46,7 @@ type App struct {
 func New(opts Options) (*App, error) {
 	s, err := loadStartup(
 		os.Getenv("PORT"), os.Getenv("TODO_BASE_DIR"),
-		opts.Port, opts.BaseDir, opts.Lan, opts.Version,
+		opts.Port, opts.BaseDir, opts.Lan, opts.Consoleless, opts.Version,
 	)
 	if err != nil {
 		return nil, err
@@ -113,6 +118,12 @@ func (a *App) Start() (string, error) {
 		a.mu.Unlock()
 		close(a.done)
 	}()
+	if !a.startup.consoleless {
+		if err := openBrowserFn(a.URL()); err != nil {
+			// Log error but don't fail startup.
+			fmt.Fprintf(os.Stderr, "failed to open browser: %v\n", err)
+		}
+	}
 	return ln.Addr().String(), nil
 }
 
@@ -186,8 +197,8 @@ func resolvePort(envPort string, cfg *config.Store, cliPort int) int {
 // Serve starts the HTTP server and blocks. cliPort/cliBaseDir override
 // config and env when > 0 / non-empty. cliLan enables listening on the local
 // network.
-func Serve(cliPort int, cliBaseDir string, cliLan bool, version string) error {
-	app, err := New(Options{Port: cliPort, BaseDir: cliBaseDir, Lan: cliLan, Version: version})
+func Serve(cliPort int, cliBaseDir string, cliLan bool, cliConsoleless bool, version string) error {
+	app, err := New(Options{Port: cliPort, BaseDir: cliBaseDir, Lan: cliLan, Consoleless: cliConsoleless, Version: version})
 	if err != nil {
 		return err
 	}
