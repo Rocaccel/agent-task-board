@@ -324,18 +324,12 @@ func lanAddresses() []string {
 }
 
 // showableIP reports whether an address is worth listing as a way to open
-// the board. Global-unicast already drops the loopback, the unspecified
-// and the link-local (APIPA 169.254/16) ranges; the benchmarking range of
-// RFC 2544 is left over by VPN clients and never opens anything.
+// the board. The board is meant for the local network only, so only the
+// private ranges of RFC 1918 pass: APIPA (169.254/16), the benchmarking
+// range of RFC 2544 and public addresses never open it.
 func showableIP(s string) bool {
 	ip := net.ParseIP(s)
-	if ip == nil || !ip.IsGlobalUnicast() {
-		return false
-	}
-	if ip4 := ip.To4(); ip4 != nil && ip4[0] == 198 && (ip4[1]&0xfe) == 18 {
-		return false
-	}
-	return true
+	return ip != nil && ip.IsPrivate()
 }
 
 // lanAccessGlobal is set once at startup from the config (default true).

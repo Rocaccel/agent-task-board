@@ -102,9 +102,9 @@ func TestReadBodyStallAfterLimit(t *testing.T) {
 	}
 }
 
-// TestShowableIP drops the addresses a browser will not open: the
-// self-assigned APIPA range, the benchmarking range of RFC 2544 and
-// anything that is not global-unicast.
+// TestShowableIP keeps only the local-network ranges of RFC 1918: the
+// board is not meant for public addresses, and APIPA or the benchmarking
+// range of RFC 2544 never open it.
 func TestShowableIP(t *testing.T) {
 	cases := []struct {
 		ip   string
@@ -113,10 +113,12 @@ func TestShowableIP(t *testing.T) {
 		{"192.168.1.44", true},
 		{"10.0.0.5", true},
 		{"172.16.0.9", true},
-		{"198.20.0.1", true},
+		{"26.130.242.50", false},
+		{"8.8.8.8", false},
+		{"100.64.0.1", false},
 		{"169.254.180.130", false},
 		{"198.18.0.1", false},
-		{"198.19.255.1", false},
+		{"198.20.0.1", false},
 		{"127.0.0.1", false},
 		{"0.0.0.0", false},
 		{"224.0.0.1", false},
