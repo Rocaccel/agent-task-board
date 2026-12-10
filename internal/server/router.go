@@ -588,6 +588,9 @@ func savedPort(s *startup) int {
 func lanUrls(port int) []string {
 	urls := make([]string, 0, len(lanAddresses()))
 	for _, ip := range lanAddresses() {
+		if !showableIP(ip) {
+			continue
+		}
 		urls = append(urls, "http://"+ip+":"+strconv.Itoa(port)+"/")
 	}
 	return urls

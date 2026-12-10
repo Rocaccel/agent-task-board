@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 ## [Unreleased]
 
 ### Fixed
+- Мёртвые адреса убраны из списка LAN: APIPA `169.254.x.x` и benchmarking `198.18.x.x` больше не показываются ни в консоли, ни в Settings. Список для проверки Host-заголовка не тронут.
+- Версия 0.9.7.
 - Консоль печатает щёлкаемый адрес: вместо дикого `http://[::]:3000/` — `http://localhost:3000/`, а при включённом LAN следом идут адреса по сети. Клик или копирование открывает доску сразу.
 - Версия 0.9.6.
 - **app.Shutdown**: now treats a nil context like `context.Background()` instead of panicking when there is an active connection. Added regression test that opens a raw TCP connection without sending a request to force the server to enter its shutdown polling loop.

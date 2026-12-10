@@ -101,3 +101,30 @@ func TestReadBodyStallAfterLimit(t *testing.T) {
 		t.Fatal("readBody did not cut off the stalled client within 20 s")
 	}
 }
+
+// TestShowableIP drops the addresses a browser will not open: the
+// self-assigned APIPA range, the benchmarking range of RFC 2544 and
+// anything that is not global-unicast.
+func TestShowableIP(t *testing.T) {
+	cases := []struct {
+		ip   string
+		want bool
+	}{
+		{"192.168.1.44", true},
+		{"10.0.0.5", true},
+		{"172.16.0.9", true},
+		{"198.20.0.1", true},
+		{"169.254.180.130", false},
+		{"198.18.0.1", false},
+		{"198.19.255.1", false},
+		{"127.0.0.1", false},
+		{"0.0.0.0", false},
+		{"224.0.0.1", false},
+		{"not-an-ip", false},
+	}
+	for _, c := range cases {
+		if got := showableIP(c.ip); got != c.want {
+			t.Errorf("showableIP(%q) = %v, want %v", c.ip, got, c.want)
+		}
+	}
+}
