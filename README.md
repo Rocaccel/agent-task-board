@@ -1,11 +1,21 @@
-# Agent Task Board — Go
+<div align="center">
+    <img src="web/favicon.svg" width="88" alt="Логотип Agent Task Board"></img>
+
+# Agent Task Board
 
 Доска показывает задачи из обычного `TODO.md` в браузере.
 Задачи лежат в файлах.
 Доска получает обновления без перезагрузки страницы.
+[![Go 1.24](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go&logoColor=white)](https://go.dev)
+[![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
+
+**v0.9.2**
+
+[Сборка](#сборка) • [Запуск](#запуск) • [Флаги](#флаги) • [Скрипты запуска](#скрипты-запуска) • [Поведение](#поведение) • [Платформы](#платформы) • [Тесты](#тесты)
 
 ![Доска Agent Task Board](images/board.png)
 
+</div>
 ## Сборка
 
 ```powershell

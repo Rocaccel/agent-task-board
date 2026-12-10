@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Версия 0.8.46.
 
 ### Changed
+- README: бейджи и оглавление приведены в соответствие с исходниками: вместо Node.js и «zero dependencies» стоит бейдж Go 1.24, версия взята из `main.go`, ссылки оглавления ведут только на существующие разделы.
+- Версия 0.9.2.
 - Сборка и документация описывают один бинарник `task-board-cli.exe`: окно, флаг `--connect` и встраивание иконки в exe убраны.
 - Сервер больше не пишет лог в файл и не хранит аргументы перезапуска окна: `SetLogFile`, `SetRestartArgs` и разбор `--connect` удалены.
 - Скрипты запуска `start-server.sh` / `restart-server.sh` теперь выбирают `task-board-cli.exe` на Windows и `task-board` на POSIX.
