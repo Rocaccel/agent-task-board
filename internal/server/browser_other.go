@@ -3,13 +3,13 @@
 package server
 
 import (
-	"fmt"
 	"os/exec"
+	"runtime"
 )
 
 func openBrowser(url string) error {
 	var cmd *exec.Cmd
-	switch "unix" {
+	switch runtime.GOOS {
 	case "darwin":
 		cmd = exec.Command("open", url)
 	default: // linux, etc.
