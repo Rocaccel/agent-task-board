@@ -576,8 +576,9 @@ func savedPort(s *startup) int {
 }
 
 func lanUrls(port int) []string {
-	urls := make([]string, 0, len(lanAddresses()))
-	for _, ip := range lanAddresses() {
+	ips := lanAddresses()
+	urls := make([]string, 0, len(ips))
+	for _, ip := range ips {
 		if !showableIP(ip) {
 			continue
 		}

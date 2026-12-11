@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.2] - 2026-12-11
+
+### Changed
+
+- Загрузка окна «Настройки» ускорена: `GET /api/config` отвечает за 15 мс вместо 180 мс. `lanUrls` больше не строит список адресов дважды, а `lanAddresses` берёт адреса одним вызовом `net.InterfaceAddrs()` вместо обхода по интерфейсам.
+
 ## [0.11.1] - 2026-12-11
 
 ### Fixed
