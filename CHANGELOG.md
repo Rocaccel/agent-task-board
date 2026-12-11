@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.12] - 2026-12-12
+
+### Fixed
+
+- Ключ `autoStart` добавлен в таблицу настроек, пример конфига и список `knownKeys`.
+- Документация приведена к коду: убрана метка MCP, ping исправлен на 25s, фраза про бинарники скриптов уточнена.
+- `go mod tidy` снял пометку indirect у прямого импорта `golang.org/x/sys`.
+
 ## [0.11.11] - 2026-12-12
 
 ### Removed

@@ -28,7 +28,7 @@ tests current source. Nothing is written to the repository root.
 | `test/test/lan.py` | LAN access / host header tests |
 | `test/test/port.py` | Port binding / restart |
 | `test/test/reconnect.py` | SSE reconnect behaviour |
-| `test/test/skill.py` | Board script (MCP fallback) |
+| `test/test/skill.py` | Board script |
 
 Run:
 ```bash

@@ -16,6 +16,7 @@
 | `port` | int | 3000 | HTTP server port |
 | `pin` | string | `"0000"` | 4-digit PIN for non-local access |
 | `lanAccess` | bool | `true` | Enable/disable LAN access (listen on all interfaces + accept LAN hosts). Toggled in the board settings; requires restart to apply. |
+| `autoStart` | bool | `false` | Start at login via the registered autostart entry. Toggled in the board settings. |
 | `sessionSecret` | string | (generated) | 64-char hex for PIN cookie signing |
 
 ## Priority Order (Highest Wins)

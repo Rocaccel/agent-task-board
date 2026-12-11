@@ -160,7 +160,7 @@ func ParsePort(value any) int {
 	return int(n)
 }
 
-var knownKeys = []string{"baseDir", "lanAccess", "pin", "port", "sessionSecret"}
+var knownKeys = []string{"autoStart", "baseDir", "lanAccess", "pin", "port", "sessionSecret"}
 
 func (s *Store) Save(next map[string]any) error {
 	if err := os.MkdirAll(s.Dir, 0o755); err != nil {

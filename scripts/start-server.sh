@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start Task Board server (Go) in the background.
-# Uses release/latest/task-board-cli.exe built by build-release.ps1 (or equivalent).
+# Uses the release/latest binary built by the build script (or equivalent).
 # Usage: ./scripts/start-server.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
