@@ -5,7 +5,7 @@
 .DESCRIPTION
     Reads version from main.go, builds the console server binary
     task-board-cli.exe, and places it in release/v{version}/ and
-    release/latest/ for the launch scripts and the scheduler.
+    release/latest/ for the launch scripts.
 
 .USAGE
     powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
@@ -37,7 +37,7 @@ New-Item -ItemType Directory -Path $versionDir -Force | Out-Null
 # Do NOT remove the 'latest' directory; it holds the running binary.
 New-Item -ItemType Directory -Path $latestDir -Force | Out-Null
 
-# Console binary: server used by the launch scripts and the scheduler.
+# Console binary: server used by the launch scripts.
 $cliPath = Join-Path $versionDir "task-board-cli.exe"
 Write-Host "Building $cliPath ..."
 go build -o $cliPath -ldflags "-s -w" $repoRoot
@@ -47,8 +47,8 @@ if (-not (Test-Path $cliPath)) {
 }
 
 # Copy to latest. A running executable locks its own file on Windows:
-# the scheduler server locks task-board-cli.exe. Stop the locking
-# processes, copy, and relaunch headless (the scheduler's launch mode).
+# the server locks task-board-cli.exe. Stop the locking
+# processes, copy, and relaunch.
 function Copy-ToLatest {
     param([string]$Source, [string]$Destination)
     try {
@@ -82,8 +82,7 @@ function Copy-ToLatest {
         } catch {
             Write-Warning "Could not update ${Destination}: $copyError New binary stays in $versionDir."
         } finally {
-            Start-Process "conhost.exe" -ArgumentList "--headless", ('"' + $Destination + '"') `
-                -WindowStyle Hidden -ErrorAction SilentlyContinue
+            Start-Process $Destination -ArgumentList "--consoleless" -WindowStyle Hidden -ErrorAction SilentlyContinue
             $restartDeadline = (Get-Date).AddSeconds(10)
             $restarted = $false
             while ((Get-Date) -lt $restartDeadline) {
@@ -108,5 +107,5 @@ Copy-ToLatest $cliPath $latestCli
 
 Write-Host "Done. Binary in:"
 Write-Host "  $versionDir"
-Write-Host "  $latestDir (for scheduler)"
+Write-Host "  $latestDir (for launch scripts)"
 Write-Host "  task-board-cli.exe    — console server (start-server/restart-server)"

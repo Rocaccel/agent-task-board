@@ -18,7 +18,7 @@ versionDir="$releaseDir/v$version"
 latestDir="$releaseDir/latest"
 
 # Clean and create directories. Do NOT remove 'latest': it holds the binary
-# used by the launch scripts and the scheduler (same rule as build-release.ps1).
+# used by the launch scripts (same rule as build-release.ps1).
 rm -rf "$versionDir"
 mkdir -p "$versionDir"
 mkdir -p "$latestDir"
@@ -43,4 +43,4 @@ cp "$outputPath" "$latestDir/$(basename "$outputPath")"
 
 echo "Done. Binary in:"
 echo "  $versionDir"
-echo "  $latestDir (for scheduler)"
+echo "  $latestDir (for launch scripts)"

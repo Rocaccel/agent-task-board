@@ -61,10 +61,9 @@ New-Item -ItemType Directory -Path $latestDir -Force | Out-Null
 $latestBinary = Join-Path $latestDir "task-board-cli.exe"
 
 # A running server locks its own exe on Windows, so a plain Copy-Item to
-# release\latest fails while the scheduler server is up. Stop the server
-# processes running from that exact path, copy, then relaunch the server
-# headless (the same way the scheduled task starts it). A promotion
-# failure only warns: every suite has already passed at this point.
+# release\latest fails while the server is up. Stop the server
+# processes running from that exact path, copy, then relaunch the server.
+# A promotion failure only warns: every suite has already passed at this point.
 $promoted = $false
 try {
     Copy-Item $binary $latestBinary -Force
@@ -97,8 +96,7 @@ try {
         } catch {
             Write-Warning "Could not update ${latestBinary}: $copyError"
         } finally {
-            Start-Process "conhost.exe" -ArgumentList "--headless", ('"' + $latestBinary + '"') `
-                -WindowStyle Hidden -ErrorAction SilentlyContinue
+            Start-Process $latestBinary -ArgumentList "--consoleless" -WindowStyle Hidden -ErrorAction SilentlyContinue
             $restartDeadline = (Get-Date).AddSeconds(10)
             $restarted = $false
             while ((Get-Date) -lt $restartDeadline) {

@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-11
+
+### Removed
+
+- **Breaking:** удалён запуск через планировщик Windows (`scripts/register-scheduler.ps1`). Автозапуск при старте системы теперь работает через реестр (см. 0.10.0). Скрипты сборки и тестов перезапускают сервер напрямую с `--consoleless` без `conhost.exe --headless`.
+
+## [0.10.1] - 2026-12-11
+- chore: удалить все комментарии из исходного кода
+
 ## [Unreleased]
 
 ## [0.10.0] - 2026-12-11

@@ -12,7 +12,7 @@
 1. Reads version from `main.go` (`const version = "..."`)
 2. Creates `release/v{version}/` and `release/latest/`
 3. Builds the console server with `-ldflags "-s -w"`
-4. Copies to `release/latest/` for scheduler/launch scripts. A running server locks its exe on Windows, so the script stops it, copies, and restarts it headless
+4. Copies to `release/latest/` for launch scripts. A running server locks its exe on Windows, so the script stops it, copies, and restarts it
 
 Nothing is written to the repository root.
 
@@ -24,7 +24,6 @@ All scripts use `release/latest/task-board-cli.exe`:
 |--------|---------|
 | `scripts/start-server.bat` / `.sh` | Start server in background |
 | `scripts/restart-server.bat` / `.sh` | Kill existing + start fresh |
-| `scripts/register-scheduler.ps1` | Register Windows Scheduled Task: runs `release\latest\task-board-cli.exe` through `conhost.exe --headless` at logon, so no console window appears |
 
 ## Version Bump
 

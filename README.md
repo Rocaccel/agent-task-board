@@ -4,6 +4,7 @@
 # Agent Task Board
 
 The board shows tasks from a plain `TODO.md` file in the browser. Tasks live in files. The board updates without a page reload.
+
 [![Go 1.24](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
 
@@ -18,7 +19,7 @@ The board shows tasks from a plain `TODO.md` file in the browser. Tasks live in 
 ## Build
 
 ```powershell
-# Console server (for start scripts and the scheduler)
+# Console server (for start scripts)
 go build -ldflags "-s -w" -o task-board-cli.exe .
 ```
 
@@ -43,7 +44,7 @@ Open `http://localhost:3000/` in a browser.
 | `--port N` | Port (overrides config and env) |
 | `--dir DIR` | Base project folder (overrides config) |
 | `--lan` | Allow access from the local network |
-| `--consoleless` | Hide the console window and suppress browser opening (used by the scheduler and start scripts) |
+| `--consoleless` | Hide the console window and suppress browser opening (used by launch scripts) |
 | `--version` | Print the version |
 
 The server reads these environment variables: `PORT`, `TODO_BASE_DIR`, `MAX_SSE_CLIENTS`, `TB_RESTART_WAIT`.

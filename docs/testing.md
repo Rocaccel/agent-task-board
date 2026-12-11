@@ -59,7 +59,7 @@ powershell -ExecutionPolicy Bypass -File scripts\test.ps1
 Runs `go test ./...` and every Python suite in order, then copies the built
 binary to `release/latest/task-board-cli.exe` **only when all of them pass**. On
 any failure `release/latest` is left untouched. If the running server locks
-that exe, the script stops it, copies the new binary, and restarts it headless.
+that exe, the script stops it, copies the new binary, and restarts it.
 
 ## Pre-Test Checklist
 

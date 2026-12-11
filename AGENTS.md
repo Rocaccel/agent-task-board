@@ -2,7 +2,7 @@
 
 Kanban board server that serves `TODO.md` files over HTTP with live SSE updates. Embedded frontend. One binary:
 
-- `task-board-cli.exe` — console server (launch scripts and scheduler)
+- `task-board-cli.exe` — console server (launch scripts)
 
 ## Session Start
 1. `git log --oneline -5` — последние коммиты
@@ -26,7 +26,6 @@ Kanban board server that serves `TODO.md` files over HTTP with live SSE updates.
 | `task-board-cli.exe --port N` | Override port |
 | `task-board-cli.exe --dir DIR` | Override projects directory |
 | `task-board-cli.exe --version` | Print version |
-| `scripts\register-scheduler.ps1` | Register Windows Scheduled Task: runs `release\latest\task-board-cli.exe` through `conhost.exe --headless` at logon, so no console window appears |
 
 ## Guidelines
 
@@ -43,7 +42,7 @@ For detailed instructions, see:
 
 Kanban board server that serves `TODO.md` files over HTTP with live SSE updates. Embedded frontend. One binary:
 
-- `task-board-cli.exe` — console server (launch scripts and scheduler)
+- `task-board-cli.exe` — console server (launch scripts)
 
 ## Session Start
 1. `git log --oneline -5` — последние коммиты
@@ -67,7 +66,6 @@ Kanban board server that serves `TODO.md` files over HTTP with live SSE updates.
 | `task-board-cli.exe --port N` | Override port |
 | `task-board-cli.exe --dir DIR` | Override projects directory |
 | `task-board-cli.exe --version` | Print version |
-| `scripts\register-scheduler.ps1` | Register Windows Scheduled Task: runs `release\latest\task-board-cli.exe` through `conhost.exe --headless` at logon, so no console window appears |
 
 ## Guidelines
 
