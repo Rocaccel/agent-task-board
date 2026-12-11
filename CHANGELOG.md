@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.15] - 2026-12-12
+
+### Removed
+
+- Удалены файлы аудитов `docs/audit-2026-12-05.md` и `docs/audit-2026-12-12-legacy.md`: все планы выполнены, ссылок из документации на файлы нет.
+
 ## [0.11.14] - 2026-12-12
 
 ### Removed
