@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.7] - 2026-12-11
+
+### Removed
+
+- **Breaking:** убран раздел про MCP-инструменты из скилла `task-board`: скилл теперь описывает только скрипт `board.py`, а тексты задач берутся чтением `TODO.md` вместо `stats`.
+
+### Fixed
+
+- Путь теста в скилле указывал на несуществующий `test/skill.py`: исправлен на `test/test/skill.py`. Висячая ссылка на отсутствующий скилл `git-pushing` убрана.
+
 ## [0.11.6] - 2026-12-11
 
 ### Fixed
