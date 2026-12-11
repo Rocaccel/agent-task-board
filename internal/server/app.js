@@ -85,10 +85,6 @@
   const SYS_TAG_RE = /@(?:created|edited):\S*/g;
   const stripTags = (text) => text.replace(SYS_TAG_RE, '').replace(/@[\w:-]+/g, '').replace(/\s+/g, ' ').trim();
   const stripSysTags = (text) => text.replace(SYS_TAG_RE, '').replace(/\s+/g, ' ').trim();
-  const tabName = (f) => {
-    const parts = f.split(/[\\/]+/).filter(Boolean);
-    return parts[parts.length - 1] || f;
-  };
 
   // A double-click would send the same delete/priority twice against stale
   // indices: block while any request is open and for a short cooldown after

@@ -10,7 +10,6 @@ import json
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -242,17 +241,6 @@ def section_line(project_dir, section, needle):
         if needle in line:
             return line.strip()
     return ""
-
-
-def wait_line(project_dir, section, needle, expected, timeout=4.0):
-    """Poll until the section's line containing `needle` starts with `expected`.
-    Servers may append service metadata (e.g. @created) to the task line."""
-    end = time.time() + timeout
-    while time.time() < end:
-        if section_line(project_dir, section, needle).startswith(expected):
-            return True
-        time.sleep(0.1)
-    return False
 
 
 def wait_order(project_dir, section, first, second, timeout=4.0):

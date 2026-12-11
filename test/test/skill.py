@@ -13,7 +13,6 @@ import pathlib
 import shutil
 import subprocess
 import sys
-import tempfile
 
 REPO_SKILL = pathlib.Path(__file__).resolve().parents[2] / "skill" / "task-board"
 BOARD_PY = os.environ.get("SKILL_BOARD_PY") or str(
