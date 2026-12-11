@@ -1,5 +1,7 @@
 # Testing
 
+Use --consoleless flag to run tests where it may work
+
 ## Unit Tests (Go)
 
 ```bash
