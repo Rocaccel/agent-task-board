@@ -373,7 +373,7 @@ def main():
             shutil.rmtree(p, ignore_errors=True)
 
     env = dict(os.environ, PORT=str(PORT), MAX_SSE_CLIENTS="5")
-    srv = subprocess.Popen([str(GO_BINARY), "serve"], cwd=PROJECT, env=env,
+    srv = subprocess.Popen([str(GO_BINARY)], cwd=PROJECT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.0)
     try:

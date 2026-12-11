@@ -73,7 +73,7 @@ function buildBinary() {
 }
 
 function startServer() {
-  server = spawn(BINARY, ['serve'], {
+  server = spawn(BINARY, [], {
     cwd: PROJECT,
     env: Object.assign({}, process.env, { PORT: String(PORT) }),
     stdio: ['ignore', 'ignore', 'ignore'],

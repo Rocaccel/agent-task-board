@@ -33,7 +33,7 @@ def check(name, ok, detail=""):
 def start_server():
     env = dict(os.environ, PORT=str(PORT))
     return subprocess.Popen(
-        [GO_BINARY, "serve"], cwd=PROJECT, env=env,
+        [GO_BINARY], cwd=PROJECT, env=env,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

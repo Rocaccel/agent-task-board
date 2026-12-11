@@ -165,7 +165,7 @@ def main():
 
     # Start Go server
     srv = subprocess.Popen(
-        [str(GO_BINARY), "serve", "-port", str(PORT), "-dir", str(test_base)],
+        [str(GO_BINARY), "-port", str(PORT), "-dir", str(test_base)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.5)
     try:

@@ -109,7 +109,7 @@ cfg_file.write_text(json.dumps(
 env = dict(os.environ, USERPROFILE=str(home), HOME=str(home),
            TODO_BASE_DIR=str(BASE))
 env.pop("PORT", None)
-srv = subprocess.Popen([str(GO_BINARY), "serve"], cwd=PROJECT, env=env,
+srv = subprocess.Popen([str(GO_BINARY)], cwd=PROJECT, env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 new_pid = None
 try:
@@ -194,7 +194,7 @@ try:
     # saved config cannot move it. The field must lock, the restart probe
     # must stay on the running port, and the page must come back.
     locked_srv = subprocess.Popen(
-        [str(GO_BINARY), "serve", "--port", str(LOCK_PORT)],
+        [str(GO_BINARY), "--port", str(LOCK_PORT)],
         cwd=PROJECT, env=env,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     locked_boot = None

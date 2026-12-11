@@ -8,7 +8,7 @@ import (
 	"github.com/Rocaccel/agent-task-board-go/internal/server"
 )
 
-const version = "0.11.12"
+const version = "0.11.13"
 
 func main() {
 	fs := flag.NewFlagSet("task-board", flag.ExitOnError)
@@ -18,15 +18,7 @@ func main() {
 	consoleless := fs.Bool("consoleless", false, "hide console window and suppress browser opening (use with launch scripts)")
 	versionFlag := fs.Bool("version", false, "print version and exit")
 
-	args := os.Args[1:]
-	filtered := make([]string, 0, len(args))
-	for _, a := range args {
-		if a == "serve" {
-			continue // устаревшая подкоманда, ничего не меняет
-		}
-		filtered = append(filtered, a)
-	}
-	_ = fs.Parse(filtered)
+	_ = fs.Parse(os.Args[1:])
 
 	if *versionFlag {
 		fmt.Println(version)

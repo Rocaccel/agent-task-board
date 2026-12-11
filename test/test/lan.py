@@ -118,7 +118,7 @@ def start_server(home):
                USERPROFILE=str(home),
                HOME=str(home),
                TODO_BASE_DIR=str(BASE))
-    srv = subprocess.Popen([str(GO_BINARY), "serve"], cwd=PROJECT, env=env,
+    srv = subprocess.Popen([str(GO_BINARY)], cwd=PROJECT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not wait_ready():
         srv.terminate()
