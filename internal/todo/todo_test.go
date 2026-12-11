@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 const canon = "# Tasks\n\n## Backlog\n- Alpha @high\n- Beta\n\n## done\n- Gamma @low\n"
@@ -423,6 +424,58 @@ func TestMutate(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("board = %#v", board.Sections[0].Tasks)
+	}
+}
+
+func TestMutateWithOpenReader(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "TODO.md")
+	if err := os.WriteFile(file, []byte(canon), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	open, err := os.Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		text string
+		err  error
+	}
+	started := make(chan struct{})
+	done := make(chan result, 1)
+	go func() {
+		close(started)
+		text, _, err := Mutate(dir, map[string]any{"action": "add", "section": "Backlog", "text": "While read"})
+		done <- result{text, err}
+	}()
+	<-started
+	time.Sleep(50 * time.Millisecond)
+	open.Close()
+	var got result
+	select {
+	case got = <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Mutate did not finish")
+	}
+	if got.err != nil {
+		t.Fatal(got.err)
+	}
+	if !strings.Contains(got.text, "While read") {
+		t.Fatalf("text = %q", got.text)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "While read") {
+		t.Fatalf("file = %q", data)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "TODO.md" {
+		t.Fatalf("dir = %#v", entries)
 	}
 }
 

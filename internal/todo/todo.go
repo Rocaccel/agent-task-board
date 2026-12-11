@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 )
 
 var FileNames = []string{"TODO.md"}
@@ -453,11 +455,25 @@ func WriteAtomic(filePath, text string) error {
 	if err := os.WriteFile(tmp, []byte(text), 0o666); err != nil {
 		return err
 	}
-	return os.Rename(tmp, filePath)
+	for attempt := 0; ; attempt++ {
+		err := os.Rename(tmp, filePath)
+		if err == nil {
+			return nil
+		}
+		if attempt == 24 {
+			os.Remove(tmp)
+			return err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 
+var writeMu sync.Mutex
+
 func Mutate(folder string, body map[string]any) (string, *Board, error) {
+	writeMu.Lock()
+	defer writeMu.Unlock()
 	filePath := TodoPath(folder)
 	content, err := ReadTodo(folder)
 	if err != nil {

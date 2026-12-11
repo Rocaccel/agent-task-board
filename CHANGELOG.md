@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.6] - 2026-12-11
+
+### Fixed
+
+- Запись доски больше не отвечает 500, когда `TODO.md` открыт на чтение: атомарная запись повторяет переименование 25 раз по 20 мс и удаляет `TODO.md.tmp` при провале. Раньше чтение файла агентом или тестом ломало любое изменение доски.
+- Прогон e2e больше не падает на сворачивании левого рейла и на гонках записи: скрытие рейла ждёт computed `visibility` вместо мгновенного `is_hidden()`, паузы после drag-and-drop заменены на ожидание записи в файл, проверки SSE-капа сняты до закрытия потоков.
+
 ## [0.11.5] - 2026-12-11
 
 ### Fixed
