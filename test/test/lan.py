@@ -15,6 +15,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlparse
 
 PROJECT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
@@ -194,7 +195,8 @@ try:
               probe_host("%s:%d" % (hostname, PORT)) == "200")
         if is_rfc1918(ip):
             check("LAN address is listed in /api/config",
-                  any(ip in u for u in cfg.get("lanUrls", [])), cfg)
+                  any(urlparse(u).hostname == ip
+                      for u in cfg.get("lanUrls", [])), cfg)
         else:
             skip("LAN address is listed in /api/config",
                  "outbound IP %s is not RFC1918, filtered from lanUrls" % ip)
