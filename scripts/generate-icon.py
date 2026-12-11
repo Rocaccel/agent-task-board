@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Генерирует web/favicon.ico из web/favicon.svg.
+"""Генерирует PNG-иконки 192 и 512 px для веб-манифеста из web/favicon.svg.
 
 Рисует тот же дизайн, что описывает SVG (тёмный скруглённый фон и три
-цветных колонки), чтобы оба файла оставались в синхроне. Выход —
-многоразмерный Windows-ikon: 256, 128, 64, 48, 32, 24, 16 px. Также пишет
-PNG-иконки 192 и 512 px для веб-манифеста (internal/server/icon-*.png).
+цветных колонки), чтобы PNG оставались в синхроне с исходником.
 """
 import os
 import re
@@ -12,11 +10,9 @@ from PIL import Image, ImageDraw
 
 SCRIPT = os.path.dirname(os.path.abspath(__file__))
 SVG = os.path.join(SCRIPT, "..", "web", "favicon.svg")
-ICO = os.path.join(SCRIPT, "..", "web", "favicon.ico")
 PNG_DIR = os.path.join(SCRIPT, "..", "internal", "server")
 PNG_SIZES = (192, 512)
 
-BASE = 256      # размер отрисовки, затем downscaling до целевых размеров
 VIEWBOX = 32    # совпадает с viewBox="0 0 32 32" из web/favicon.svg
 
 # Поддерживаются только теги <rect> с атрибутами x, y, width, height, rx, fill
@@ -63,17 +59,6 @@ def build():
         render(rects, size).save(path, format="PNG")
         print(f"Wrote {path}")
 
-    img = render(rects, BASE)
-
-    sizes = [256, 128, 64, 48, 32, 24, 16]
-    images = [img.resize((s, s), Image.LANCZOS) for s in sizes]
-    images[0].save(
-        ICO,
-        format="ICO",
-        sizes=[(s, s) for s in sizes],
-        append_images=images[1:],
-    )
-    print(f"Wrote {ICO}")
 
 
 if __name__ == "__main__":

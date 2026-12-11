@@ -35,7 +35,7 @@ All scripts use the `release/latest/` binary (`task-board-cli.exe` on Windows, `
 
 `scripts\generate-icon.py` regenerates the web icons from `web\favicon.svg`
 (requires Python 3 and Pillow: `pip install Pillow`): `internal\server\icon-192.png`
-and `icon-512.png` for the web manifest, plus `web\favicon.ico`.
+and `icon-512.png` for the web manifest.
 
 `web\favicon.svg` is the source of truth. `generate-icon.py` supports only
 `<rect>` elements with `x`, `y`, `width`, `height`, `rx`, `fill` attributes

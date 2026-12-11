@@ -3,9 +3,6 @@
 /task-board
 /release/
 
-# App icon generated at build time from web/favicon.svg
-/web/favicon.ico
-
 # Go test artifacts
 *.test
 *.out
