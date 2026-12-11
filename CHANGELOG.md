@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.3] - 2026-12-11
+
+### Fixed
+
+- Тест skill больше не падает на машине без установленного скилла: если установленной копии в `~/.config/opencode/skills/task-board` нет, проверка drift пропускается вместо FAIL. Сравнение копий продолжает работать там, где установленная копия есть.
+
 ## [0.11.2] - 2026-12-11
 
 ### Changed

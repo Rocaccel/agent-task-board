@@ -378,7 +378,7 @@ def main():
         # ---- the installed skill copy must not drift from the repo version ----
         # The agent runs the installed copy, so a stale one silently breaks the
         # board commands. SKILL_INSTALL_DIR overrides the default location.
-        # Set SKIP_SKILL_DRIFT_CHECK=1 to skip (e.g. when using MCP instead of skill).
+        # Set SKIP_SKILL_DRIFT_CHECK=1 to skip; a missing installed copy skips it too.
         if os.environ.get("SKIP_SKILL_DRIFT_CHECK") not in ("1", "true", "True"):
             install = pathlib.Path(os.environ.get("SKILL_INSTALL_DIR") or
                                    pathlib.Path.home() / ".config" / "opencode" /
@@ -393,8 +393,7 @@ def main():
                       not extra and not missing and not changed,
                       {"extra": extra, "missing": missing, "changed": changed})
             else:
-                check("installed skill copy matches the repo (no drift)", False,
-                      "not installed at " + str(install))
+                print("SKIP installed skill copy matches the repo (no drift) — not installed at " + str(install))
         else:
             print("SKIP installed skill copy matches the repo (no drift) — SKIP_SKILL_DRIFT_CHECK set")
 
