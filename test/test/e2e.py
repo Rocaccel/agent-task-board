@@ -155,6 +155,23 @@ def wait_body_padding_left(page, expected, timeout=3.0):
     return False
 
 
+def wait_hidden(page, selector, timeout=2.0):
+    """Poll until the element exists and its computed visibility is hidden.
+
+    The left rail fades out over 300 ms: visibility flips after the padding
+    animation, so a plain is_hidden() right after padding hits 0px races it.
+    """
+    end = time.time() + timeout
+    while time.time() < end:
+        if page.evaluate(
+                "(s) => { const el = document.querySelector(s);"
+                " return !!el && getComputedStyle(el).visibility === 'hidden'; }",
+                selector):
+            return True
+        time.sleep(0.05)
+    return False
+
+
 def read_todo(project_dir):
     """Read the board file; retry while an atomic rename swap locks it."""
     for _ in range(100):
@@ -472,23 +489,26 @@ def main():
             check("clear removes every completed task, section stays",
                   "## Done" in txt and section_text(project1_dir, "Done").strip() == "",
                   section_text(project1_dir, "Done"))
-            time.sleep(0.3)
-            check("Done column empty on the board",
-                  page.locator('.list[data-section="Done"] .task').count() == 0)
+            done_cards = page.locator('.list[data-section="Done"] .task')
+            end = time.time() + 4
+            while time.time() < end and done_cards.count():
+                time.sleep(0.1)
+            check("Done column empty on the board", done_cards.count() == 0,
+                  done_cards.count())
 
             # 6. drag Backlog/Alpha to the top of In Progress
             res = page.evaluate(DRAG_JS, ["Alpha", "In Progress", 0.0])
             check("drag across columns",
                   res == "ok" and wait_section(project1_dir, "In Progress", "- Alpha"), res)
-            time.sleep(0.3)
-            ip = section_text(project1_dir, "In Progress")
-            check("dropped task is first in target column", ip.index("Alpha") < ip.index("Gamma"), ip)
+            check("dropped task is first in target column",
+                  wait_order(project1_dir, "In Progress", "Alpha", "Gamma"),
+                  section_text(project1_dir, "In Progress"))
 
             # 7. reorder within In Progress: move Alpha (now first) to the end
             res = page.evaluate(DRAG_JS, ["Alpha", "In Progress", 0.99])
-            time.sleep(0.4)
-            ip = section_text(project1_dir, "In Progress")
-            check("reorder within column", res == "ok" and ip.index("Gamma") < ip.index("Alpha"), ip)
+            check("reorder within column",
+                  res == "ok" and wait_order(project1_dir, "In Progress", "Gamma", "Alpha"),
+                  section_text(project1_dir, "In Progress"))
 
             # 8. drag to Done: state follows the column, line stays plain
             res = page.evaluate(DRAG_JS, ["Gamma", "Done", 0.0])
@@ -496,15 +516,20 @@ def main():
                   res == "ok" and wait_section(project1_dir, "Done", "- Gamma")
                   and "[x]" not in read_todo(project1_dir),
                   res)
-            time.sleep(0.3)
+            done_gamma = page.locator('.list[data-section="Done"] .task',
+                                      has_text="Gamma")
+            end = time.time() + 4
+            while time.time() < end and not done_gamma.count():
+                time.sleep(0.1)
 
             # 9. drag out of Stash into Backlog, then into Stash
             res = page.evaluate(DRAG_JS, ["Epsilon", "Backlog", 0.0])
-            time.sleep(0.4)
-            check("drag out of Stash", res == "ok" and "Epsilon" in section_text(project1_dir, "Backlog"), res)
+            check("drag out of Stash",
+                  res == "ok" and wait_section(project1_dir, "Backlog", "- Epsilon"),
+                  res)
             res = page.evaluate(DRAG_JS, ["Beta", "Stash", 0.0])
-            time.sleep(0.4)
-            check("drop into Stash", res == "ok" and "Beta" in section_text(project1_dir, "Stash"), res)
+            check("drop into Stash",
+                  res == "ok" and wait_section(project1_dir, "Stash", "- Beta"), res)
 
             # 10. add task: the modal is hidden, "+" next to the counter opens it
             add_btn = page.locator('.add-btn[data-section="Backlog"]')
@@ -1279,13 +1304,22 @@ def main():
                       for e in errs), errs[-3:])
             for r in raw:
                 r.close()
+            released = False
+            end = time.time() + 6.0
+            while time.time() < end:
+                st = api_state(PORT)
+                gone = not any(f["folder"].lower() == str(watched).lower()
+                               for f in st["projects"])
+                if st["sse"] <= 1 and gone:
+                    released = True
+                    break
+                time.sleep(0.1)
+            check("closed SSE streams release their slots and watchers",
+                  released, (st["sse"],
+                             [f["folder"] for f in st["projects"]]))
 
             # wait for the server to notice the closed streams before opening
             # a new one, otherwise the SSE client cap (5) can spuriously refuse
-            end = time.time() + 4.0
-            while time.time() < end and api_state(PORT)["sse"] > 0:
-                time.sleep(0.1)
-
             # a read error at connect time must fail the request instead of
             # leaking a cap slot and a folder watcher: cleanup used to be
             # registered only after the initial board read
@@ -1293,16 +1327,19 @@ def main():
             broken = base_dir / "brokentarget"
             broken.mkdir(exist_ok=True)
             (broken / "TODO.md").mkdir(exist_ok=True)  # a directory: EISDIR
-            # Create project via API
             req = urllib.request.Request(
                 "http://localhost:%d/api/projects" % PORT,
                 data=json.dumps({"name": "brokentarget"}).encode("utf-8"),
                 headers={"Content-Type": "application/json"}, method="POST")
             with urllib.request.urlopen(req, timeout=5) as r:
                 r.read()
-            end = time.time() + 4.0
-            while time.time() < end and api_state(PORT)["sse"] != 1:
-                time.sleep(0.1)  # let the closed streams above finish
+            settled = False
+            end = time.time() + 6.0
+            while time.time() < end:
+                if api_state(PORT)["sse"] == 1:
+                    settled = True
+                    break
+                time.sleep(0.1)
             for _ in range(3):
                 try:
                     sse_open(PORT, "brokentarget").close()
@@ -1311,8 +1348,10 @@ def main():
             st = api_state(PORT)
             leak = next((f for f in st["projects"]
                          if f["folder"].lower() == str(broken).lower()), None)
+            check("SSE read error settles before probing", settled, st["sse"])
             check("SSE read error leaks no slot and no watcher",
                   st["sse"] == 1 and leak is None, (st["sse"], leak))
+            p1_resp2.close()
             shutil.rmtree(broken, ignore_errors=True)
 
             # 41. the open project's folder disappears: reloading the page
@@ -1503,7 +1542,7 @@ def main():
             check("tabs toggle collapses the left rail",
                   wait_body_padding_left(page, "0px")
                   and page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
-                  and page.locator("#tabs").is_hidden()
+                  and wait_hidden(page, "#tabs")
                   and page.evaluate("() => getComputedStyle(document.body).paddingLeft") == "0px"
                   and page.locator("#tabs-toggle").get_attribute("aria-expanded") == "false")
             check("collapsed rail shows the active project name",
@@ -1524,8 +1563,8 @@ def main():
             check("collapsed rail persists after reload",
                   wait_body_padding_left(page, "0px", timeout=4.0)
                   and page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
-                  and page.locator("#tabs").is_hidden()
-                  and page.locator("#tabs-resize").is_hidden()
+                  and wait_hidden(page, "#tabs")
+                  and wait_hidden(page, "#tabs-resize")
                   and page.locator("#tabs-active-name").is_visible()
                   and page.locator("#tabs-active-name").inner_text() == active_name)
             page.locator("#tabs-toggle").click()
