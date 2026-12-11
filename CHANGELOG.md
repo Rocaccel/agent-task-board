@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.4] - 2026-12-11
+
+### Fixed
+
+- Тест lan больше не падает на машине с не-RFC1918 outbound-адресом: проверка «адрес есть в lanUrls» выполняется только для адресов 10/8, 172.16/12 и 192.168/16, иначе пропускается с причиной. Сервер с 0.9.9 показывает в lanUrls только RFC1918-адреса.
+
 ## [0.11.3] - 2026-12-11
 
 ### Fixed

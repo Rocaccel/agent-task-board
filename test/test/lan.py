@@ -3,6 +3,7 @@
 # Host guard and the cross-origin guard in both modes.
 # Self-contained: temp home + temp projects directory, server on PORT 3013.
 # Run: python test/lan.py
+import ipaddress
 import json
 import os
 import pathlib
@@ -51,6 +52,18 @@ def lan_ip():
         return None
     finally:
         s.close()
+
+
+PRIVATE_NETWORKS = [
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+]
+
+
+def is_rfc1918(addr):
+    """IPv4-only mirror of Go's net.IP.IsPrivate(): True for RFC 1918 addresses."""
+    return any(ipaddress.ip_address(addr) in net for net in PRIVATE_NETWORKS)
 
 
 def request(path, method="GET", payload=None, origin=None, timeout=5):
@@ -179,8 +192,12 @@ try:
               probe_host("%s:%d" % (ip, PORT)) == "200")
         check("machine name accepted with LAN access on",
               probe_host("%s:%d" % (hostname, PORT)) == "200")
-        check("LAN address is listed in /api/config",
-              any(ip in u for u in cfg.get("lanUrls", [])), cfg)
+        if is_rfc1918(ip):
+            check("LAN address is listed in /api/config",
+                  any(ip in u for u in cfg.get("lanUrls", [])), cfg)
+        else:
+            skip("LAN address is listed in /api/config",
+                 "outbound IP %s is not RFC1918, filtered from lanUrls" % ip)
     else:
         skip("LAN address accepted with LAN access on", "no LAN IPv4")
 
