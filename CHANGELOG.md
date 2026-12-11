@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.16] - 2026-12-12
+
+### Changed
+
+- Сборка доски одним проходом: строка задачи парсится один раз вместо трёх, `done` секции считается один раз вместо каждой задачи. На доске в 200 задач: 443→231 мкс, аллокации 1665→920.
+- Добавлены Go-бенчмарки горячих путей (`internal/todo/perf_test.go`).
+
 ## [0.11.15] - 2026-12-12
 
 ### Removed

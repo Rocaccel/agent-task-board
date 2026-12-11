@@ -414,13 +414,17 @@ func BuildBoard(folder string, content *string) *Board {
 		Sections: make([]BoardSection, 0, len(doc.Sections)),
 	}
 	for _, s := range doc.Sections {
+		done := strings.ToLower(s.Name) == "done"
 		bs := BoardSection{Name: s.Name, Tasks: []BoardTask{}}
-		for i, lineIdx := range TasksOf(s) {
-			text := TaskText(s.Lines[lineIdx])
+		for _, line := range s.Lines {
+			_, text, ok := parseTask(line)
+			if !ok {
+				continue
+			}
 			bs.Tasks = append(bs.Tasks, BoardTask{
-				Index: i,
+				Index: len(bs.Tasks),
 				Text:  text,
-				Done:  strings.ToLower(s.Name) == "done",
+				Done:  done,
 				Tags:  ExtractTags(text),
 			})
 		}
