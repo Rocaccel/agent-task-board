@@ -38,8 +38,6 @@ func Load() *Store {
 
 func (s *Store) Raw() map[string]any { return s.raw }
 
-func (s *Store) Home() string { return s.home }
-
 func (s *Store) string(key string) (string, bool) {
 	v, ok := s.raw[key]
 	if !ok {

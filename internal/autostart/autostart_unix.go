@@ -9,25 +9,6 @@ import (
 	"strings"
 )
 
-func isEnabledPlatform(appName string) (bool, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return false, err
-	}
-
-	plistPath := filepath.Join(home, "Library", "LaunchAgents", "com."+strings.ToLower(appName)+".plist")
-	if _, err := os.Stat(plistPath); err == nil {
-		return true, nil
-	}
-
-	desktopPath := filepath.Join(home, ".config", "autostart", strings.ToLower(appName)+".desktop")
-	if _, err := os.Stat(desktopPath); err == nil {
-		return true, nil
-	}
-
-	return false, nil
-}
-
 func enablePlatform(appName, displayName, fullCmd string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {

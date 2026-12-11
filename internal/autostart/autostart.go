@@ -17,10 +17,6 @@ func NewManager(appName, displayName string) *Manager {
 	}
 }
 
-func (m *Manager) IsEnabled() (bool, error) {
-	return isEnabledPlatform(m.AppName)
-}
-
 func (m *Manager) Enable(exePath string, args ...string) error {
 	fullCmd := quotePath(exePath)
 	if len(args) > 0 {
