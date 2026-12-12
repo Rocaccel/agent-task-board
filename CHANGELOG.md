@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.20] - 2026-12-12
+
+### Changed
+
+- Парсинг задач, тегов и приоритетов переведён с `[]rune` на байты: маркеры `-`, `[x]`, `@` и символы тегов — ASCII, байтовый скан даёт ту же семантику без аллокаций. `parseTask`: 1030→20 нс, 277→0 Б; сборка доски на 200 задач: 231→75 мкс, аллокации 920→115.
+
 ## [0.11.19] - 2026-12-12
 
 ### Changed

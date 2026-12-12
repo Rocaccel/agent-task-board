@@ -83,34 +83,33 @@ func parseHeading(line string) (string, bool) {
 }
 
 func parseTask(line string) (head, text string, ok bool) {
-	r := []rune(line)
 	i := 0
-	for i < len(r) && (r[i] == ' ' || r[i] == '\t') {
+	for i < len(line) && (line[i] == ' ' || line[i] == '\t') {
 		i++
 	}
-	if i >= len(r) || r[i] != '-' {
+	if i >= len(line) || line[i] != '-' {
 		return "", "", false
 	}
 	j := i + 1
-	for j < len(r) && (r[j] == ' ' || r[j] == '\t') {
+	for j < len(line) && (line[j] == ' ' || line[j] == '\t') {
 		j++
 	}
 	if j == i+1 {
 		return "", "", false
 	}
 	headEnd := j
-	if j+2 < len(r) && r[j] == '[' &&
-		(r[j+1] == ' ' || r[j+1] == 'x' || r[j+1] == 'X') && r[j+2] == ']' {
+	if j+2 < len(line) && line[j] == '[' &&
+		(line[j+1] == ' ' || line[j+1] == 'x' || line[j+1] == 'X') && line[j+2] == ']' {
 		k := j + 3
 		m := k
-		for m < len(r) && (r[m] == ' ' || r[m] == '\t') {
+		for m < len(line) && (line[m] == ' ' || line[m] == '\t') {
 			m++
 		}
 		if m > k {
 			headEnd = m
 		}
 	}
-	return string(r[:j]), strings.TrimSpace(string(r[headEnd:])), true
+	return line[:j], strings.TrimSpace(line[headEnd:]), true
 }
 
 func splitLines(content string) ([]string, string) {
@@ -182,24 +181,24 @@ func PlainTask(line string) string {
 
 func ExtractTags(text string) []string {
 	out := []string{}
-	r := []rune(text)
-	for i := 0; i < len(r); i++ {
-		if r[i] != '@' {
+	for i := 0; i < len(text); i++ {
+		if text[i] != '@' {
 			continue
 		}
 		j := i + 1
-		for j < len(r) && isTagChar(r[j]) {
+		for j < len(text) && isTagByte(text[j]) {
 			j++
 		}
 		if j > i+1 {
-			out = append(out, string(r[i:j]))
+			out = append(out, text[i:j])
 		}
 	}
 	return out
 }
 
-func isTagChar(r rune) bool {
-	return r == ':' || isTagCore(r)
+func isTagByte(b byte) bool {
+	return b == ':' || b == '_' || b == '-' ||
+		(b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
 }
 
 func isTagCore(r rune) bool {
@@ -228,24 +227,22 @@ type prioMatch struct {
 }
 
 func findPrio(text string) *prioMatch {
-	r := []rune(text)
-	for i := 0; i < len(r); i++ {
-		if r[i] != '@' {
+	for i := 0; i < len(text); i++ {
+		if text[i] != '@' {
 			continue
 		}
-		if i > 0 && r[i-1] != ' ' && r[i-1] != '\t' {
+		if i > 0 && text[i-1] != ' ' && text[i-1] != '\t' {
 			continue
 		}
 		for _, kind := range []string{"high", "mid", "medium", "low"} {
-			word := []rune(kind)
-			end := i + 1 + len(word)
-			if end > len(r) {
+			end := i + 1 + len(kind)
+			if end > len(text) {
 				continue
 			}
-			if !strings.EqualFold(string(r[i+1:end]), kind) {
+			if !strings.EqualFold(text[i+1:end], kind) {
 				continue
 			}
-			if end < len(r) && r[end] != ' ' && r[end] != '\t' {
+			if end < len(text) && text[end] != ' ' && text[end] != '\t' {
 				continue
 			}
 			return &prioMatch{Start: i, End: end, Kind: strings.ToLower(kind)}
@@ -284,9 +281,8 @@ func CyclePrio(text string) string {
 	}
 	base := text
 	if m != nil {
-		r := []rune(text)
-		before := strings.TrimRight(string(r[:m.Start]), " \t")
-		after := strings.TrimLeft(string(r[m.End:]), " \t")
+		before := strings.TrimRight(text[:m.Start], " \t")
+		after := strings.TrimLeft(text[m.End:], " \t")
 		if before != "" && after != "" {
 			base = before + " " + after
 		} else {
