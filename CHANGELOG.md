@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.23] - 2026-12-12
+
+### Changed
+
+- Лок записи по папкам: разбит глобальный `writeMu` на папочные локи `map[string]*sync.Mutex`. Мутация одной папки теперь не блокирует чтение/запись других папок.
+
 ## [0.11.22] - 2026-12-12
 
 ### Changed

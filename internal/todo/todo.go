@@ -436,7 +436,7 @@ func buildBoardFromDoc(folder string, doc *Doc, rev string, exists bool) *Board 
 }
 
 
-func ReadTodo(folder string) (*string, error) {
+func readTodoNoLock(folder string) (*string, error) {
 	data, err := os.ReadFile(TodoPath(folder))
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -446,6 +446,13 @@ func ReadTodo(folder string) (*string, error) {
 	}
 	text := string(data)
 	return &text, nil
+}
+
+func ReadTodo(folder string) (*string, error) {
+	mu := getWriteLock(folder)
+	mu.Lock()
+	defer mu.Unlock()
+	return readTodoNoLock(folder)
 }
 
 func ReadBoard(folder string) (*Board, error) {
@@ -475,13 +482,23 @@ func WriteAtomic(filePath, text string) error {
 }
 
 
-var writeMu sync.Mutex
+var writeMu = make(map[string]*sync.Mutex)
+
+func getWriteLock(folder string) *sync.Mutex {
+	mu := writeMu[folder]
+	if mu == nil {
+		mu = &sync.Mutex{}
+		writeMu[folder] = mu
+	}
+	return mu
+}
 
 func Mutate(folder string, body map[string]any) (string, *Board, error) {
-	writeMu.Lock()
-	defer writeMu.Unlock()
+	mu := getWriteLock(folder)
+	mu.Lock()
+	defer mu.Unlock()
 	filePath := TodoPath(folder)
-	content, err := ReadTodo(folder)
+	content, err := readTodoNoLock(folder)
 	if err != nil {
 		return "", nil, err
 	}
