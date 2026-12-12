@@ -467,7 +467,7 @@ type staticEntry struct {
 	typ  string
 }
 
-func serveStatic(w http.ResponseWriter, pathname string) {
+func serveStatic(w http.ResponseWriter, r *http.Request, pathname string) {
 	entry, ok := staticRoutes[pathname]
 	if !ok {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -482,6 +482,14 @@ func serveStatic(w http.ResponseWriter, pathname string) {
 		w.WriteHeader(http.StatusInternalServerError)
 		io.WriteString(w, "internal error")
 		return
+	}
+	if etag := assetETag[entry.file]; etag != "" {
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Cache-Control", "private, must-revalidate")
+		if r != nil && r.Header.Get("If-None-Match") == etag {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
 	}
 	w.Header().Set("Content-Type", entry.typ)
 	w.WriteHeader(http.StatusOK)

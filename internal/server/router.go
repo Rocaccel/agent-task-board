@@ -676,7 +676,7 @@ func makeStaticHandler(s *startup) handlerFunc {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			return &httpError{405, "method not allowed"}
 		}
-		serveStatic(w, r.URL.Path)
+		serveStatic(w, r, r.URL.Path)
 		return nil
 	}
 }
