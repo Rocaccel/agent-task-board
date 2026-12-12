@@ -409,10 +409,14 @@ func BuildBoard(folder string, content *string) *Board {
 	if exists {
 		doc = Parse(*content)
 	}
+	return buildBoardFromDoc(folder, doc, RevOf(content), exists)
+}
+
+func buildBoardFromDoc(folder string, doc *Doc, rev string, exists bool) *Board {
 	board := &Board{
 		Folder:   folder,
 		Exists:   exists,
-		Rev:      RevOf(content),
+		Rev:      rev,
 		Sections: make([]BoardSection, 0, len(doc.Sections)),
 	}
 	for _, s := range doc.Sections {
@@ -510,7 +514,7 @@ func Mutate(folder string, body map[string]any) (string, *Board, error) {
 	if err := WriteAtomic(filePath, text); err != nil {
 		return "", nil, err
 	}
-	return text, BuildBoard(folder, &text), nil
+	return text, buildBoardFromDoc(folder, doc, RevOf(&text), true), nil
 }
 
 func requireInt(value any, field string) (int, error) {

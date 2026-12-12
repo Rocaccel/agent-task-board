@@ -8,7 +8,7 @@ import (
 	"github.com/Rocaccel/agent-task-board-go/internal/server"
 )
 
-const version = "0.11.17"
+const version = "0.11.18"
 
 func main() {
 	fs := flag.NewFlagSet("task-board", flag.ExitOnError)

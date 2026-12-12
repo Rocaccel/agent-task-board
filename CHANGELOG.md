@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.18] - 2026-12-12
+
+### Changed
+
+- Мутация собирает ответ-доску из уже изменённого документа вместо повторного парсинга сериализованного текста. Один полный парсинг файла на мутацию убран.
+
 ## [0.11.17] - 2026-12-12
 
 ### Changed
