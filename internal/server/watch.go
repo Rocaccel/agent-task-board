@@ -153,10 +153,6 @@ func notifyIfChanged(folder string, st *folderState) {
 	if content == nil && last == "" {
 		return
 	}
-	board, err := todo.ReadBoard(folder)
-	if err != nil {
-		logError("notifyIfChanged", "build board: "+err.Error())
-		return
-	}
+	board := todo.BuildBoard(folder, content)
 	broadcast(st, board)
 }
