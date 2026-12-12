@@ -54,6 +54,7 @@
   let pendingBoard = null; // external SSE update deferred while an input is open
   let tabDragIdx = null;   // index of the tab being dragged
   let settingsBootId = ''; // boot id of the server that rendered the settings
+  let currentSections = []; // last rendered section names, in order: [name, ...]
   const SETTINGS_TABS = [
     { id: 'general', label: 'General' },
     { id: 'theme', label: 'Theme' },
@@ -576,6 +577,30 @@
       '</div>';
   }
 
+  function sectionHtml(name, section) {
+    const isDone = name.trim().toLowerCase() === 'done';
+    const isInProgress = name.trim().toLowerCase() === 'in progress';
+    const canAdd = !isDone && !isInProgress;
+    return '<section class="col" data-section="' + esc(name) + '">' +
+      '<h2><span class="h2-left">' + esc(name) +
+      '<span class="count">' + section.tasks.length + '</span></span>' +
+      '<span class="h2-right">' +
+      (canAdd
+        ? '<button class="add-btn" data-section="' + esc(name) +
+          '" title="Add task" aria-label="add task">+</button>'
+        : '') +
+      (isDone
+        ? '<button class="clear-btn" data-section="' + esc(name) +
+          '" title="Clear all completed tasks" aria-label="clear all completed">✕</button>'
+        : '') +
+      '<button class="sort-btn" data-section="' + esc(name) +
+      '" title="Sort by priority" aria-label="sort by priority">⇅</button>' +
+      '</span></h2>' +
+      '<div class="list" data-section="' + esc(name) + '">' +
+      section.tasks.map((t) => taskHtml(t, name)).join('') + '</div>' +
+      '</section>';
+  }
+
   // An open add/edit-task modal must not be wiped by an external update:
   // renders coming from SSE are queued and applied on close. The modal
   // lives outside #board, so a re-render never touches the typed text.
@@ -598,30 +623,39 @@
     const names = board.sections.length
       ? [...new Set(board.sections.map((s) => s.name))]
       : CANONICAL.slice();
-    boardEl.innerHTML = names.map((name) => {
-      const sec = board.sections.find((s) => s.name === name) || { name, tasks: [] };
-      const isDone = name.trim().toLowerCase() === 'done';
-      const isInProgress = name.trim().toLowerCase() === 'in progress';
-      const canAdd = !isDone && !isInProgress;
-      return '<section class="col" data-section="' + esc(name) + '">' +
-        '<h2><span class="h2-left">' + esc(name) +
-        '<span class="count">' + sec.tasks.length + '</span></span>' +
-        '<span class="h2-right">' +
-        (canAdd
-          ? '<button class="add-btn" data-section="' + esc(name) +
-            '" title="Add task" aria-label="add task">+</button>'
-          : '') +
-        (name.trim().toLowerCase() === 'done'
-          ? '<button class="clear-btn" data-section="' + esc(name) +
-            '" title="Clear all completed tasks" aria-label="clear all completed">✕</button>'
-          : '') +
-        '<button class="sort-btn" data-section="' + esc(name) +
-        '" title="Sort by priority" aria-label="sort by priority">⇅</button>' +
-        '</span></h2>' +
-        '<div class="list" data-section="' + esc(name) + '">' +
-        sec.tasks.map((t) => taskHtml(t, name)).join('') + '</div>' +
-        '</section>';
-    }).join('');
+
+    // If section order changed or this is a full render, rebuild everything.
+    if (names.length !== currentSections.length ||
+        names.some((name, i) => name !== currentSections[i])) {
+      boardEl.innerHTML = names.map((name) => {
+        const sec = board.sections.find((s) => s.name === name) || { name, tasks: [] };
+        return sectionHtml(name, sec);
+      }).join('');
+      currentSections = names;
+    } else {
+      // Order is the same: update only sections whose tasks changed.
+      for (const name of names) {
+        const sec = board.sections.find((s) => s.name === name) || { name, tasks: [] };
+        const el = boardEl.querySelector('section.col[data-section="' + CSS.escape(name) + '"]');
+        if (el) {
+          const oldList = el.querySelector('.list');
+          const oldTasks = oldList ? oldList.querySelectorAll('.task') : [];
+          const newTasks = sec.tasks;
+          let changed = oldTasks.length !== newTasks.length;
+          if (!changed) {
+            for (let i = 0; i < newTasks.length; i++) {
+              if (oldTasks[i].dataset.raw !== newTasks[i].text) {
+                changed = true;
+                break;
+              }
+            }
+          }
+          if (changed) {
+            el.outerHTML = sectionHtml(name, sec);
+          }
+        }
+      }
+    }
     if (!board.exists) {
       notice('TODO.md not found in ' + board.folder + ' — add a task to create it.');
     } else if (!noticeEl.classList.contains('error')) {
