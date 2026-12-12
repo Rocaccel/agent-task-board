@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.17] - 2026-12-12
+
+### Changed
+
+- Сортировка по приоритету считает ранги один раз до сортировки вместо парсинга строки при каждом сравнении. На 200 задачах: 1363→290 мкс, аллокации 6957→1318.
+
 ## [0.11.16] - 2026-12-12
 
 ### Changed

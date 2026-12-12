@@ -305,15 +305,17 @@ func CyclePrio(text string) string {
 func SortSectionByPriority(sec *Section) {
 	positions := TasksOf(sec)
 	texts := make([]string, len(positions))
+	ranks := make([]int, len(positions))
 	for i, pos := range positions {
 		texts[i] = sec.Lines[pos]
+		ranks[i] = PrioRank(TaskText(texts[i]))
 	}
 	order := make([]int, len(texts))
 	for i := range order {
 		order[i] = i
 	}
 	sort.SliceStable(order, func(a, b int) bool {
-		return PrioRank(TaskText(texts[order[a]])) < PrioRank(TaskText(texts[order[b]]))
+		return ranks[order[a]] < ranks[order[b]]
 	})
 	sorted := make([]string, len(texts))
 	for k, src := range order {
