@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-18
+
+### Added
+
+- Заголовки `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` и `Content-Security-Policy` на всех ответах (`server.js`).
+- `ETag` из sha256 для статики, `Cache-Control: private, must-revalidate` и ответ `304` при совпадении `If-None-Match` (`server.js`).
+
+### Changed
+
+- `rev` доски считается через sha256 вместо sha1 (`lib.js`). Открытые страницы после обновления получат один ответ `409` с актуальной доской.
+
 ## [0.31.0] - 2026-12-18
 
 ### Added

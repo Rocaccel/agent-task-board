@@ -232,6 +232,19 @@ def get_logs_clear(port):
         return 0, ""
 
 
+def raw_get(path, headers=None):
+    """GET returning status, response headers and body."""
+    req = urllib.request.Request("http://localhost:%d%s" % (PORT, path),
+                                 headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, dict(r.headers), r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read().decode("utf-8")
+    except OSError:
+        return 0, {}, ""
+
+
 def flag_tests():
     """CLI flags, the config-directory override and --version, each against a
     short-lived server that shares nothing with the main instance."""
@@ -366,6 +379,31 @@ def main():
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1.0)
     try:
+        code, headers, body = raw_get("/")
+        check("static pages carry the security headers",
+              code == 200 and headers.get("X-Content-Type-Options") == "nosniff"
+              and headers.get("X-Frame-Options") == "DENY"
+              and "default-src 'self'" in (headers.get("Content-Security-Policy") or ""),
+              (code, headers))
+        etag = headers.get("ETag", "")
+        check("static pages carry a quoted sha256 ETag",
+              code == 200 and etag.startswith('"') and len(etag) == 66, (code, etag))
+        code304, headers304, _ = raw_get("/", {"If-None-Match": etag})
+        check("a matching If-None-Match answers 304 with the same ETag",
+              code304 == 304 and headers304.get("ETag") == etag, (code304, headers304))
+        code200, _, _ = raw_get("/", {"If-None-Match": '"stale-tag"'})
+        check("a stale If-None-Match answers 200", code200 == 200, code200)
+        code_api, headers_api, _ = raw_get("/api/config")
+        check("API answers carry the security headers",
+              code_api == 200 and headers_api.get("X-Content-Type-Options") == "nosniff"
+              and headers_api.get("X-Frame-Options") == "DENY"
+              and "default-src 'self'" in (headers_api.get("Content-Security-Policy") or ""),
+              (code_api, headers_api))
+        code_404, headers_404, _ = raw_get("/no-such-page")
+        check("unknown paths carry the security headers too",
+              code_404 == 404 and headers_404.get("X-Content-Type-Options") == "nosniff",
+              (code_404, headers_404))
+
         # 0. Create a test project via /api/projects
         code, body = get_raw("/api/projects")
         check("GET /api/projects works", code == 200, (code, body))

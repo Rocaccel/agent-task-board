@@ -190,7 +190,7 @@ function serialize(doc) {
 // rev that no longer matches means the client acted on a stale board (the
 // agent, an editor or another tab wrote in between) and must reload instead.
 function revOf(content) {
-  return crypto.createHash('sha1').update(content === null ? '' : content).digest('hex');
+  return crypto.createHash('sha256').update(content === null ? '' : content).digest('hex');
 }
 
 function buildBoard(folder, content) {

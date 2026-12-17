@@ -190,9 +190,10 @@ check('serialize keeps the CRLF line endings', () => {
 });
 
 check('revOf hashes content, null as empty string', () => {
-  const sha1 = (s) => crypto.createHash('sha1').update(s).digest('hex');
-  eq(lib.revOf(null), sha1(''));
-  eq(lib.revOf('body'), sha1('body'));
+  const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+  eq(lib.revOf(null), sha256(''));
+  eq(lib.revOf('body'), sha256('body'));
+  eq(lib.revOf('body').length, 64);
   if (lib.revOf('a') === lib.revOf('b')) throw new Error('distinct content, same rev');
 });
 
@@ -568,6 +569,23 @@ check('log file support is wired end to end', () => {
   eq(server.includes('{ ok: true, deleted: cleared.deleted }'), true, 'clear must report a count');
   eq(app.includes('settings-clear-logs'), true, 'settings button missing');
   eq(app.includes("api('/api/logs/clear'"), true, 'button must call the endpoint');
+});
+
+check('static serving answers with an ETag and honours If-None-Match', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  eq(src.includes("const CSP = \"default-src 'self'"), true, 'CSP missing');
+  eq(src.includes("res.setHeader('X-Content-Type-Options', 'nosniff')"), true, 'nosniff missing');
+  eq(src.includes("res.setHeader('X-Frame-Options', 'DENY')"), true, 'frame options missing');
+  eq(src.includes("res.setHeader('Content-Security-Policy', CSP)"), true, 'CSP not sent');
+  eq(src.includes("res.setHeader('ETag', etag)"), true, 'ETag missing');
+  eq(src.includes("req.headers['if-none-match'] === etag"), true, 'If-None-Match check missing');
+  eq(src.includes('res.writeHead(304)'), true, '304 branch missing');
+  eq(src.includes("'Cache-Control', 'private, must-revalidate'"), true, 'cache header missing');
+  eq(src.includes('crypto.createHash(\'sha256\').update(buf)'), true, 'ETag must be a sha256');
+  eq(src.split('serveStatic(url.pathname, res, req)').length - 1, 2, 'both static calls need req');
+  const lib = fs.readFileSync(path.join(__dirname, '..', 'lib.js'), 'utf8');
+  eq(lib.includes("createHash('sha256')"), true, 'rev must hash with sha256');
+  eq(lib.includes("createHash('sha1')"), false, 'sha1 must be gone');
 });
 
 console.log('\n%d/%d passed', passed, passed + failed);

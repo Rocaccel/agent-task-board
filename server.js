@@ -15,7 +15,9 @@ const {
 } = require('./lib');
 const filelog = require('./log');
 
-const VERSION = '0.31.0';
+const VERSION = '0.32.0';
+
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
 const MAX_BODY = 1e6;
 // Live SSE ceiling: every connection pins a folder watcher and a socket.
@@ -745,7 +747,7 @@ const STATIC = new Map([
   ['/favicon.svg', { file: 'favicon.svg', type: 'image/svg+xml' }],
 ]);
 
-function serveStatic(pathname, res) {
+function serveStatic(pathname, res, req) {
   const entry = STATIC.get(pathname);
   if (!entry) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -753,6 +755,14 @@ function serveStatic(pathname, res) {
     return;
   }
   const buf = fs.readFileSync(path.join(__dirname, entry.file));
+  const etag = '"' + crypto.createHash('sha256').update(buf).digest('hex') + '"';
+  res.setHeader('ETag', etag);
+  res.setHeader('Cache-Control', 'private, must-revalidate');
+  if (req && req.headers['if-none-match'] === etag) {
+    res.writeHead(304);
+    res.end();
+    return;
+  }
   res.writeHead(200, { 'Content-Type': entry.type });
   res.end(buf);
 }
@@ -821,6 +831,9 @@ function spawnRestart() {
 
 const server = http.createServer(async (req, res) => {
   try {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Content-Security-Policy', CSP);
     assertLocalHost(req);
     const url = new URL(req.url, 'http://localhost');
 
@@ -852,7 +865,7 @@ const server = http.createServer(async (req, res) => {
         return sendPinPage(res);
       }
       if (req.method === 'GET' && url.pathname === '/favicon.svg') {
-        return serveStatic(url.pathname, res);
+        return serveStatic(url.pathname, res, req);
       }
       if (req.method === 'GET' && url.pathname.startsWith('/api/')) {
         throw new HttpError(401, 'PIN required');
@@ -1046,7 +1059,7 @@ const server = http.createServer(async (req, res) => {
         })),
       });
     }
-    if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(url.pathname, res);
+    if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(url.pathname, res, req);
     throw new HttpError(405, 'method not allowed');
   } catch (err) {
     if (err instanceof HttpError) {
