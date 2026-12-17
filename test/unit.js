@@ -551,5 +551,24 @@ check('base directory precedence is CLI, env, config, default', () => {
   eq(src.includes('USER_CONFIG.lanAccess === true || CLI.lan === true'), true, 'CLI lan must add to the setting');
 });
 
+check('log file support is wired end to end', () => {
+  const log = fs.readFileSync(path.join(__dirname, '..', 'log.js'), 'utf8');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  eq(log.includes('function open'), true, 'log open missing');
+  eq(log.includes('function write'), true, 'log write missing');
+  eq(log.includes('function clear'), true, 'log clear missing');
+  eq(log.includes("endsWith('.log')"), true, 'clear must touch log files only');
+  eq(log.includes('path.join(base, \'log\')'), true, 'log directory missing');
+  eq(server.includes('if (CLI.log)'), true, '--log must open the log');
+  eq(server.includes('filelog.write(kind'), true, 'errors must reach the log');
+  eq(server.includes('filelog.write(`Task Board:'), true, 'addresses must reach the log');
+  eq(server.includes("url.pathname === '/api/logs/clear'"), true, 'clear route missing');
+  eq(server.includes('logs can be cleared only on the local machine'), true, 'clear must be local only');
+  eq(server.includes('{ ok: true, deleted: cleared.deleted }'), true, 'clear must report a count');
+  eq(app.includes('settings-clear-logs'), true, 'settings button missing');
+  eq(app.includes("api('/api/logs/clear'"), true, 'button must call the endpoint');
+});
+
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);

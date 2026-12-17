@@ -13,8 +13,9 @@ const {
   HttpError, FILE_NAMES, readTodo, buildBoard, readBoard,
   mutate: libMutate,
 } = require('./lib');
+const filelog = require('./log');
 
-const VERSION = '0.30.0';
+const VERSION = '0.31.0';
 
 const MAX_BODY = 1e6;
 // Live SSE ceiling: every connection pins a folder watcher and a socket.
@@ -89,6 +90,14 @@ const CLI = parseCliFlags(process.argv.slice(2));
 if (CLI.version) {
   console.log(VERSION);
   process.exit(0);
+}
+if (CLI.log) {
+  try {
+    filelog.open();
+  } catch (err) {
+    console.error('task-board: cannot open log: ' + (err.code || err.message));
+    process.exit(1);
+  }
 }
 
 const PORT_FROM_ENV = parsePort(process.env.PORT);
@@ -533,6 +542,7 @@ const MAX_ERRORS = 20;
 function logError(kind, detail) {
   const line = String(detail).replace(/[\r\n]+/g, ' ');
   console.error(kind + ':', line);
+  filelog.write(kind + ': ' + line);
   errors.push({ kind, detail: line });
   if (errors.length > MAX_ERRORS) errors.shift();
 }
@@ -604,6 +614,7 @@ function notifyIfChanged(folder, st) {
     // keep the last good board on screen and retry a few times — a
     // permanent failure stops instead of looping.
     console.error('notifyIfChanged:', err.message);
+    filelog.write('notifyIfChanged: ' + err.message);
     if (st.retries < 5) {
       st.retries++;
       st.timer = setTimeout(() => notifyIfChanged(folder, st), 100);
@@ -1007,6 +1018,18 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (url.pathname === '/api/logs/clear') {
+      if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
+      assertMutationRequest(req);
+      if (!isLoopbackRequest(req)) {
+        throw new HttpError(403, 'logs can be cleared only on the local machine');
+      }
+      await readJsonBody(req);
+      const cleared = filelog.clear();
+      if (cleared.error) throw new HttpError(500, cleared.error.message);
+      return sendJson(res, 200, { ok: true, deleted: cleared.deleted });
+    }
+
     // Diagnostic (loopback + Host-checked): live resources, so tests can
     // observe the watcher and connection lifecycle.
     if (url.pathname === '/api/state') {
@@ -1031,6 +1054,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, err.status, { error: err.message });
     }
     console.error(err);
+    filelog.write(err && err.stack ? err.stack : String(err));
     if (!res.headersSent) sendJson(res, 500, { error: 'internal error' });
     else res.end();
   }
@@ -1057,6 +1081,7 @@ function listen(attempt = 0) {
       return;
     }
     console.error('listen:', err.code || err.message);
+    filelog.write('listen: ' + (err.code || err.message));
     process.exit(1);
   };
   server.once('error', onError);
@@ -1064,9 +1089,11 @@ function listen(attempt = 0) {
   server.listen(PORT, host, () => {
     server.removeListener('error', onError);
     console.log(`Task Board: http://localhost:${PORT}/`);
+    filelog.write(`Task Board: http://localhost:${PORT}/`);
     if (LAN_ACCESS) {
       for (const ip of lanAddresses()) {
         console.log(`Task Board (LAN): http://${ip}:${PORT}/`);
+        filelog.write(`Task Board (LAN): http://${ip}:${PORT}/`);
       }
     }
   });

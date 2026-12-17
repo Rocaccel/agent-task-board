@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-18
+
+### Added
+
+- Флаг `--log`: адреса сервера и ошибки пишутся в файлы `%USERPROFILE%\.task-board\log\` (`log.js`, `server.js`).
+- `POST /api/logs/clear` удаляет старые файлы логов, активный файл остаётся; доступно только с локальной машины (`server.js`).
+- Кнопка **Clear log files** во вкладке **System** окна настроек (`app.js`).
+
 ## [0.30.0] - 2026-12-18
 
 ### Added

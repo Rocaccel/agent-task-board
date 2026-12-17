@@ -1269,6 +1269,11 @@
         <button id="settings-restart" type="button">Restart server</button>
         <p class="hint">The page will reload automatically once the server comes back.</p>
       </div>
+      <div class="setting-row">
+        <label>Logs</label>
+        <button id="settings-clear-logs" type="button">Clear log files</button>
+        <p class="hint">Deletes saved log files. The current log file stays open and keeps recording.</p>
+      </div>
       <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
       `}
     `;
@@ -1286,6 +1291,22 @@
     }
     const restartBtn = $('#settings-restart');
     if (restartBtn) restartBtn.addEventListener('click', restartServer);
+    const clearLogsBtn = $('#settings-clear-logs');
+    if (clearLogsBtn) clearLogsBtn.addEventListener('click', async () => {
+      clearLogsBtn.disabled = true;
+      try {
+        const res = await api('/api/logs/clear', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        }, 'cannot clear logs');
+        notice(`Deleted ${res.deleted} log file${res.deleted === 1 ? '' : 's'}`, false);
+      } catch (err) {
+        showSettingsError(err.message);
+      } finally {
+        clearLogsBtn.disabled = false;
+      }
+    });
   }
 
   function renderSettings(baseDir, lanAccess, lanUrls, pin, remote) {

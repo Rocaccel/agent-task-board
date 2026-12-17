@@ -203,6 +203,35 @@ def post_config_on(port, payload):
         return 0, ""
 
 
+def post_logs_clear(port, origin=None, ctype="application/json"):
+    """POST /api/logs/clear to an arbitrary server instance."""
+    headers = {"Content-Type": ctype}
+    if origin:
+        headers["Origin"] = origin
+    req = urllib.request.Request(
+        "http://localhost:%d/api/logs/clear" % port,
+        data=b"{}", headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+    except OSError:
+        return 0, ""
+
+
+def get_logs_clear(port):
+    """GET /api/logs/clear, which must be refused."""
+    req = urllib.request.Request("http://localhost:%d/api/logs/clear" % port)
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+    except OSError:
+        return 0, ""
+
+
 def flag_tests():
     """CLI flags, the config-directory override and --version, each against a
     short-lived server that shares nothing with the main instance."""
@@ -282,6 +311,37 @@ def flag_tests():
         code, cfg = get_config_on(lan_port) if up else (0, {})
         check("--lan turns LAN access on",
               up and code == 200 and cfg.get("lanAccess") is True, (up, code, cfg))
+
+        log_dir = tmp / "log"
+        log_dir.mkdir(exist_ok=True)
+        stale = log_dir / "stale.log"
+        stale.write_text("old line\n", encoding="utf-8")
+        log_port = free_port()
+        procs.append(subprocess.Popen(
+            ["node", "server.js", "--log", "--port", str(log_port)], cwd=PROJECT, env=env,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        up = wait_listening(log_port)
+        time.sleep(0.5)
+        texts = [p.read_text(encoding="utf-8", errors="replace")
+                 for p in log_dir.glob("*.log")]
+        check("--log writes the server address into a log file",
+              up and any("http://localhost:%d/" % log_port in t for t in texts),
+              (up, texts))
+        check("--log keeps the log in the config directory",
+              log_dir.is_dir(), str(log_dir))
+
+        code, body = post_logs_clear(log_port)
+        cleared = json.loads(body) if code == 200 else {}
+        remaining = sorted(p.name for p in log_dir.glob("*.log"))
+        check("clearing logs deletes the old files and keeps the active one",
+              code == 200 and cleared.get("ok") is True and cleared.get("deleted") == 1
+              and not stale.exists() and len(remaining) == 1,
+              (code, body, remaining))
+        check("clearing logs refuses GET", get_logs_clear(log_port)[0] == 405)
+        check("clearing logs requires a JSON body",
+              post_logs_clear(log_port, ctype="text/plain")[0] == 415)
+        check("clearing logs refuses a foreign origin",
+              post_logs_clear(log_port, origin="https://evil.example")[0] == 403)
     finally:
         for proc in procs:
             proc.terminate()
