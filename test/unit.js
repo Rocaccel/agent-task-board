@@ -516,5 +516,40 @@ check('remote devices cannot access server-admin settings', () => {
   eq(beforeReturn.includes('settings-restart'), false, 'remote branch must not render restart button');
 });
 
+check('server exposes CLI flags and a version constant', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  eq(/const VERSION = '\d+\.\d+\.\d+'/.test(src), true, 'VERSION constant missing');
+  eq(src.includes('function parseCliFlags'), true, 'flag parser missing');
+  for (const flag of ['--port', '--dir', '--lan', '--log', '--version']) {
+    eq(src.includes(`'${flag}'`), true, `flag ${flag} missing`);
+  }
+  eq(src.includes('process.argv.slice(2)'), true, 'argv not read');
+  eq(src.includes('unknown flag'), true, 'unknown flag must be refused');
+  eq(src.includes('TASK_BOARD_CONFIG_DIR'), true, 'config dir override missing');
+  eq(src.includes('const PORT_FROM_CLI'), true, 'CLI port source missing');
+  eq(src.includes('const PORT_LOCKED'), true, 'port lock missing');
+});
+
+check('a locked port is reported and never written back', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  eq(src.includes('portLocked: PORT_LOCKED'), true, 'config API must report portLocked');
+  eq(src.includes('if (!PORT_LOCKED) next.port = port;'), true, 'locked port must not be saved');
+  eq(src.includes('if (!PORT_LOCKED) configuredPort = port;'), true, 'locked port must not be adopted');
+  eq(src.includes('savedPort: PORT_LOCKED ? PORT : configuredPort'), true, 'savedPort must respect the lock');
+  eq(src.includes('version: VERSION'), true, 'config API must report the version');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  eq(app.includes('portLocked: res.portLocked === true'), true, 'UI must read portLocked');
+  eq(app.includes('The --port command-line flag locks this setting.'), true, 'locked hint missing');
+  eq(app.includes("${portLocked ? 'disabled' : ''}"), true, 'locked port field must be disabled');
+});
+
+check('base directory precedence is CLI, env, config, default', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  eq(src.includes('CLI.dir ? path.resolve(expandUser(CLI.dir)) : resolveBaseDir(USER_CONFIG)'),
+    true, 'CLI dir must win');
+  eq(src.includes('const envDir = process.env.TODO_BASE_DIR;'), true, 'env dir missing');
+  eq(src.includes('USER_CONFIG.lanAccess === true || CLI.lan === true'), true, 'CLI lan must add to the setting');
+});
+
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);

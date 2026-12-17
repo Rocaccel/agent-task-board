@@ -1014,6 +1014,7 @@
         port: res.port,
         savedPort: res.savedPort || res.port,
         portFromEnv: res.portFromEnv === true,
+        portLocked: res.portLocked === true,
         remote: res.remote === true,
       };
       renderSettingsTabs();
@@ -1196,7 +1197,7 @@
     } else if (tab === 'lan') {
       if (settingsView) renderSettingsLan(settingsView.lanAccess, settingsView.lanUrls, settingsView.pin);
     } else if (tab === 'system') {
-      if (settingsView) renderSettingsSystem(settingsView.port, settingsView.savedPort, settingsView.portFromEnv);
+      if (settingsView) renderSettingsSystem(settingsView.port, settingsView.savedPort, settingsView.portFromEnv, settingsView.portLocked);
     }
   }
 
@@ -1233,13 +1234,15 @@
     themeId = id;
   }
 
-  function renderSettingsSystem(port, savedPort, portFromEnv) {
+  function renderSettingsSystem(port, savedPort, portFromEnv, portLocked) {
     const remote = settingsView && settingsView.remote === true;
     const body = $('#settings-body');
     const pending = Number(savedPort) !== Number(port);
     let portHint = 'The restart button saves this port and restarts the server.';
     if (portFromEnv) {
       portHint = 'The PORT environment variable overrides this setting.';
+    } else if (portLocked) {
+      portHint = 'The --port command-line flag locks this setting.';
     } else if (pending) {
       portHint = `Running on port ${esc(port)}. The restart button switches the server to ${esc(savedPort)}.`;
     }
@@ -1257,7 +1260,7 @@
         <label for="server-port">Server port</label>
         <div class="path-input-row">
           <input id="server-port" class="port-input" type="number" min="1" max="65535" step="1"
-                 value="${esc(savedPort)}" spellcheck="false" autocomplete="off" ${portFromEnv ? 'disabled' : ''}>
+                 value="${esc(savedPort)}" spellcheck="false" autocomplete="off" ${portLocked ? 'disabled' : ''}>
         </div>
         <p class="hint" id="port-hint">${portHint}</p>
       </div>

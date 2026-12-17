@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-18
+
+### Added
+
+- CLI-флаги `node server.js`: `--version`, `--port`, `--dir`, `--lan` (`server.js`).
+- Переменная окружения `TASK_BOARD_CONFIG_DIR` задаёт папку `config.json` (`server.js`).
+- Поле `portLocked` в ответах `GET/POST /api/config`: порт из `PORT` или `--port` не перезаписывается настройками (`server.js`).
+- Поле `version` в ответах `GET/POST /api/config` (`server.js`).
+- Поле порта в окне настроек блокируется с подсказкой, когда порт задан флагом или переменной окружения (`app.js`).
+- План работ в `docs/plans/2026-12-18.md`.
+
+### Changed
+
+- Приоритет порта: `--port` > `PORT` > конфиг > 3000. Приоритет каталога проектов: `--dir` > `TODO_BASE_DIR` > конфиг > `~/agent-task-board` (`server.js`).
+
 ## [0.29.1] - 2026-12-02
 
 ### Fixed

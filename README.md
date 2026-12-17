@@ -129,9 +129,24 @@ node server.js
 ```
 
 Либо задайте его через настройки доски: **⚙ → Board settings → Projects directory → Save**, после чего нажмите **Restart server** в том же окне.
-Порт задаётся рядом, во вкладке **System**. Изменения из UI записываются в `%USERPROFILE%\.task-board\config.json`. Пример вида лежит в репозитории как `config.example.json`. Переменная окружения имеет приоритет над файлом настроек.
+Порт задаётся рядом, во вкладке **System**. Изменения из UI записываются в `%USERPROFILE%\.task-board\config.json`. Пример вида лежит в репозитории как `config.example.json`. CLI-флаги и переменные окружения имеют приоритет над файлом настроек.
 
 Проект `global` создаётся автоматически и не удаляется.
+
+### Флаги командной строки
+
+```bat
+node server.js [--port N] [--dir PATH] [--lan] [--version]
+```
+
+- `--port N` — порт сервера. Поле порта в настройках блокируется.
+- `--dir PATH` — каталог проектов.
+- `--lan` — разрешить доступ по локальной сети.
+- `--version` — напечатать версию и завершиться.
+
+Приоритет порта: `--port` > `PORT` > `config.json` > 3000.
+Приоритет каталога: `--dir` > `TODO_BASE_DIR` > `config.json` > `%USERPROFILE%\agent-task-board`.
+Папка настроек меняется переменной окружения `TASK_BOARD_CONFIG_DIR`.
 
 ### Перезапуск
 
@@ -326,9 +341,9 @@ python board.py undone "задача" --project my-proj
 {"baseDir": "C:\\path\\to\\projects", "lanAccess": true, "pin": "1234", "port": 3010}
 ```
 
-Поля: `baseDir` (обязательно), `lanAccess` (boolean, опционально), `pin` (строка из 4 цифр, опционально), `port` (целое от 1 до 65535, опционально). PIN `0000` — защита выключена. PIN применяется сразу; смена `baseDir`, `lanAccess` или `port` требует перезапуска (флаг `restartRequired` в ответе). Порт из переменной `PORT` имеет приоритет.
+Поля: `baseDir` (обязательно), `lanAccess` (boolean, опционально), `pin` (строка из 4 цифр, опционально), `port` (целое от 1 до 65535, опционально). PIN `0000` — защита выключена. PIN применяется сразу; смена `baseDir`, `lanAccess` или `port` требует перезапуска (флаг `restartRequired` в ответе). Порт, заданный `--port` или переменной `PORT`, не сохраняется: в ответе горит `portLocked`.
 
-`GET /api/config` возвращает текущий порт в `port` и сохранённый в `savedPort`.
+`GET /api/config` возвращает текущий порт в `port`, сохранённый в `savedPort`, признак блокировки в `portLocked` и версию сервера в `version`.
 
 Тело `POST /api/pin`:
 

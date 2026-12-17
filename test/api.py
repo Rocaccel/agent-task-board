@@ -6,6 +6,7 @@
 import json
 import os
 import pathlib
+import re
 import shutil
 import signal
 import socket
@@ -156,7 +157,144 @@ def probe_host(host_header, path="/"):
     return head.split(" ")[1] if head.startswith("HTTP/") else "?"
 
 
+def free_port():
+    """A port the OS just called free, to avoid clashing with a live server."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def wait_listening(port, timeout=10):
+    """True once something accepts connections on the port."""
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                return True
+        except OSError:
+            time.sleep(0.1)
+    return False
+
+
+def get_config_on(port):
+    """GET /api/config from an arbitrary server instance."""
+    req = urllib.request.Request("http://localhost:%d/api/config" % port)
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return e.code, {}
+    except (OSError, ValueError):
+        return 0, {}
+
+
+def post_config_on(port, payload):
+    """POST /api/config to an arbitrary server instance."""
+    req = urllib.request.Request(
+        "http://localhost:%d/api/config" % port,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+    except OSError:
+        return 0, ""
+
+
+def flag_tests():
+    """CLI flags, the config-directory override and --version, each against a
+    short-lived server that shares nothing with the main instance."""
+    src = (PROJECT / "server.js").read_text(encoding="utf-8")
+    match = re.search(r"const VERSION = '([^']+)'", src)
+    version = match.group(1) if match else ""
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="tb-flags-"))
+    env = dict(os.environ)
+    env.pop("PORT", None)
+    env.pop("TODO_BASE_DIR", None)
+    env["TASK_BOARD_CONFIG_DIR"] = str(tmp)
+    procs = []
+    try:
+        out = subprocess.run(["node", "server.js", "--version"], cwd=PROJECT, env=env,
+                             capture_output=True, text=True, timeout=30)
+        check("--version prints the version and exits",
+              out.returncode == 0 and out.stdout.strip() == version
+              and version != "", (out.returncode, out.stdout, out.stderr))
+
+        out = subprocess.run(["node", "server.js", "--nope"], cwd=PROJECT, env=env,
+                             capture_output=True, text=True, timeout=30)
+        check("an unknown flag is refused",
+              out.returncode != 0 and "unknown flag" in out.stderr,
+              (out.returncode, out.stderr))
+
+        port = free_port()
+        procs.append(subprocess.Popen(
+            ["node", "server.js", "--port", str(port)], cwd=PROJECT, env=env,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        up = wait_listening(port)
+        code, cfg = get_config_on(port) if up else (0, {})
+        check("--port binds that port and reports it locked",
+              up and code == 200 and cfg.get("port") == port
+              and cfg.get("savedPort") == port and cfg.get("portLocked") is True
+              and cfg.get("portFromEnv") is False, (up, code, cfg))
+        check("config API reports the running version",
+              cfg.get("version") == version, cfg)
+
+        code, body = post_config_on(port, {"baseDir": str(tmp), "port": 65000})
+        stored = {}
+        cfg_file = tmp / "config.json"
+        if cfg_file.exists():
+            stored = json.loads(cfg_file.read_text(encoding="utf-8"))
+        check("--port keeps the saved port out of config.json",
+              code == 200 and "port" not in stored
+              and json.loads(body).get("savedPort") == port
+              and json.loads(body).get("portLocked") is True,
+              (code, body, stored))
+
+        dir_path = tmp / "projects"
+        dir_path.mkdir()
+        dir_port = free_port()
+        procs.append(subprocess.Popen(
+            ["node", "server.js", "--dir", str(dir_path), "--port", str(dir_port)],
+            cwd=PROJECT, env=env,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        up = wait_listening(dir_port)
+        code, cfg = get_config_on(dir_port) if up else (0, {})
+        check("--dir sets the projects directory",
+              up and code == 200 and cfg.get("baseDir") == str(dir_path), (up, code, cfg))
+
+        cfg_port = free_port()
+        cfg_file.write_text(json.dumps({"port": cfg_port}), encoding="utf-8")
+        procs.append(subprocess.Popen(
+            ["node", "server.js"], cwd=PROJECT, env=env,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        up = wait_listening(cfg_port)
+        check("TASK_BOARD_CONFIG_DIR reads that config file",
+              up and get_config_on(cfg_port)[1].get("port") == cfg_port, (up, cfg_port))
+        cfg_file.unlink()
+
+        lan_port = free_port()
+        procs.append(subprocess.Popen(
+            ["node", "server.js", "--lan", "--port", str(lan_port)], cwd=PROJECT, env=env,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        up = wait_listening(lan_port)
+        code, cfg = get_config_on(lan_port) if up else (0, {})
+        check("--lan turns LAN access on",
+              up and code == 200 and cfg.get("lanAccess") is True, (up, code, cfg))
+    finally:
+        for proc in procs:
+            proc.terminate()
+        for proc in procs:
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
+    flag_tests()
     # Use a unique project name for this test run
     project_name = "api-test-" + str(int(time.time() * 1000))[-6:]
     outside_dir = None

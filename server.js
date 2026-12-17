@@ -14,6 +14,8 @@ const {
   mutate: libMutate,
 } = require('./lib');
 
+const VERSION = '0.30.0';
+
 const MAX_BODY = 1e6;
 // Live SSE ceiling: every connection pins a folder watcher and a socket.
 // Overridable so tests can reach the cap without opening dozens of streams.
@@ -24,7 +26,8 @@ const BOOT_ID = Date.now().toString(36) + '-' + Math.random().toString(36).slice
 const RESTART_WAIT_MS = process.env.TB_RESTART_WAIT ? 15000 : 0;
 
 // Config file for user settings: user-local, never in the repo
-const CONFIG_DIR = path.join(os.homedir(), '.task-board');
+const CONFIG_DIR = (process.env.TASK_BOARD_CONFIG_DIR || '').trim() ||
+  path.join(os.homedir(), '.task-board');
 const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
 
 function readUserConfig() {
@@ -44,30 +47,78 @@ function parsePort(value) {
   return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : 0;
 }
 
-const PORT_FROM_ENV = parsePort(process.env.PORT);
-const PORT = PORT_FROM_ENV || parsePort(USER_CONFIG.port) || 3000;
-// Port stored in config.json: what the next restart will listen on.
-let configuredPort = parsePort(USER_CONFIG.port) || PORT;
+function parseCliFlags(argv) {
+  const flags = { port: 0, dir: '', lan: false, log: false, version: false };
+  const usage = 'usage: node server.js [--port N] [--dir PATH] [--lan] [--log] [--version]';
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    const eq = arg.indexOf('=');
+    const name = eq === -1 ? arg : arg.slice(0, eq);
+    const inline = eq === -1 ? null : arg.slice(eq + 1);
+    if (name === '--version') { flags.version = true; continue; }
+    if (name === '--lan') { flags.lan = true; continue; }
+    if (name === '--log') { flags.log = true; continue; }
+    if (name === '--port' || name === '--dir') {
+      const value = inline === null ? argv[++i] : inline;
+      if (value === undefined || value === '') {
+        console.error(`task-board: ${name} requires a value`);
+        console.error(usage);
+        process.exit(1);
+      }
+      if (name === '--port') {
+        const port = parsePort(value);
+        if (!port) {
+          console.error('task-board: --port must be an integer from 1 to 65535');
+          console.error(usage);
+          process.exit(1);
+        }
+        flags.port = port;
+      } else {
+        flags.dir = value;
+      }
+      continue;
+    }
+    console.error(`task-board: unknown flag: ${arg}`);
+    console.error(usage);
+    process.exit(1);
+  }
+  return flags;
+}
 
-// Resolve base directory: env var > user config > default
+const CLI = parseCliFlags(process.argv.slice(2));
+if (CLI.version) {
+  console.log(VERSION);
+  process.exit(0);
+}
+
+const PORT_FROM_ENV = parsePort(process.env.PORT);
+const PORT_FROM_CLI = CLI.port;
+const PORT_LOCKED = PORT_FROM_ENV > 0 || PORT_FROM_CLI > 0;
+const PORT_FROM_CFG = parsePort(USER_CONFIG.port);
+const PORT = PORT_FROM_CLI || PORT_FROM_ENV || PORT_FROM_CFG || 3000;
+// Port stored in config.json: what the next restart will listen on.
+let configuredPort = PORT_FROM_CFG || PORT;
+
+function expandUser(value) {
+  return value.includes('%USERPROFILE%')
+    ? value.replace(/%USERPROFILE%/gi, os.homedir())
+    : value;
+}
+
+// Resolve base directory: CLI flag > env var > user config > default
 function resolveBaseDir(cfg) {
   const envDir = process.env.TODO_BASE_DIR;
   if (envDir) return path.resolve(envDir);
   if (typeof cfg.baseDir === 'string' && cfg.baseDir.trim()) {
-    // Resolve %USERPROFILE% placeholder to home directory
-    let p = cfg.baseDir.trim();
-    if (p.includes('%USERPROFILE%')) {
-      p = p.replace(/%USERPROFILE%/gi, os.homedir());
-    }
-    return path.resolve(p);
+    return path.resolve(expandUser(cfg.baseDir.trim()));
   }
   return path.join(os.homedir(), 'agent-task-board');
 }
 
-const BASE_DIR = resolveBaseDir(USER_CONFIG);
+const BASE_DIR = CLI.dir ? path.resolve(expandUser(CLI.dir)) : resolveBaseDir(USER_CONFIG);
 // The API has no password, so network exposure is an explicit opt-in from
 // the settings window. Off means loopback only.
-const LAN_ACCESS = USER_CONFIG.lanAccess === true;
+const LAN_ACCESS = USER_CONFIG.lanAccess === true || CLI.lan === true;
 
 // ---------- PIN gate ----------
 const PIN_COOKIE = 'tb_pin';
@@ -867,8 +918,10 @@ const server = http.createServer(async (req, res) => {
           pin: currentPin,
           port: PORT,
           // With PORT set the env var wins, so the saved value cannot apply.
-          savedPort: PORT_FROM_ENV ? PORT : configuredPort,
+          savedPort: PORT_LOCKED ? PORT : configuredPort,
           portFromEnv: PORT_FROM_ENV > 0,
+          portLocked: PORT_LOCKED,
+          version: VERSION,
           lanUrls: lanAddresses().map((ip) => `http://${ip}:${PORT}/`),
           bootId: BOOT_ID,
           remote: !isLoopbackRequest(req),
@@ -903,11 +956,7 @@ const server = http.createServer(async (req, res) => {
           }
           port = body.port;
         }
-        let resolved = dir;
-        if (resolved.includes('%USERPROFILE%')) {
-          resolved = resolved.replace(/%USERPROFILE%/gi, os.homedir());
-        }
-        const absDir = path.resolve(resolved);
+        const absDir = path.resolve(expandUser(dir));
         // Validate: must exist and be a writable directory
         try {
           const st = await fs.promises.lstat(absDir);
@@ -919,21 +968,23 @@ const server = http.createServer(async (req, res) => {
         }
         // Write user-local config.json (env var still takes precedence on next restart).
         // The PIN applies at once; only the bind address and the folder need a restart.
-        await saveUserConfig({
+        const next = {
           baseDir: absDir,
           lanAccess,
           pin,
-          port,
           sessionSecret: USER_CONFIG.sessionSecret || sessionSecret,
-        });
+        };
+        if (!PORT_LOCKED) next.port = port;
+        await saveUserConfig(next);
         currentPin = pin;
-        configuredPort = port;
+        if (!PORT_LOCKED) configuredPort = port;
         const restartRequired = absDir !== BASE_DIR || lanAccess !== LAN_ACCESS ||
-          (port !== PORT && !PORT_FROM_ENV);
+          (port !== PORT && !PORT_LOCKED);
         return sendJson(res, 200, {
           baseDir: absDir, lanAccess, pin, port: PORT,
-          savedPort: PORT_FROM_ENV ? PORT : port,
-          portFromEnv: PORT_FROM_ENV > 0, restartRequired,
+          savedPort: PORT_LOCKED ? PORT : configuredPort,
+          portFromEnv: PORT_FROM_ENV > 0, portLocked: PORT_LOCKED,
+          version: VERSION, restartRequired,
         });
       }
       throw new HttpError(405, 'method not allowed');
