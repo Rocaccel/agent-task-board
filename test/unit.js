@@ -631,5 +631,33 @@ check('autostart is configured, applied and reported', () => {
   eq('autoStart' in example, true, 'config.example.json must show autoStart');
 });
 
+check('folder picker and desktop shortcut are wired with local-only guards', () => {
+  const picker = fs.readFileSync(path.join(__dirname, '..', 'picker.js'), 'utf8');
+  const shortcut = fs.readFileSync(path.join(__dirname, '..', 'shortcut.js'), 'utf8');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  eq(picker.includes('function pickFolder'), true, 'pickFolder missing');
+  eq(picker.includes('powershell.exe'), true, 'windows dialog missing');
+  eq(picker.includes('FolderBrowserDialog'), true, 'windows dialog must be native');
+  eq(picker.includes('osascript'), true, 'macOS dialog missing');
+  eq(picker.includes('zenity'), true, 'linux dialog missing');
+  eq(picker.includes('kdialog'), true, 'linux fallback missing');
+  eq(picker.includes('resolvePicked'), true, 'path resolution missing');
+  eq(shortcut.includes('function createDesktopShortcut'), true, 'shortcut entry missing');
+  eq(shortcut.includes('WScript.Shell'), true, 'windows shortcut missing');
+  eq(shortcut.includes('.desktop'), true, 'linux shortcut missing');
+  eq(shortcut.includes('UserChoice'), true, 'default browser lookup missing');
+  eq(server.includes("url.pathname === '/api/pick-folder'"), true, 'pick route missing');
+  eq(server.includes('folder picker is available only on the local machine'), true,
+    'picker must be local only');
+  eq(server.includes('folder picker is already open'), true, 'picker must refuse a second run');
+  eq(server.includes("url.pathname === '/api/desktop-shortcut'"), true, 'shortcut route missing');
+  eq(server.includes('desktop shortcut is available only on the local machine'), true,
+    'shortcut must be local only');
+  eq(app.includes("fetch('/api/pick-folder')"), true, 'browse button must call the picker');
+  eq(app.includes('settings-desktop-shortcut'), true, 'shortcut button missing');
+  eq(app.includes('webkitdirectory'), false, 'the browser folder hack must be gone');
+});
+
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);

@@ -15,8 +15,10 @@ const {
 } = require('./lib');
 const filelog = require('./log');
 const autostart = require('./autostart');
+const picker = require('./picker');
+const shortcut = require('./shortcut');
 
-const VERSION = '0.34.0';
+const VERSION = '0.35.0';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -133,6 +135,7 @@ const BASE_DIR = CLI.dir ? path.resolve(expandUser(CLI.dir)) : resolveBaseDir(US
 const LAN_ACCESS = USER_CONFIG.lanAccess === true || CLI.lan === true;
 let autoStartDesired = USER_CONFIG.autoStart === true;
 let autoStartError = '';
+let pickingFolder = false;
 
 // ---------- PIN gate ----------
 const PIN_COOKIE = 'tb_pin';
@@ -1082,6 +1085,40 @@ const server = http.createServer(async (req, res) => {
       // A client that never finishes reading must not keep the old process up.
       setTimeout(() => process.exit(0), 1000).unref();
       return;
+    }
+
+    if (url.pathname === '/api/pick-folder') {
+      if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
+      if (!isLoopbackRequest(req)) {
+        throw new HttpError(403, 'folder picker is available only on the local machine');
+      }
+      if (pickingFolder) throw new HttpError(409, 'folder picker is already open');
+      pickingFolder = true;
+      try {
+        const chosen = await picker.pickFolder();
+        return sendJson(res, 200, { path: picker.resolvePicked(chosen) });
+      } catch (err) {
+        throw new HttpError(500, err.message);
+      } finally {
+        pickingFolder = false;
+      }
+    }
+
+    if (url.pathname === '/api/desktop-shortcut') {
+      if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
+      if (!isLoopbackRequest(req)) {
+        throw new HttpError(403, 'desktop shortcut is available only on the local machine');
+      }
+      assertMutationRequest(req);
+      await readJsonBody(req);
+      const boardUrl = 'http://' + req.headers.host + '/';
+      let created;
+      try {
+        created = await shortcut.createDesktopShortcut(boardUrl);
+      } catch (err) {
+        throw new HttpError(500, err.message);
+      }
+      return sendJson(res, 200, { ok: true, path: created });
     }
 
     if (url.pathname === '/api/logs/clear') {

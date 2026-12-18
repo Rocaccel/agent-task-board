@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-18
+
+### Added
+
+- `GET /api/pick-folder`: системный диалог выбора папки, `{path}` в ответе, только с локальной машины, повторный вызов — `409` (`picker.js`, `server.js`).
+- `POST /api/desktop-shortcut`: ярлык на рабочем столе с адресом доски, только с локальной машины (`shortcut.js`, `server.js`).
+- Кнопка **Add to desktop** в настройках и вызов диалога по кнопке 📁 вместо `webkitdirectory` (`app.js`).
+
 ## [0.34.0] - 2026-12-18
 
 ### Added

@@ -1350,32 +1350,50 @@
         <p class="hint">When enabled, Task Board starts automatically when you log in, without showing a console window. The change applies immediately.</p>
         <p class="hint${autoStartError ? ' error' : ''}" id="autostart-state">${esc(autoStartState(autoStart, autoStartActive, autoStartDetail, autoStartError))}</p>
       </div>
+      <div class="setting-row">
+        <label>Desktop shortcut</label>
+        <button id="settings-desktop-shortcut" type="button" class="ghost">Add to desktop</button>
+        <p class="hint">Creates a shortcut on the desktop with the current board address. The shortcut opens this board in the default browser as an application window.</p>
+      </div>
       <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
     `;
     const input = $('#base-dir');
     const browseBtn = $('#browse-dir');
 
-    // Folder picker using webkitdirectory (Chromium/Edge). The browser does
-    // not expose the picked folder's absolute path, so the value lands on the
-    // input as the first file's path with its file name stripped — the user
-    // can still edit the path afterwards.
-    browseBtn.addEventListener('click', () => {
-      const picker = document.createElement('input');
-      picker.type = 'file';
-      picker.webkitdirectory = true;
-      picker.style.display = 'none';
-      picker.addEventListener('change', () => {
-        const file = picker.files && picker.files[0];
-        const rel = file ? file.webkitRelativePath : '';
-        const dir = rel && rel.includes('/') ? rel.split('/').slice(0, -1).join('/') : '';
-        if (dir) {
-          input.value = dir;
+    browseBtn.addEventListener('click', async () => {
+      browseBtn.disabled = true;
+      try {
+        const res = await fetch('/api/pick-folder');
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'folder picker failed');
+        }
+        if (data.path) {
+          input.value = data.path;
           input.focus();
         }
-      });
-      document.body.appendChild(picker);
-      picker.click();
-      document.body.removeChild(picker);
+      } catch (err) {
+        showSettingsError(err.message);
+      } finally {
+        browseBtn.disabled = false;
+      }
+    });
+
+    const shortcutBtn = $('#settings-desktop-shortcut');
+    shortcutBtn.addEventListener('click', async () => {
+      shortcutBtn.disabled = true;
+      try {
+        const res = await api('/api/desktop-shortcut', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        }, 'cannot create desktop shortcut');
+        notice('Desktop shortcut created: ' + res.path, false);
+      } catch (err) {
+        showSettingsError(err.message);
+      } finally {
+        shortcutBtn.disabled = false;
+      }
     });
   }
 

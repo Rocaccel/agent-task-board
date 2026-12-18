@@ -325,6 +325,45 @@ def autostart_tests():
         set_autostart_value(saved_entry)
 
 
+def raw_call(method, path, host=None, body=None, ctype=None):
+    """Send a raw request over the socket, so Host and method are exact."""
+    if host is None:
+        host = "localhost:%d" % PORT
+    with socket.create_connection(("127.0.0.1", PORT), timeout=5) as s:
+        head = "%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n" % (method, path, host)
+        if ctype:
+            head += "Content-Type: %s\r\n" % ctype
+        data = body.encode("utf-8") if body is not None else b""
+        if body is not None:
+            head += "Content-Length: %d\r\n" % len(data)
+        s.sendall((head + "\r\n").encode("ascii") + data)
+        buf = b""
+        while True:
+            chunk = s.recv(4096)
+            if not chunk:
+                break
+            buf += chunk
+        text = buf.decode("utf-8", "replace")
+    return text.split(" ")[1] if text.startswith("HTTP/") else "?"
+
+
+def native_dialog_tests():
+    """Refusals for the folder picker and the desktop shortcut. The happy
+    paths open a dialog or touch the desktop, so they stay manual."""
+    check("folder picker refuses POST",
+          raw_call("POST", "/api/pick-folder") == "405")
+    check("folder picker refuses a foreign host",
+          raw_call("GET", "/api/pick-folder", host="evil.example") == "400")
+    check("desktop shortcut refuses GET",
+          raw_call("GET", "/api/desktop-shortcut") == "405")
+    check("desktop shortcut refuses a foreign host",
+          raw_call("POST", "/api/desktop-shortcut", host="evil.example",
+                   body="{}", ctype="application/json") == "400")
+    check("desktop shortcut requires a JSON body",
+          raw_call("POST", "/api/desktop-shortcut", body="{}",
+                   ctype="text/plain") == "415")
+
+
 def flag_tests():
     """CLI flags, the config-directory override and --version, each against a
     short-lived server that shares nothing with the main instance."""
@@ -502,6 +541,7 @@ def main():
         check("static routes answer 200 for the stylesheet", code_t == 200, code_t)
 
         autostart_tests()
+        native_dialog_tests()
 
         # 0. Create a test project via /api/projects
         code, body = get_raw("/api/projects")
