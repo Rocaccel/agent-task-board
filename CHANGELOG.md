@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-18
+
+### Added
+
+- `scripts/test.ps1`: запускает все наборы подряд (unit, api, lan, port, reconnect, skill, e2e) и падает на первом сбое.
+
+### Changed
+
+- `test/skill.py`: сверка установленной копии скилла пропускается, если скилл не установлен, вместо падения.
+
 ## [0.39.0] - 2026-12-18
 
 ### Added
