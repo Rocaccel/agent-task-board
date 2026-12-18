@@ -41,7 +41,21 @@ jobs:
             exit 1
           fi
 
+      - name: Build release archive
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          mkdir -p release/v$TAG
+          cp -r bin server.js lib.js app.js log.js autostart.js picker.js shortcut.js \
+            index.html todo.css manifest.webmanifest favicon.svg icon-192.png icon-512.png \
+            config.example.json LICENSE README.md README.ru.md CHANGELOG.md release/v$TAG/
+          cd release/v$TAG
+          zip -r ../agent-task-board-v$TAG.zip .
+          cd ../..
+          ls -la release/
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
           body_path: notes.md
+          files: release/agent-task-board-v*.zip

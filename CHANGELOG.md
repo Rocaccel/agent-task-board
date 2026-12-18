@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-19
+
+### Added
+
+- `.github/workflows/release.yml`: сборка zip-архива проекта и прикрепление его к релизу по тегу.
+
 ## [0.43.0] - 2026-12-19
 
 ### Added
