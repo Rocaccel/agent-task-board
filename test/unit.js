@@ -719,5 +719,25 @@ check('task modal replaces the inline add and edit forms', () => {
   eq(css.includes('textarea.edit'), false, 'inline editor styles must be gone');
 });
 
+check('project tabs get a left rail with collapse, width drag and cross-project moves', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'todo.css'), 'utf8');
+  eq(html.includes('id="tabs-resize"'), true, 'resize handle missing');
+  eq(html.includes('id="tabs-toggle"'), true, 'collapse toggle missing');
+  eq(html.includes('id="tabs-active-name"'), true, 'active name span missing');
+  eq(app.includes('function applyTabsPos'), true, 'applyTabsPos missing');
+  eq(app.includes('function applyTabsCollapsed'), true, 'applyTabsCollapsed missing');
+  eq(app.includes('function applyTabsWidth'), true, 'applyTabsWidth missing');
+  eq(app.includes('crossMove'), true, 'cross-project move missing');
+  eq(app.includes('tb-tabs-position'), true, 'position not persisted');
+  eq(app.includes('tb-tabs-collapsed'), true, 'collapse not persisted');
+  eq(app.includes('tb-tabs-width'), true, 'width not persisted');
+  eq(app.includes('data-tabs-pos'), true, 'settings picker missing');
+  eq(css.includes('body.tabs-left'), true, 'left rail styles missing');
+  eq(css.includes('tabs-collapsed'), true, 'collapsed styles missing');
+  eq(css.includes('#tabs-resize'), true, 'resize styles missing');
+});
+
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);

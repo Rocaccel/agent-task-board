@@ -17,6 +17,9 @@
   const connEl = $('#conn');
   const noticeEl = $('#notice');
   const tabList = $('#tab-list');
+  const tabsToggleEl = $('#tabs-toggle');
+  const tabsResizeEl = $('#tabs-resize');
+  const tabsActiveNameEl = $('#tabs-active-name');
   const projectsModal = $('#projects-modal');
   const projectsList = $('#projects-list');
   const projectsError = $('#projects-error');
@@ -40,6 +43,7 @@
   let projectName = '';  // active tab's project name
   let es = null;
   let drag = null;
+  let crossMove = null; // pending cross-project move: { sourceProject, sourceSection, sourceIndex, text }
   let lastDragEnd = 0;
   let mutationInFlight = 0;  // posts awaiting a response: rendered indices are stale until they clear
   let lastMutationClick = 0; // cooldown so a double-click cannot fire a card mutation twice
@@ -64,6 +68,12 @@
   let settingsTab = 'general';
   let settingsView = null; // last loaded server settings, kept for tab switches back to General
   let themeId = 'dark';
+  let tabsPos = 'top'; // 'top' | 'left': project tabs strip placement
+  let tabsCollapsed = false; // left rail collapsed to the toggle button
+  const TABS_WIDTH_DEFAULT = 232;
+  const TABS_WIDTH_MIN = 160;
+  const TABS_WIDTH_MAX = 480;
+  let tabsWidth = TABS_WIDTH_DEFAULT; // left rail width in px
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -164,15 +174,19 @@
       '><span class="name">' + esc(t.name) +
       '</span></button>'
     ).join('');
+    tabsActiveNameEl.textContent = projectName;
   }
 
   // Slot in the strip the dragged tab would land on, judged by the middle
-  // of every tab; the slot is the index before the tab it points at.
-  function tabSlotAt(x) {
+  // of every tab along the strip's axis; the slot is the index before the
+  // tab it points at.
+  function tabSlotAt(x, y) {
+    const vertical = tabsPos === 'left';
     const els = [...tabList.querySelectorAll('.tab')];
     for (let i = 0; i < els.length; i++) {
       const r = els[i].getBoundingClientRect();
-      if (x < r.left + r.width / 2) return i;
+      const before = vertical ? y < r.top + r.height / 2 : x < r.left + r.width / 2;
+      if (before) return i;
     }
     return els.length;
   }
@@ -198,6 +212,7 @@
     if (i < 0 || i >= tabs.length) i = 0;
     projectName = tabs[i].name;
     saveTabs();
+    try { localStorage.setItem('tb-active-project', projectName); } catch {}
     renderTabs();
     connEl.hidden = false;
     document.title = projectName + ' — Task Board';
@@ -227,6 +242,26 @@
         noticeEl.classList.remove('error');
         render(j);
         connect();
+        // Finish a cross-project drag: the tab switch just completed, so add
+        // the dragged card to this project and remove it from the source one.
+        if (crossMove && crossMove.sourceProject !== projectName) {
+          const move = crossMove;
+          crossMove = null;
+          const targetSection = (j.sections && j.sections[0] && j.sections[0].name) || 'Backlog';
+          post({ action: 'add', section: targetSection, text: move.text }).catch(() => {});
+          api('/api/board?project=' + encodeURIComponent(move.sourceProject), undefined, 'request failed')
+            .then((b) => api('/api/board', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'delete',
+                section: move.sourceSection,
+                index: move.sourceIndex,
+                project: move.sourceProject,
+                rev: b.rev,
+              }),
+            }, 'request failed')).catch(() => {});
+        }
       })
       .catch((err) => {
         if (seq !== loadSeq) return;
@@ -240,6 +275,7 @@
           notFound: err.status === 400 && /^project not found/.test(err.message),
         };
         renderFailed();
+        crossMove = null;
         notice('Failed to load ' + projectName + ': ' + err.message, true, true);
       });
   }
@@ -794,14 +830,14 @@
     if (tabDragIdx === null) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    markTabSlot(tabSlotAt(e.clientX));
+    markTabSlot(tabSlotAt(e.clientX, e.clientY));
   });
 
   tabList.addEventListener('drop', (e) => {
     if (tabDragIdx === null) return;
     e.preventDefault();
     const from = tabDragIdx;
-    let to = tabSlotAt(e.clientX);
+    let to = tabSlotAt(e.clientX, e.clientY);
     tabDragIdx = null;
     clearTabSlot();
     if (from < to) to--; // the dragged tab is gone before the insert
@@ -816,6 +852,43 @@
     clearTabSlot();
     // a drop outside the strip posts nothing: re-render to drop the dimming
     if (tabList.querySelector('.tab.dragging')) renderTabs();
+  });
+
+  // A card dragged onto a project tab switches to that project; the card is
+  // then added there and removed from the source project (see crossMove).
+  tabList.addEventListener('dragover', (e) => {
+    if (!drag) return;
+    const tab = e.target.closest('.tab');
+    if (!tab) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    tab.classList.add('drag-over');
+  });
+
+  tabList.addEventListener('dragleave', (e) => {
+    const tab = e.target.closest('.tab');
+    if (tab) tab.classList.remove('drag-over');
+  });
+
+  tabList.addEventListener('drop', (e) => {
+    if (!drag) return;
+    const tab = e.target.closest('.tab');
+    if (!tab) return;
+    e.preventDefault();
+    tab.classList.remove('drag-over');
+    const idx = Number(tab.dataset.i);
+    if (Number.isNaN(idx) || idx < 0 || idx >= tabs.length) return;
+    if (tabs[idx].name === drag.sourceProject) return;
+    crossMove = {
+      sourceProject: drag.sourceProject,
+      sourceSection: drag.section,
+      sourceIndex: drag.index,
+      text: drag.el.dataset.raw,
+    };
+    drag.el.classList.remove('dragging');
+    drag = null;
+    lastDragEnd = Date.now();
+    activate(idx);
   });
 
   $('#add-tab').addEventListener('click', openProjectsModal);
@@ -902,7 +975,7 @@
   boardEl.addEventListener('dragstart', (e) => {
     const task = e.target.closest('.task');
     if (!task) return;
-    drag = { section: task.dataset.section, index: Number(task.dataset.index), el: task };
+    drag = { section: task.dataset.section, index: Number(task.dataset.index), el: task, sourceProject: projectName };
     task.classList.add('dragging');
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', task.dataset.index);
@@ -1238,9 +1311,22 @@
         </div>
         <p class="hint">Preview and apply instantly. The choice is saved in this browser.</p>
       </div>
+      <div class="setting-row">
+        <label>Project tabs</label>
+        <div class="theme-options">
+          <button type="button" class="theme-opt tabs-pos-opt${tabsPos === 'top' ? ' active' : ''}" data-tabs-pos="top" aria-pressed="${tabsPos === 'top'}">Top</button>
+          <button type="button" class="theme-opt tabs-pos-opt${tabsPos === 'left' ? ' active' : ''}" data-tabs-pos="left" aria-pressed="${tabsPos === 'left'}">Left</button>
+        </div>
+        <p class="hint">Move the project tabs to a vertical rail on the left. Left rails have a collapsible width, dragged on the divider.</p>
+      </div>
     `;
     body.querySelectorAll('.theme-opt').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (btn.dataset.tabsPos) {
+          applyTabsPos(btn.dataset.tabsPos);
+          renderSettingsTheme();
+          return;
+        }
         themeId = btn.dataset.theme;
         applyTheme(themeId);
         renderSettingsTheme();
@@ -1255,6 +1341,53 @@
     try { localStorage.setItem('tb-theme', id); } catch {}
     themeId = id;
   }
+
+  function applyTabsPos(pos) {
+    tabsPos = pos === 'left' ? 'left' : 'top';
+    document.body.classList.toggle('tabs-left', tabsPos === 'left');
+    document.body.classList.toggle('tabs-collapsed', tabsCollapsed && tabsPos === 'left');
+    try { localStorage.setItem('tb-tabs-position', tabsPos); } catch {}
+  }
+
+  function applyTabsCollapsed(collapsed) {
+    tabsCollapsed = !!collapsed;
+    document.body.classList.toggle('tabs-collapsed', tabsCollapsed && tabsPos === 'left');
+    tabsToggleEl.textContent = tabsCollapsed ? '›' : '‹';
+    tabsToggleEl.setAttribute('aria-expanded', String(!tabsCollapsed));
+    const label = tabsCollapsed ? 'Expand project tabs' : 'Collapse project tabs';
+    tabsToggleEl.title = label;
+    tabsToggleEl.setAttribute('aria-label', label);
+    try { localStorage.setItem('tb-tabs-collapsed', tabsCollapsed ? '1' : '0'); } catch {}
+  }
+
+  tabsToggleEl.addEventListener('click', () => applyTabsCollapsed(!tabsCollapsed));
+
+  function applyTabsWidth(width) {
+    tabsWidth = Math.min(TABS_WIDTH_MAX, Math.max(TABS_WIDTH_MIN, width));
+    document.documentElement.style.setProperty('--tabs-width', tabsWidth + 'px');
+  }
+
+  tabsResizeEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    document.body.classList.add('tabs-resizing');
+    tabsResizeEl.setPointerCapture(e.pointerId);
+    let live = tabsWidth;
+    const clamp = (v) => Math.min(TABS_WIDTH_MAX, Math.max(TABS_WIDTH_MIN, Math.round(v)));
+    const move = (ev) => {
+      live = clamp(ev.clientX);
+      applyTabsWidth(live);
+    };
+    const up = (ev) => {
+      document.body.classList.remove('tabs-resizing');
+      tabsResizeEl.releasePointerCapture(ev.pointerId);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      tabsWidth = live;
+      try { localStorage.setItem('tb-tabs-width', String(tabsWidth)); } catch {}
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
 
   function renderSettingsSystem(port, savedPort, portFromEnv, portLocked) {
     const remote = settingsView && settingsView.remote === true;
@@ -1530,6 +1663,14 @@
   // Restore the theme picked in the settings dialog, if any.
   try { themeId = localStorage.getItem('tb-theme') || 'dark'; } catch {}
   applyTheme(themeId);
+
+  // Restore the project tabs position picked in the settings dialog, if any.
+  try { tabsPos = localStorage.getItem('tb-tabs-position') || 'top'; } catch {}
+  try { tabsCollapsed = localStorage.getItem('tb-tabs-collapsed') === '1'; } catch {}
+  try { tabsWidth = Number(localStorage.getItem('tb-tabs-width')) || TABS_WIDTH_DEFAULT; } catch {}
+  applyTabsWidth(tabsWidth);
+  applyTabsPos(tabsPos);
+  applyTabsCollapsed(tabsCollapsed);
 
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem('tb-tabs') || '[]'); } catch {}

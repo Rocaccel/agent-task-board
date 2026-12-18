@@ -75,8 +75,9 @@ DRAG_SAME_JS = """(text) => {
   return src.classList.contains('dragging') ? 'still dimmed' : 'ok';
 }"""
 
-# Drag a project tab onto the left/right half of another one: the strip
-# reorders in localStorage, no request is sent.
+# Drag a project tab onto the start/end edge of another one: the strip
+# reorders in localStorage, no request is sent. The edge follows the
+# strip axis: left/right halves on top, top/bottom edges in the left rail.
 TAB_DRAG_JS = """([fromName, toName, side]) => {
   const strip = document.getElementById('tab-list');
   const tabs = [...strip.querySelectorAll('.tab')];
@@ -86,11 +87,31 @@ TAB_DRAG_JS = """([fromName, toName, side]) => {
   if (!dst) return 'target tab not found: ' + toName;
   const dt = new DataTransfer();
   const r = dst.getBoundingClientRect();
-  const x = side === 'before' ? r.left + 4 : r.right - 4;
-  const y = r.top + r.height / 2;
+  const vertical = document.body.classList.contains('tabs-left');
+  const x = vertical ? r.left + r.width / 2
+                     : (side === 'before' ? r.left + 4 : r.right - 4);
+  const y = vertical ? (side === 'before' ? r.top + 4 : r.bottom - 4)
+                     : r.top + r.height / 2;
   src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
   strip.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
   strip.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
+  src.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  return 'ok';
+}"""
+
+# Drag a card and drop it on another project's tab: the board switches to
+# that project and the card moves there.
+CARD_TO_TAB_JS = """([srcText, tabName]) => {
+  const src = [...document.querySelectorAll('.task')]
+    .find((t) => t.textContent.includes(srcText));
+  if (!src) return 'source task not found: ' + srcText;
+  const tab = [...document.querySelectorAll('#tab-list .tab')]
+    .find((t) => t.textContent.includes(tabName));
+  if (!tab) return 'target tab not found: ' + tabName;
+  const dt = new DataTransfer();
+  src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  tab.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  tab.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
   src.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
   return 'ok';
 }"""
@@ -234,6 +255,37 @@ def sse_open(port, project):
     except Exception:
         resp.close()
         raise
+
+
+def drag_tabs_resize(page, delta):
+    box = page.locator("#tabs-resize").bounding_box()
+    cx = box["x"] + box["width"] / 2
+    cy = box["y"] + 100
+    page.mouse.move(cx, cy)
+    page.mouse.down()
+    page.mouse.move(cx + delta, cy)
+    page.mouse.up()
+
+
+def wait_body_padding_left(page, expected, timeout=3.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        if page.evaluate("() => getComputedStyle(document.body).paddingLeft") == expected:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def wait_hidden(page, selector, timeout=2.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        if page.evaluate(
+                "(s) => { const el = document.querySelector(s);"
+                " return !!el && getComputedStyle(el).visibility === 'hidden'; }",
+                selector):
+            return True
+        time.sleep(0.05)
+    return False
 
 
 def create_test_project(base_dir, name, content=None):
@@ -1312,7 +1364,9 @@ def main():
             page.locator("#settings-tab-theme").click()
             page.wait_for_selector("#settings-body .theme-options", state="visible")
             check("theme tab renders the theme picker",
-                  page.locator("#settings-body .theme-opt").count() == 2)
+                  page.locator("#settings-body .theme-opt[data-theme]").count() == 2)
+            check("theme tab renders the tabs position picker",
+                  page.locator("#settings-body .tabs-pos-opt").count() == 2)
             page.locator("#settings-tab-lan").click()
             page.wait_for_selector("#settings-body #lan-access", state="visible")
             check("lan tab renders the LAN access toggle",
@@ -1336,6 +1390,141 @@ def main():
             page.wait_for_selector("#settings-modal", state="hidden")
             check("Escape closes settings modal",
                   page.locator("#settings-modal").is_hidden())
+
+            # 43b. project tabs: left rail position, collapse, width and a
+            #      card dragged onto another project's tab
+            page.click("#settings-btn")
+            page.wait_for_selector("#settings-modal", state="visible")
+            page.locator("#settings-tab-theme").click()
+            page.wait_for_selector("#settings-body .tabs-pos-opt", state="visible")
+            search_box_top = page.locator("#search").bounding_box()
+            page.locator('#settings-body .tabs-pos-opt[data-tabs-pos="left"]').click()
+            check("tabs position left applies the left rail",
+                  page.evaluate("() => document.body.classList.contains('tabs-left')"))
+            search_box_left = page.locator("#search").bounding_box()
+            check("search field keeps its place in left tabs mode",
+                  search_box_top == search_box_left,
+                  (search_box_top, search_box_left))
+            header_box = page.locator("header").bounding_box()
+            tabs_box = page.locator("#tabs").bounding_box()
+            check("left tabs rail starts right under the header",
+                  abs(tabs_box["y"] - (header_box["y"] + header_box["height"])) <= 1,
+                  (tabs_box, header_box))
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#settings-modal", state="hidden")
+
+            create_test_project(base_dir, project1_name)
+            page.click("#add-tab")
+            page.wait_for_selector("#projects-modal", state="visible")
+            page.locator('input[data-project="%s"]' % project1_name).check()
+            page.locator('input[data-project="%s"]' % project2_name).check()
+            page.click("#projects-close")
+            page.wait_for_selector("#projects-modal", state="hidden")
+            page.wait_for_selector("#tab-list .tab")
+            page.locator(".tab", has_text=project1_name).click()
+            page.wait_for_selector("#board .task")
+            check("tab name aligns left in left tabs mode",
+                  page.evaluate(
+                      "() => getComputedStyle(document.querySelector('#tab-list .tab .name')).textAlign")
+                  == "left")
+            res = page.evaluate(TAB_DRAG_JS, [project2_name, project1_name, "before"])
+            time.sleep(0.3)
+            names = page.evaluate(
+                "() => [...document.querySelectorAll('#tab-list .tab .name')].map((e) => e.textContent)")
+            check("dragging a tab up in left mode reorders the rail",
+                  res == "ok" and names == [project2_name, project1_name], (res, names))
+            res = page.evaluate(TAB_DRAG_JS, [project2_name, project1_name, "after"])
+            time.sleep(0.3)
+            names = page.evaluate(
+                "() => [...document.querySelectorAll('#tab-list .tab .name')].map((e) => e.textContent)")
+            check("dragging a tab down in left mode restores the order",
+                  res == "ok" and names == [project1_name, project2_name], (res, names))
+
+            res = page.evaluate(CARD_TO_TAB_JS, ["Alpha", project2_name])
+            moved = wait_file(project2_dir, "- Alpha @high")
+            gone = False
+            end = time.time() + 4.0
+            while time.time() < end:
+                if "Alpha" not in read_todo(project1_dir):
+                    gone = True
+                    break
+                time.sleep(0.2)
+            check("card dragged onto another tab moves to that project",
+                  res == "ok" and moved and gone
+                  and page.locator(".tab.active .name").inner_text() == project2_name,
+                  (res, moved, gone, read_todo(project1_dir)[:200]))
+
+            page.reload()
+            page.wait_for_selector("#tabs-toggle", state="visible")
+            check("tabs position left persists after reload",
+                  page.evaluate("() => document.body.classList.contains('tabs-left')"))
+            active_name = page.evaluate(
+                "() => document.querySelector('#tab-list .tab.active .name').textContent")
+            page.locator("#tabs-toggle").click()
+            check("tabs toggle collapses the left rail",
+                  wait_body_padding_left(page, "0px")
+                  and page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
+                  and wait_hidden(page, "#tabs")
+                  and page.locator("#tabs-toggle").get_attribute("aria-expanded") == "false",
+                  page.evaluate("() => getComputedStyle(document.body).paddingLeft"))
+            check("collapsed rail shows the active project name",
+                  page.locator("#tabs-active-name").is_visible()
+                  and page.locator("#tabs-active-name").inner_text() == active_name,
+                  (page.locator("#tabs-active-name").inner_text(), active_name))
+            page.locator("#tabs-toggle").click()
+            check("tabs toggle expands the left rail",
+                  wait_body_padding_left(page, "232px")
+                  and not page.evaluate("() => document.body.classList.contains('tabs-collapsed')")
+                  and page.locator("#tabs").is_visible()
+                  and page.locator("#tabs-toggle").get_attribute("aria-expanded") == "true")
+            page.locator("#tabs-toggle").click()
+            page.reload()
+            page.wait_for_selector("#tabs-toggle", state="visible")
+            check("collapsed rail persists after reload",
+                  wait_body_padding_left(page, "0px", timeout=4.0)
+                  and wait_hidden(page, "#tabs")
+                  and wait_hidden(page, "#tabs-resize")
+                  and page.locator("#tabs-active-name").is_visible())
+            page.locator("#tabs-toggle").click()
+            check("tabs toggle expands the rail after reload",
+                  wait_body_padding_left(page, "232px", timeout=4.0)
+                  and page.locator("#tabs").is_visible())
+            check("tabs resize handle is visible in left tabs mode",
+                  page.locator("#tabs-resize").is_visible())
+            drag_tabs_resize(page, 68)
+            check("dragging the resize handle widens the left rail",
+                  wait_body_padding_left(page, "300px")
+                  and abs(page.locator("#tabs").bounding_box()["width"] - 300) <= 1)
+            page.reload()
+            page.wait_for_selector("#tabs-resize", state="visible")
+            check("rail width persists after reload",
+                  wait_body_padding_left(page, "300px"))
+            drag_tabs_resize(page, 1000)
+            check("rail width stops at the maximum",
+                  wait_body_padding_left(page, "480px"))
+            drag_tabs_resize(page, -1000)
+            check("rail width stops at the minimum",
+                  wait_body_padding_left(page, "160px"))
+            drag_tabs_resize(page, 72)
+            check("rail width returns to the default",
+                  wait_body_padding_left(page, "232px"))
+
+            page.click("#settings-btn")
+            page.wait_for_selector("#settings-modal", state="visible")
+            page.locator("#settings-tab-theme").click()
+            page.wait_for_selector("#settings-body .tabs-pos-opt", state="visible")
+            page.locator('#settings-body .tabs-pos-opt[data-tabs-pos="top"]').click()
+            check("tabs position top restores the default layout",
+                  not page.evaluate("() => document.body.classList.contains('tabs-left')"))
+            check("tabs toggle hides in top tabs mode",
+                  page.locator("#tabs-toggle").is_hidden()
+                  and page.locator("#tabs-resize").is_hidden())
+            check("tab name aligns center in top tabs mode",
+                  page.evaluate(
+                      "() => getComputedStyle(document.querySelector('#tab-list .tab .name')).textAlign")
+                  == "center")
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#settings-modal", state="hidden")
 
             # 44. tabs saved as full paths by an older build must fall back to
             # the folder name instead of failing with "invalid project name"
