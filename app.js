@@ -11,7 +11,9 @@
   }
   const $ = (s) => document.querySelector(s);
   const boardEl = $('#board');
-  const statsEl = $('#stats');
+  const searchEl = $('#search');
+  const searchCountEl = $('#search-count');
+  const searchClearEl = $('#search-clear');
   const connEl = $('#conn');
   const noticeEl = $('#notice');
   const tabList = $('#tab-list');
@@ -235,7 +237,8 @@
   }
 
   function renderFailed() {
-    statsEl.innerHTML = '';
+    searchEl.value = '';
+    clearSearchHighlight();
     // A gone folder gets two extra ways out: recreate the project (a fresh
     // canonical TODO.md, the tab stays) or close the tab. Any other failure
     // (server error, bad name) keeps Retry alone — recreating would not help.
@@ -287,7 +290,8 @@
   }
 
   function renderEmpty() {
-    statsEl.innerHTML = '';
+    searchEl.value = '';
+    clearSearchHighlight();
     connEl.hidden = true; // no project, no connection to show
     boardEl.innerHTML =
       '<div class="empty"><p>No project open</p>' +
@@ -477,19 +481,34 @@
 
   // ---------- rendering ----------
 
-  function renderStats(board) {
-    const counts = {};
-    let total = 0;
-    for (const s of board.sections) {
-      counts[s.name.trim().toLowerCase()] = s.tasks.length;
-      total += s.tasks.length;
-    }
-    const chips = ['<span class="chip">Total ' + total + '</span>']
-      .concat(CANONICAL.map((n) =>
-        '<span class="chip ' + n.toLowerCase().replace(/\s+/g, '-') + '">' +
-        esc(n) + ' ' + (counts[n.toLowerCase()] || 0) + '</span>'));
-    statsEl.innerHTML = chips.join('');
+  function clearSearchHighlight() {
+    boardEl.querySelectorAll('.task.search-hit').forEach((el) => el.classList.remove('search-hit'));
+    searchCountEl.textContent = '';
+    searchCountEl.hidden = true;
   }
+
+  function highlightSearchResults(query) {
+    clearSearchHighlight();
+    if (!query) return;
+    const q = query.toLowerCase();
+    let count = 0;
+    boardEl.querySelectorAll('.task').forEach((task) => {
+      const raw = (task.dataset.raw || '').toLowerCase();
+      if (raw.includes(q)) {
+        task.classList.add('search-hit');
+        count++;
+      }
+    });
+    searchCountEl.textContent = String(count);
+    searchCountEl.hidden = false;
+  }
+
+  searchEl.addEventListener('input', () => highlightSearchResults(searchEl.value.trim()));
+  searchClearEl.addEventListener('click', () => {
+    searchEl.value = '';
+    clearSearchHighlight();
+    searchEl.focus();
+  });
 
   function taskHtml(task, section) {
     const tags = tagsOf(task.text);
@@ -578,7 +597,8 @@
     const saved = keep ? captureInputs() : null;
     pendingBoard = null;
     boardRev = board.rev || '';
-    renderStats(board);
+    searchEl.value = '';
+    clearSearchHighlight();
     // Only the sections the file actually has — no phantom canonical columns;
     // a board without any section (new project) starts with the canonical four
     // so the first task has somewhere to go.

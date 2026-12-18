@@ -673,5 +673,23 @@ check('state reports the app, the footer shows the version and the base dir is p
   eq(css.includes('.settings-footer-version'), true, 'footer version style missing');
 });
 
+check('search replaces the stats chips', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'todo.css'), 'utf8');
+  eq(html.includes('id="search"'), true, 'search input missing');
+  eq(html.includes('id="search-count"'), true, 'search count missing');
+  eq(html.includes('id="search-clear"'), true, 'search clear missing');
+  eq(html.includes('id="stats"'), false, 'stats chips must be gone');
+  eq(app.includes('function highlightSearchResults'), true, 'highlight missing');
+  eq(app.includes('function clearSearchHighlight'), true, 'clear highlight missing');
+  eq(app.includes('renderStats'), false, 'renderStats must be gone');
+  eq(app.includes('statsEl'), false, 'statsEl must be gone');
+  eq(app.includes("classList.add('search-hit')"), true, 'search-hit class missing');
+  eq(css.includes('#search-wrap'), true, 'search styles missing');
+  eq(css.includes('.task.search-hit'), true, 'hit styles missing');
+  eq(css.includes('#stats'), false, 'stats styles must be gone');
+});
+
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);

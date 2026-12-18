@@ -444,7 +444,7 @@ def main():
             # just like Enter — the form closes and the card reaches TODO.md
             add_btn.click()
             form.fill("Click away saves me")
-            page.locator("#stats").click()
+            page.locator("#conn").click()
             check("click away commits typed task to file",
                   wait_file(project1_dir, "- Click away saves me"))
             check("click away closes the add form",
@@ -640,9 +640,21 @@ def main():
             check("queued update applies after editor closes",
                   page.locator(".task", has_text="during edit").count() == 1)
 
-            # 21. stats chips reflect counts
-            stats = page.locator("#stats").inner_text()
-            check("stats chips rendered", "Total" in stats and "Stash" in stats, stats)
+            # 21. the search field highlights matching cards and counts them
+            page.fill("#search", "Click away")
+            hits = page.locator(".task.search-hit").count()
+            check("search highlights matching cards", hits >= 1, hits)
+            check("search count matches the highlights",
+                  page.locator("#search-count").is_visible()
+                  and page.locator("#search-count").inner_text() == str(hits),
+                  (page.locator("#search-count").inner_text(), hits))
+            check("search keeps non-matching cards plain",
+                  page.locator(".task").count() > hits,
+                  (page.locator(".task").count(), hits))
+            page.click("#search-clear")
+            check("search clear empties the field and the highlight",
+                  page.locator("#search").input_value() == ""
+                  and page.locator(".task.search-hit").count() == 0)
 
             # ---------- tabs & projects modal ----------
 
@@ -733,14 +745,14 @@ def main():
                 check("project2 found in list", False, "project2 not in modal list")
 
             # 26. this project has only Backlog + lowercase "done": the board
-            #      draws those two and no phantom canonical columns, stats and
-            #      clear button treat "done" as the Done column
+            #      draws those two and no phantom canonical columns; the
+            #      column count and the clear button treat "done" as Done
             check("project renders only its own sections",
                   page.locator("#board .col").count() == 2,
                   page.locator("#board .col").count())
-            stats_sub = page.locator("#stats").inner_text()
-            check("stats count lowercase done section as Done",
-                  "Done 1" in stats_sub, stats_sub)
+            check("lowercase done column counts its own tasks",
+                  page.locator('.col[data-section="done"] .count').inner_text() == "1",
+                  page.locator('.col[data-section="done"] .count').inner_text())
             check("clear button on the lowercase done column",
                   page.locator('.col[data-section="done"] .clear-btn').count() == 1
                   and page.locator('.col[data-section="Done"]').count() == 0)

@@ -18,7 +18,7 @@ const autostart = require('./autostart');
 const picker = require('./picker');
 const shortcut = require('./shortcut');
 
-const VERSION = '0.36.0';
+const VERSION = '0.37.0';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
