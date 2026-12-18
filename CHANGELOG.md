@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-19
+
+### Added
+
+- `license` и `compatibility` в frontmatter `skill/task-board/SKILL.md`; скилл проходит валидацию `agentskills validate`.
+
 ## [0.42.0] - 2026-12-19
 
 ### Added

@@ -1,6 +1,8 @@
 ---
 name: task-board
 description: OpenCode integration with the agent-task-board kanban over TODO.md — startup stats on project entry, /done, /undone, /start commands, "запусти доску" (start the server and open the board in the browser), and Dream Cycle "seems done?" suggestions. Use when starting work in a project folder that contains TODO.md, when the user asks for task/progress stats, says "/done", "/undone" or "/start" with a task description, says "запусти доску", or after notable session progress (new files, passing tests, commits) that may match pending tasks. Russian phrases "статистика по задачам", "что по задачам", "сделай задачу" also trigger it.
+license: 0BSD
+compatibility: Requires Python 3 for scripts/board.py; the "start the board" rule additionally needs Node.js 18+ running the board server and a browser. Works in OpenCode and other agentskills.io-compatible harnesses.
 ---
 
 # Task Board Integration
