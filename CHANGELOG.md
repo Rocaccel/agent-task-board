@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-19
+
+### Added
+
+- `README.ru.md`: русская версия README, основной `README.md` переведён на английский.
+- `docs/`: architecture, configuration, testing, git-workflow, node.
+
+### Changed
+
+- `README.md` на английском, счётчики тестов и версия в шапке приведены к текущим.
+
 ## [0.40.0] - 2026-12-18
 
 ### Added
