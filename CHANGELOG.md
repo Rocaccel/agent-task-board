@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-18
+
+### Added
+
+- Поля `app` и `version` в ответе `GET /api/state` (`server.js`).
+- Строка `Task Board v…` в футере окна настроек (`app.js`, `todo.css`).
+
+### Changed
+
+- Проверка каталога задач при сохранении настроек пишет пробный файл `.tb-write-test` вместо `access()` (`server.js`).
+
 ## [0.35.0] - 2026-12-18
 
 ### Added

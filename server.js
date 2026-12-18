@@ -18,7 +18,7 @@ const autostart = require('./autostart');
 const picker = require('./picker');
 const shortcut = require('./shortcut');
 
-const VERSION = '0.35.0';
+const VERSION = '0.36.0';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -1026,11 +1026,12 @@ const server = http.createServer(async (req, res) => {
           port = body.port;
         }
         const absDir = path.resolve(expandUser(dir));
-        // Validate: must exist and be a writable directory
         try {
           const st = await fs.promises.lstat(absDir);
           if (!st.isDirectory()) throw new HttpError(400, 'baseDir must be a directory');
-          await fs.promises.access(absDir, fs.constants.W_OK);
+          const probe = path.join(absDir, '.tb-write-test');
+          await fs.promises.writeFile(probe, 'x');
+          await fs.promises.unlink(probe);
         } catch (err) {
           if (err instanceof HttpError) throw err;
           throw new HttpError(400, 'baseDir not found or not writable: ' + err.code);
@@ -1140,6 +1141,8 @@ const server = http.createServer(async (req, res) => {
         throw new HttpError(405, 'method not allowed');
       }
       return sendJson(res, 200, {
+        app: 'task-board',
+        version: VERSION,
         sse: sseClients,
         errors: errors.slice(),
         projects: [...states.entries()].map(([folder, st]) => ({

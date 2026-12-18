@@ -1201,6 +1201,8 @@ def main():
                   page.locator("#settings-nav").is_visible())
             check("general tab is the default settings tab",
                   page.locator("#settings-tab-general").get_attribute("aria-selected") == "true")
+            check("settings footer shows the server version",
+                  page.locator(".settings-footer-version").inner_text().startswith("Task Board v"))
             check("general tab hides the restart server button",
                   page.locator("#settings-restart").is_hidden())
             check("general tab hides the LAN access toggle",

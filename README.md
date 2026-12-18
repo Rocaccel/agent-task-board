@@ -160,6 +160,8 @@ node server.js [--port N] [--dir PATH] [--lan] [--log] [--version]
 При смене порта страница открывает новый адрес сама.
 Скрипт `restart-server.bat` делает то же самое из командной строки: завершает старый `node server.js` и поднимает новый через `start-server.vbs`.
 
+Внизу окна настроек видна версия сервера: `Task Board v…`.
+
 ### Логи
 
 С флагом `--log` сервер пишет адреса и ошибки в `%USERPROFILE%\.task-board\log\`.
@@ -330,7 +332,7 @@ python board.py undone "задача" --project my-proj
 | `POST` | `/api/projects` | создать проект |
 | `DELETE` | `/api/projects` | удалить проект |
 | `POST` | `/api/restart` | перезапустить сервер |
-| `GET` | `/api/state` | живые соединения и последние отказы |
+| `GET` | `/api/state` | версия, живые соединения и последние отказы |
 | `GET` | `/api/config` | текущие настройки (baseDir, lanAccess, pin, lanUrls, bootId) |
 | `POST` | `/api/config` | сохранить настройки (baseDir, lanAccess, pin) |
 | `POST` | `/api/pin` | проверить PIN (только для LAN-клиентов) |

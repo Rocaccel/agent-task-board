@@ -659,5 +659,19 @@ check('folder picker and desktop shortcut are wired with local-only guards', () 
   eq(app.includes('webkitdirectory'), false, 'the browser folder hack must be gone');
 });
 
+check('state reports the app, the footer shows the version and the base dir is probed by writing', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'todo.css'), 'utf8');
+  eq(server.includes("app: 'task-board'"), true, 'state app marker missing');
+  eq(server.includes('version: VERSION'), true, 'state version missing');
+  eq(server.includes('.tb-write-test'), true, 'writability probe missing');
+  eq(server.includes('fs.promises.access(absDir'), false, 'access() check must be replaced');
+  eq(app.includes('settings-footer-version'), true, 'footer version element missing');
+  eq(app.includes('Task Board v'), true, 'footer version text missing');
+  eq(app.includes('version: res.version'), true, 'settingsView must keep the version');
+  eq(css.includes('.settings-footer-version'), true, 'footer version style missing');
+});
+
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);

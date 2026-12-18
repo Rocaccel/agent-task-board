@@ -537,6 +537,17 @@ def main():
             if code_i != 200 or headers_i.get("Content-Type") != "image/png" or not body_i:
                 icons_ok = False
         check("manifest icons are served as PNG", icons_ok, icons)
+        code_s, body_s = get_raw("/api/state")
+        state = json.loads(body_s) if code_s == 200 else {}
+        check("state names the app and the version",
+              state.get("app") == "task-board"
+              and isinstance(state.get("version"), str) and state.get("version"),
+              (code_s, body_s[:300]))
+        code_c, body_c = get_raw("/api/config")
+        check("state version matches the config version",
+              code_c == 200 and json.loads(body_c).get("version") == state.get("version"),
+              (code_c, body_c))
+
         code_t, _, _ = raw_get("/todo.css")
         check("static routes answer 200 for the stylesheet", code_t == 200, code_t)
 
