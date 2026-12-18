@@ -61,6 +61,34 @@ The board, the editor and the agent all work with the same file.
 
 ## Installation
 
+### Install from GitHub
+
+You can install this package directly from GitHub without publishing to npm.
+
+```bash
+# Install locally
+npm install github:Rocaccel/agent-task-board
+npx agent-task-board --version
+
+# Install globally (adds a command to your PATH)
+npm install -g github:Rocaccel/agent-task-board
+agent-task-board --version
+```
+
+For private repositories, you need a GitHub token. Set it via git config:
+
+```bash
+git config --global credential.helper store
+# Then run npm install, it will prompt for username/token
+```
+
+> **Note:** When installing from git, npm runs the `prepare` script. This may take a few seconds as it copies files and sets permissions.
+
+### Requirements
+- Node.js 18 or newer
+- Git
+- (Tests only) Python 3, Playwright and Edge/Chromium
+
 ### Requirements
 
 - Node.js 18 or newer.

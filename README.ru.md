@@ -61,6 +61,34 @@ Agent Task Board показывает задачи из `TODO.md` в брауз�
 
 ## Установка
 
+### Установка из GitHub
+
+Пакет можно устанавливать напрямую из GitHub, без публикации в npm-реестре.
+
+```bash
+# Установка локально
+npm install github:Rocaccel/agent-task-board
+npx agent-task-board --version
+
+# Глобальная установка (добавляет команду в PATH)
+npm install -g github:Rocaccel/agent-task-board
+agent-task-board --version
+```
+
+Для приватных репозиториев нужен GitHub-токен. Установите его через git config:
+
+```bash
+git config --global credential.helper store
+# При выполнении npm install система запросит логин/токен
+```
+
+> **Примечание:** При установке из git npm выполняет скрипт `prepare`. Это может занять несколько секунд, пока файлы копируются и устанавливаются права доступа.
+
+### Требования
+- Node.js 18 или новее
+- Git
+- (Тесты) Python 3, Playwright и Edge/Chromium
+
 ### Требования
 
 - Node.js 18 или новее.

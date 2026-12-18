@@ -1,0 +1,41 @@
+{
+  "name": "@rocaccel/agent-task-board",
+  "version": "0.43.0",
+  "description": "A browser kanban board on top of a plain TODO.md. Zero dependencies.",
+  "license": "0BSD",
+  "repository": "https://github.com/Rocaccel/agent-task-board.git",
+  "homepage": "https://github.com/Rocaccel/agent-task-board",
+  "bugs": "https://github.com/Rocaccel/agent-task-board/issues",
+  "main": "server.js",
+  "bin": {
+    "agent-task-board": "./bin/cli.js"
+  },
+  "files": [
+    "bin/",
+    "server.js",
+    "lib.js",
+    "app.js",
+    "log.js",
+    "autostart.js",
+    "picker.js",
+    "shortcut.js",
+    "index.html",
+    "todo.css",
+    "manifest.webmanifest",
+    "favicon.svg",
+    "icon-192.png",
+    "icon-512.png",
+    "config.example.json",
+    "LICENSE",
+    "README.md",
+    "README.ru.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/unit.js"
+  }
+}
