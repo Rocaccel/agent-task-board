@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag against server.js and CHANGELOG
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          SRC=$(sed -n "s/^const VERSION = '\([^']*\)';/\1/p" server.js)
+          if [ "$TAG" != "$SRC" ]; then
+            echo "tag $GITHUB_REF_NAME does not match server.js VERSION $SRC"
+            exit 1
+          fi
+          if ! grep -q "^## \[$TAG\] - " CHANGELOG.md; then
+            echo "CHANGELOG has no release section for $TAG"
+            exit 1
+          fi
+
+      - name: Extract release notes from CHANGELOG
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          awk -v t="## [$TAG]" '
+            index($0, t) == 1 && length($0) > length(t) { f = 1; next }
+            f && index($0, "## [") == 1 { exit }
+            f { print }
+          ' CHANGELOG.md | sed '/./,$!d' > notes.md
+          if [ ! -s notes.md ]; then
+            echo "no notes extracted for $TAG"
+            exit 1
+          fi
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: notes.md

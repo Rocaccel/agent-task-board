@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-19
+
+### Added
+
+- `.github/workflows/ci.yml`: сборка и headless-наборы (unit, api, lan, port) на Ubuntu, Windows и macOS.
+- `.github/workflows/release.yml`: релиз по тегу `v*` с проверкой версии в `server.js` и секции в `CHANGELOG.md`.
+
 ## [0.41.0] - 2026-12-19
 
 ### Added
