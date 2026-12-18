@@ -282,6 +282,13 @@ def main():
             page.goto(BASE_URL + "?project=" + urllib.parse.quote(project1_name))
             page.wait_for_selector(".task")
 
+            check("page links the PWA manifest",
+                  page.locator('link[rel="manifest"]').get_attribute("href")
+                  == "/manifest.webmanifest")
+            check("page sets the theme color",
+                  page.locator('meta[name="theme-color"]').get_attribute("content")
+                  == "#171a21")
+
             # 1. click cycles the priority tag smallest -> largest and wraps;
             #    no auto-sort any more
             #    (Alpha @high -> none -> @low -> @mid -> @high -> none)

@@ -588,5 +588,23 @@ check('static serving answers with an ETag and honours If-None-Match', () => {
   eq(lib.includes("createHash('sha1')"), false, 'sha1 must be gone');
 });
 
+check('PWA assets are registered as static routes', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.webmanifest'), 'utf8'));
+  eq(src.includes("'/manifest.webmanifest'"), true, 'manifest route missing');
+  eq(src.includes("'/icon-192.png'"), true, 'icon-192 route missing');
+  eq(src.includes("'/icon-512.png'"), true, 'icon-512 route missing');
+  eq(src.includes('application/manifest+json'), true, 'manifest content type missing');
+  eq(html.includes('<link rel="manifest" href="/manifest.webmanifest">'), true, 'manifest link missing');
+  eq(html.includes('<meta name="theme-color"'), true, 'theme-color missing');
+  eq(manifest.icons.length, 2, 'manifest must list both icons');
+  for (const icon of ['icon-192.png', 'icon-512.png']) {
+    eq(fs.existsSync(path.join(__dirname, '..', icon)), true, icon + ' missing');
+  }
+  eq(fs.existsSync(path.join(__dirname, '..', 'scripts', 'generate-icon.py')), true,
+    'icon generator missing');
+});
+
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);

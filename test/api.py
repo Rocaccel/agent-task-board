@@ -233,16 +233,16 @@ def get_logs_clear(port):
 
 
 def raw_get(path, headers=None):
-    """GET returning status, response headers and body."""
+    """GET returning status, response headers and body bytes."""
     req = urllib.request.Request("http://localhost:%d%s" % (PORT, path),
                                  headers=headers or {})
     try:
         with urllib.request.urlopen(req, timeout=5) as r:
-            return r.status, dict(r.headers), r.read().decode("utf-8")
+            return r.status, dict(r.headers), r.read()
     except urllib.error.HTTPError as e:
-        return e.code, dict(e.headers), e.read().decode("utf-8")
+        return e.code, dict(e.headers), e.read()
     except OSError:
-        return 0, {}, ""
+        return 0, {}, b""
 
 
 def flag_tests():
@@ -403,6 +403,23 @@ def main():
         check("unknown paths carry the security headers too",
               code_404 == 404 and headers_404.get("X-Content-Type-Options") == "nosniff",
               (code_404, headers_404))
+
+        code_m, headers_m, body_m = raw_get("/manifest.webmanifest")
+        manifest = json.loads(body_m.decode("utf-8")) if code_m == 200 else {}
+        check("PWA manifest is served with its own content type",
+              code_m == 200 and manifest.get("name") == "Task Board"
+              and manifest.get("display") == "standalone"
+              and headers_m.get("Content-Type", "").startswith("application/manifest+json"),
+              (code_m, headers_m, body_m[:200]))
+        icons = manifest.get("icons") or []
+        icons_ok = len(icons) == 2
+        for icon in icons:
+            code_i, headers_i, body_i = raw_get(icon.get("src", ""))
+            if code_i != 200 or headers_i.get("Content-Type") != "image/png" or not body_i:
+                icons_ok = False
+        check("manifest icons are served as PNG", icons_ok, icons)
+        code_t, _, _ = raw_get("/todo.css")
+        check("static routes answer 200 for the stylesheet", code_t == 200, code_t)
 
         # 0. Create a test project via /api/projects
         code, body = get_raw("/api/projects")

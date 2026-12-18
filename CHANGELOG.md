@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-18
+
+### Added
+
+- Веб-манифест `manifest.webmanifest` и PNG-иконки 192/512 (`manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `server.js`).
+- Ссылка на манифест и `theme-color` в шапке страницы (`index.html`).
+- Скрипт `scripts/generate-icon.py` перерисовывает иконки из `favicon.svg`.
+
 ## [0.32.0] - 2026-12-18
 
 ### Added

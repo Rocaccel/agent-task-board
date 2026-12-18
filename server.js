@@ -15,7 +15,7 @@ const {
 } = require('./lib');
 const filelog = require('./log');
 
-const VERSION = '0.32.0';
+const VERSION = '0.33.0';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -745,6 +745,9 @@ const STATIC = new Map([
   ['/todo.css', { file: 'todo.css', type: 'text/css; charset=utf-8' }],
   ['/app.js', { file: 'app.js', type: 'application/javascript; charset=utf-8' }],
   ['/favicon.svg', { file: 'favicon.svg', type: 'image/svg+xml' }],
+  ['/manifest.webmanifest', { file: 'manifest.webmanifest', type: 'application/manifest+json' }],
+  ['/icon-192.png', { file: 'icon-192.png', type: 'image/png' }],
+  ['/icon-512.png', { file: 'icon-512.png', type: 'image/png' }],
 ]);
 
 function serveStatic(pathname, res, req) {
