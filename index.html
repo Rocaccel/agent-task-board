@@ -54,6 +54,27 @@
   </div>
 </div>
 
+<div id="task-modal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-label="Add task">
+    <h3 id="task-modal-title">Add task</h3>
+    <form id="task-form">
+      <textarea id="task-text" placeholder="Task text" rows="3"
+                spellcheck="false" autocomplete="off"></textarea>
+      <div id="task-chips" class="tag-chips" role="group" aria-label="Task tags">
+        <button type="button" class="chip" data-prio="high" aria-pressed="false">@high</button>
+        <button type="button" class="chip" data-prio="mid" aria-pressed="false">@mid</button>
+        <button type="button" class="chip" data-prio="low" aria-pressed="false">@low</button>
+        <button type="button" class="chip" data-loop aria-pressed="false">@loop</button>
+      </div>
+      <p class="tag-hint">Priority ranks the card in its column. @loop keeps it for reuse.</p>
+      <div class="actions">
+        <button id="task-add" type="submit">Add</button>
+        <button id="task-cancel" type="button" class="ghost">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="confirm-modal" hidden>
   <div class="dialog" role="dialog" aria-modal="true" aria-label="Confirm">
     <h3 id="confirm-title">Confirm</h3>

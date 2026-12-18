@@ -423,35 +423,119 @@ def main():
             time.sleep(0.4)
             check("drop into Stash", res == "ok" and "Beta" in section_text(project1_dir, "Stash"), res)
 
-            # 10. add task: the form is hidden, "+" next to the counter opens it
+            # 10. add task: the modal is hidden, "+" next to the counter opens it
             add_btn = page.locator('.add-btn[data-section="Backlog"]')
-            form = page.locator('.add[data-section="Backlog"] input')
-            check("add form hidden until + is clicked",
-                  page.locator('.add[data-section="Backlog"]').is_hidden())
+            form = page.locator('#task-text')
+            check("add-task modal hidden until + is clicked",
+                  page.locator('#task-modal').is_hidden())
             add_btn.click()
-            check("+ button opens the add form", form.is_visible())
-            check("add input caps a card at 600 chars",
-                  form.get_attribute("maxlength") == "600",
+            check("+ button opens the add-task modal",
+                  page.locator('#task-modal').is_visible() and form.is_visible())
+            check("add input has no length cap",
+                  form.get_attribute("maxlength") is None,
                   form.get_attribute("maxlength"))
+            check("add field is a multiline textarea",
+                  form.evaluate("el => el.tagName") == "TEXTAREA",
+                  form.evaluate("el => el.tagName"))
             form.fill("Fresh task from UI")
             form.press("Enter")
             check("add task writes to file", wait_file(project1_dir, "- Fresh task from UI"))
+            check("Enter closes the add-task modal",
+                  page.locator('#task-modal').is_hidden())
             time.sleep(0.3)
             check("added task visible on board",
                   page.locator(".task", has_text="Fresh task from UI").count() == 1)
 
-            # 10a. clicking away from a half-typed add form commits the text
-            # just like Enter — the form closes and the card reaches TODO.md
+            # 10a. Cancel closes the modal and drops the typed text:
+            # nothing reaches TODO.md and the board stays unchanged
             add_btn.click()
-            form.fill("Click away saves me")
-            page.locator("#conn").click()
-            check("click away commits typed task to file",
-                  wait_file(project1_dir, "- Click away saves me"))
-            check("click away closes the add form",
-                  page.locator('.add[data-section="Backlog"]').is_hidden())
+            form.fill("Cancelled task text")
+            page.click("#task-cancel")
             time.sleep(0.3)
-            check("click away task visible on board",
-                  page.locator(".task", has_text="Click away saves me").count() == 1)
+            check("Cancel closes the add-task modal",
+                  page.locator('#task-modal').is_hidden())
+            check("Cancel writes nothing to file",
+                  "Cancelled task text" not in read_todo(project1_dir))
+            check("Cancel adds nothing to the board",
+                  page.locator(".task", has_text="Cancelled task text").count() == 0)
+
+            # 10a2. a click on the backdrop keeps the modal open: a misclick
+            # outside the dialog must not drop the typed text
+            add_btn.click()
+            form.fill("Keep typing")
+            page.mouse.click(3, 3)
+            time.sleep(0.2)
+            check("backdrop click keeps the add-task modal open",
+                  page.locator('#task-modal').is_visible()
+                  and form.input_value() == "Keep typing")
+            page.click("#task-cancel")
+            time.sleep(0.2)
+            check("Cancel still closes after a backdrop click",
+                  page.locator('#task-modal').is_hidden())
+
+            # 10b. multiline field: a typed line break (Shift+Enter) collapses
+            # to a space on submit (a card is one TODO.md line; server rejects \n)
+            add_btn.click()
+            form.click()
+            form.press_sequentially("First line")
+            form.press("Shift+Enter")
+            form.press_sequentially("Second line")
+            page.click("#task-add")
+            check("multiline add collapses the line break",
+                  wait_file(project1_dir, "- First line Second line"))
+
+            # 10c. tag chips: one click writes a priority tag or @loop; the
+            # text stays the source of truth, so typed tags light their chip
+            add_btn.click()
+            check("add-task modal shows tag chips",
+                  page.locator("#task-chips .chip").count() == 4
+                  and page.locator("#task-chips").is_visible())
+            check("chips carry tag labels",
+                  page.locator("#task-chips .chip").all_inner_texts()
+                  == ["@high", "@mid", "@low", "@loop"],
+                  page.locator("#task-chips .chip").all_inner_texts())
+            check("chip hint explains the tags",
+                  page.locator("#task-modal .tag-hint").inner_text()
+                  == "Priority ranks the card in its column. @loop keeps it for reuse.")
+            check("chips have no border",
+                  page.locator('.chip[data-prio="high"]')
+                  .evaluate("el => getComputedStyle(el).borderTopWidth") == "0px")
+            form.fill("Chip task")
+            page.locator('.chip[data-prio="high"]').click()
+            check("High chip appends @high",
+                  form.input_value() == "Chip task @high", form.input_value())
+            check("active chip is pressed",
+                  page.locator('.chip[data-prio="high"]').get_attribute("aria-pressed") == "true")
+            page.locator('.chip[data-prio="mid"]').click()
+            check("priority chips are exclusive",
+                  form.input_value() == "Chip task @mid", form.input_value())
+            page.locator('.chip[data-prio="mid"]').click()
+            check("second click removes the priority tag",
+                  form.input_value() == "Chip task", form.input_value())
+            page.locator('.chip[data-loop]').click()
+            check("Repeat chip appends @loop",
+                  form.input_value() == "Chip task @loop", form.input_value())
+            page.locator('.chip[data-loop]').click()
+            check("second click removes @loop",
+                  form.input_value() == "Chip task", form.input_value())
+            form.fill("Typed @low")
+            check("typed tag lights its chip",
+                  page.locator('.chip[data-prio="low"]').get_attribute("aria-pressed") == "true")
+            form.fill("@high @low keep spacing")
+            page.locator('.chip[data-prio="low"]').click()
+            check("priority chip keeps one tag",
+                  form.input_value() == "keep spacing @low", form.input_value())
+            form.fill("Typed @low")
+            page.locator('.chip[data-prio="high"]').click()
+            page.locator('.chip[data-loop]').click()
+            page.click("#task-add")
+            check("chips add their tags to the file",
+                  wait_file(project1_dir, "- Typed @high @loop"))
+            add_btn.click()
+            check("chips reset when the modal opens",
+                  page.locator('#task-chips .chip[aria-pressed="true"]').count() == 0)
+            page.click("#task-cancel")
+            time.sleep(0.3)
 
             # 11. delete button removes the task from file and board
             add_btn.click()
@@ -523,28 +607,34 @@ def main():
             # 14-16. request guards, Host rule, project wording and newline
             #        section names moved to test/api.py (no browser needed)
 
-            # 17. inline edit: pencil opens textarea, Escape cancels, Enter saves
+            # 17. edit modal: pencil opens it, Escape cancels, Enter saves
             fresh = page.locator(".task", has_text="Fresh task from UI")
             fresh.hover()
             fresh.locator(".edit-btn").click()
-            edit_input = page.locator(".task textarea.edit")
+            edit_input = page.locator("#task-text")
             edit_input.wait_for(timeout=3000)
-            check("pencil opens inline editor",
+            check("pencil opens the edit modal",
+                  page.locator("#task-modal").is_visible()
+                  and page.locator("#task-modal-title").text_content() == "Edit task"
+                  and page.locator("#task-add").inner_text() == "Save",
+                  (page.locator("#task-modal-title").text_content(),
+                   page.locator("#task-add").inner_text()))
+            check("edit field holds the card text",
                   edit_input.input_value() == "Fresh task from UI",
                   edit_input.input_value())
-            check("edit textarea caps a card at 600 chars",
-                  edit_input.evaluate("el => el.maxLength") == 600,
-                  edit_input.evaluate("el => el.maxLength"))
+            check("edit input has no length cap",
+                  edit_input.get_attribute("maxlength") is None,
+                  edit_input.get_attribute("maxlength"))
             edit_input.press("Escape")
             check("Escape cancels edit",
-                  page.locator(".task textarea.edit").count() == 0
+                  page.locator('#task-modal').is_hidden()
                   and page.locator(".task", has_text="Fresh task from UI").count() == 1)
             fresh = page.locator(".task", has_text="Fresh task from UI")
             fresh.hover()
             fresh.locator(".edit-btn").click()
-            page.locator(".task textarea.edit").fill("Fresh task from UI v2")
-            page.locator(".task textarea.edit").press("Enter")
-            check("Enter saves edit to file", wait_file(project1_dir, "Fresh task from UI v2"))
+            page.locator("#task-text").fill("Fresh task from UI v2")
+            page.locator("#task-add").click()
+            check("Save writes edit to file", wait_file(project1_dir, "Fresh task from UI v2"))
             try:
                 page.locator(".task", has_text="Fresh task from UI v2").wait_for(timeout=4000)
                 edited_ui = True
@@ -562,7 +652,7 @@ def main():
             long_card = page.locator(".task", has_text=long_text[:30])
             long_card.hover()
             long_card.locator(".edit-btn").click()
-            long_ta = page.locator(".task textarea.edit")
+            long_ta = page.locator("#task-text")
             long_ta.wait_for(timeout=3000)
             box = long_ta.bounding_box()
             check("edit field grows to fit long text",
@@ -624,15 +714,15 @@ def main():
             edit_card = page.locator(".task", has_text="Fresh task from UI").first
             edit_card.hover()
             edit_card.locator(".edit-btn").click()
-            ta = page.locator("textarea.edit")
+            ta = page.locator("#task-text")
             ta.wait_for(timeout=3000)
             ta.fill("набранный текст не должен исчезнуть")
             txt = read_todo(project1_dir)
             write_todo(project1_dir, txt.replace(
                 "## Backlog\n", "## Backlog\n- during edit @low\n", 1))
             time.sleep(1.0)
-            still_there = (page.locator("textarea.edit").count() == 1
-                           and page.locator("textarea.edit").input_value()
+            still_there = (page.locator('#task-modal').is_visible()
+                           and page.locator("#task-text").input_value()
                            == "набранный текст не должен исчезнуть")
             check("external update keeps the open editor intact", still_there)
             ta.press("Escape")
@@ -641,7 +731,7 @@ def main():
                   page.locator(".task", has_text="during edit").count() == 1)
 
             # 21. the search field highlights matching cards and counts them
-            page.fill("#search", "Click away")
+            page.fill("#search", "Fresh task")
             hits = page.locator(".task.search-hit").count()
             check("search highlights matching cards", hits >= 1, hits)
             check("search count matches the highlights",

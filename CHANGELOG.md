@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-18
+
+### Added
+
+- Модальное окно задачи: добавление и правка в одном окне с полем-текстареа, чипами `@high`/`@mid`/`@low`/`@loop` и подсказкой (`index.html`, `app.js`, `todo.css`).
+- Автовысота поля под текст, Shift+Enter для переноса, переходы Enter/Escape/Save (`app.js`).
+
+### Changed
+
+- Окно задачи вне `#board`: внешнее обновление ставится в очередь и применяется при закрытии, набранный текст не теряется (`app.js`).
+
+### Removed
+
+- Инлайн-форма добавления и `textarea.edit` в карточке (`app.js`, `todo.css`).
+
 ## [0.37.0] - 2026-12-18
 
 ### Added

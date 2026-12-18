@@ -202,15 +202,19 @@ button:hover { filter: brightness(1.1); }
 }
 
 .chip {
-  padding: 3px 9px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  padding: 3px 8px;
+  background: transparent;
+  border: 0;
   color: var(--muted);
   font-size: 12px;
+  font-weight: 400;
 }
+.chip:hover { filter: none; color: var(--text); }
+.chip[data-prio="high"][aria-pressed="true"] { color: var(--high); }
+.chip[data-prio="mid"][aria-pressed="true"] { color: var(--medium); }
+.chip[data-prio="low"][aria-pressed="true"] { color: var(--low); }
+.chip[data-loop][aria-pressed="true"] { color: var(--accent); }
 .chip.done { color: var(--done); }
-.chip.in-progress { color: var(--medium); }
 
 .conn { font-size: 16px; line-height: 1; }
 .conn.on { color: var(--done); }
@@ -343,19 +347,6 @@ button:hover { filter: brightness(1.1); }
   pointer-events: none;
 }
 
-.add { margin-bottom: 8px; }
-.add input {
-  width: 100%;
-  padding: 7px 10px;
-  background: transparent;
-  border: 1px dashed var(--border);
-  border-radius: 8px;
-  color: var(--text);
-  font: inherit;
-}
-.add input::placeholder { color: var(--muted); }
-.add input:focus { outline: none; border-color: var(--accent); border-style: solid; }
-
 .task {
   display: flex;
   align-items: center; /* the card text is centred vertically */
@@ -436,22 +427,6 @@ button:hover { filter: brightness(1.1); }
 .task .del:hover { color: var(--high); background: rgba(255, 107, 107, .12); }
 .task .edit-btn:hover { color: var(--accent); background: rgba(79, 140, 255, .12); }
 
-.body textarea.edit {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
-  padding: 2px 6px;
-  background: var(--bg);
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  color: var(--text);
-  font: inherit;
-  line-height: 1.4;
-  resize: none;
-  overflow: hidden;
-}
-.body textarea.edit:focus { outline: none; }
-
 /* ---------- empty state ---------- */
 
 .empty {
@@ -473,8 +448,8 @@ button:hover { filter: brightness(1.1); }
 
 /* ---------- projects modal ---------- */
 
-#projects-modal[hidden], #confirm-modal[hidden], #create-modal[hidden], #settings-modal[hidden] { display: none; }
-#projects-modal, #confirm-modal, #create-modal, #settings-modal {
+#projects-modal[hidden], #confirm-modal[hidden], #create-modal[hidden], #task-modal[hidden], #settings-modal[hidden] { display: none; }
+#projects-modal, #confirm-modal, #create-modal, #task-modal, #settings-modal {
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -662,6 +637,25 @@ button:hover { filter: brightness(1.1); }
 #create-name:focus { outline: none; border-color: var(--accent); }
 #create-error { color: var(--high); font-size: 12px; }
 
+#task-modal .dialog { width: min(420px, 100%); }
+#task-form { display: flex; flex-direction: column; gap: 10px; }
+#task-text {
+  padding: 10px 12px;
+  font: inherit;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  resize: none;
+  overflow-y: hidden;
+}
+#task-text::placeholder { color: var(--muted); }
+#task-text:focus { outline: none; border-color: var(--accent); }
+
+.tag-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+
 .actions { display: flex; gap: 8px; justify-content: flex-end; }
 #projects-create { margin-right: auto; }
 .ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
@@ -714,8 +708,7 @@ input:disabled, button:disabled {
   outline-offset: 2px;
 }
 input:focus-visible,
-textarea:focus-visible,
-.add input:focus-visible {
+textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

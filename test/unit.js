@@ -691,5 +691,33 @@ check('search replaces the stats chips', () => {
   eq(css.includes('#stats'), false, 'stats styles must be gone');
 });
 
+check('task modal replaces the inline add and edit forms', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'todo.css'), 'utf8');
+  eq(html.includes('id="task-modal"'), true, 'task modal missing');
+  eq(html.includes('id="task-text"'), true, 'task field missing');
+  eq(html.includes('id="task-chips"'), true, 'tag chips missing');
+  eq(html.includes('id="task-add"'), true, 'submit button missing');
+  eq(html.includes('id="task-cancel"'), true, 'cancel button missing');
+  eq(html.includes('data-prio="high"'), true, 'priority chips missing');
+  eq(html.includes('data-loop'), true, 'loop chip missing');
+  eq(app.includes('function openTaskModal'), true, 'openTaskModal missing');
+  eq(app.includes('function openEditTaskModal'), true, 'openEditTaskModal missing');
+  eq(app.includes('function closeTaskModal'), true, 'closeTaskModal missing');
+  eq(app.includes('function submitTask'), true, 'submitTask missing');
+  eq(app.includes('function syncTaskChips'), true, 'syncTaskChips missing');
+  eq(app.includes('function fitTaskText'), true, 'fitTaskText missing');
+  eq(app.includes("querySelector('#task-modal:not([hidden])')"), true,
+    'input window must watch the modal');
+  eq(app.includes('startEdit'), false, 'inline editor must be gone');
+  eq(app.includes('submitAdd'), false, 'inline add form must be gone');
+  eq(app.includes("form class=\"add\""), false, 'add form markup must be gone');
+  eq(css.includes('#task-form'), true, 'form styles missing');
+  eq(css.includes('#task-text'), true, 'field styles missing');
+  eq(css.includes('.tag-chips'), true, 'chip styles missing');
+  eq(css.includes('textarea.edit'), false, 'inline editor styles must be gone');
+});
+
 console.log('\n%d/%d passed', passed, passed + failed);
 process.exit(failed ? 1 : 0);
