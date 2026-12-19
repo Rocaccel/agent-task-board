@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.45.3] - 2026-12-19
+
+### Fixed
+
+- The "Update" button in About no longer always reports "Already up to date". The update result is now read from the `kind` field that update-kit actually returns, so a successful update, an up-to-date check and a failed check each show their own message.
+
 ## [0.45.2] - 2026-12-19
 
 ### Fixed

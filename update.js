@@ -1,7 +1,5 @@
 'use strict';
 
-const { UpdateKit } = require('update-kit');
-
 const APP_NAME = 'agent-task-board';
 const GITHUB_OWNER = 'Rocaccel';
 const GITHUB_REPO = 'agent-task-board';
@@ -11,6 +9,7 @@ let kit = null;
 function getKit() {
   if (kit) return kit;
   try {
+    const { UpdateKit } = require('update-kit');
     kit = new UpdateKit({
       appName: APP_NAME,
       currentVersion: require('./package.json').version,
@@ -27,8 +26,8 @@ function getKit() {
 }
 
 async function checkAndApplyUpdate() {
-  const kit = getKit();
-  if (!kit) {
+  const updater = getKit();
+  if (!updater) {
     return {
       status: 'error',
       message: 'Update module not available. Install with: npm install',
@@ -36,23 +35,27 @@ async function checkAndApplyUpdate() {
   }
 
   try {
-    const result = await kit.autoUpdate();
-    
-    if (result.updated) {
-      return {
-        status: 'updated',
-        fromVersion: result.fromVersion,
-        toVersion: result.toVersion,
-        message: `Updated to version ${result.toVersion}`,
-      };
+    const result = await updater.autoUpdate();
+    switch (result.kind) {
+      case 'success':
+        return {
+          status: 'updated',
+          fromVersion: result.fromVersion,
+          toVersion: result.toVersion,
+          message: `Updated to version ${result.toVersion}`,
+        };
+      case 'needs-restart':
+        return { status: 'updated', message: result.message };
+      case 'up-to-date':
+        return { status: 'up-to-date', message: 'Already up to date' };
+      case 'failed':
+        return {
+          status: 'error',
+          message: (result.error && result.error.message) || 'Update failed',
+        };
+      default:
+        return { status: 'error', message: 'Unexpected update result: ' + result.kind };
     }
-    
-    return {
-      status: 'up-to-date',
-      fromVersion: result.currentVersion,
-      toVersion: result.currentVersion,
-      message: 'Already up to date',
-    };
   } catch (err) {
     return {
       status: 'error',

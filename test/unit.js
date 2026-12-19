@@ -10,10 +10,18 @@ const lib = require('../lib');
 
 let passed = 0;
 let failed = 0;
+const pending = [];
 
 function check(name, fn) {
   try {
-    fn();
+    const r = fn();
+    if (r && typeof r.then === 'function') {
+      pending.push(r.then(
+        () => { passed++; console.log('PASS ' + name); },
+        (err) => { failed++; console.log('FAIL ' + name + ' | ' + err.message); },
+      ));
+      return;
+    }
     passed++;
     console.log('PASS ' + name);
   } catch (err) {
@@ -776,5 +784,60 @@ check('project tabs get a left rail with collapse, width drag and cross-project 
   eq(css.includes('#tabs-resize'), true, 'resize styles missing');
 });
 
-console.log('\n%d/%d passed', passed, passed + failed);
-process.exit(failed ? 1 : 0);
+check('update endpoint maps update-kit results by kind', async () => {
+  const kitPath = require.resolve('update-kit');
+  const updatePath = require.resolve('../update.js');
+  const origKit = require.cache[kitPath];
+  const origUpdate = require.cache[updatePath];
+  let next = { kind: 'up-to-date', current: '1.2.3' };
+  require.cache[kitPath] = {
+    id: kitPath,
+    filename: kitPath,
+    loaded: true,
+    exports: {
+      UpdateKit: class {
+        async autoUpdate() {
+          if (next instanceof Error) throw next;
+          return next;
+        }
+      },
+    },
+  };
+  delete require.cache[updatePath];
+  const upd = require('../update.js');
+  try {
+    let r = await upd.checkAndApplyUpdate();
+    eq(r.status, 'up-to-date', 'up-to-date mapping');
+    eq(r.message, 'Already up to date', 'up-to-date message');
+
+    next = { kind: 'success', fromVersion: '1.0.0', toVersion: '1.1.0', postAction: null };
+    r = await upd.checkAndApplyUpdate();
+    eq(r.status, 'updated', 'success mapping');
+    eq(r.message, 'Updated to version 1.1.0', 'success message');
+
+    next = { kind: 'failed', error: new Error('boom'), rollbackSucceeded: false };
+    r = await upd.checkAndApplyUpdate();
+    eq(r.status, 'error', 'failed mapping');
+    eq(r.message, 'boom', 'failed message');
+
+    next = { kind: 'needs-restart', message: 'Restart the server to finish' };
+    r = await upd.checkAndApplyUpdate();
+    eq(r.status, 'updated', 'needs-restart mapping');
+    eq(r.message, 'Restart the server to finish', 'needs-restart message');
+
+    next = new Error('net down');
+    r = await upd.checkAndApplyUpdate();
+    eq(r.status, 'error', 'thrown error mapping');
+    eq(r.message, 'net down', 'thrown error message');
+  } finally {
+    if (origKit) require.cache[kitPath] = origKit;
+    else delete require.cache[kitPath];
+    if (origUpdate) require.cache[updatePath] = origUpdate;
+    else delete require.cache[updatePath];
+  }
+});
+
+Promise.all(pending).then(() => {
+  console.log('\n%d/%d passed', passed, passed + failed);
+  process.exit(failed ? 1 : 0);
+});
