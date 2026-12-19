@@ -19,7 +19,7 @@ const picker = require('./picker');
 const shortcut = require('./shortcut');
 const update = require('./update');
 
-const VERSION = '0.45.0';
+const VERSION = '0.45.1';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 

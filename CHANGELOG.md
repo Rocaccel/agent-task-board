@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.45.1] - 2026-12-19
+
+### Fixed
+
+- About settings section: the "Check for updates" block was inserted inside the Update button handler, which broke the JavaScript and left the board blank. The two buttons now have separate markup and status elements, and unit tests cover the layout and handler order.
+
 ## [0.45.0] - 2026-12-19
 
 ### Added
