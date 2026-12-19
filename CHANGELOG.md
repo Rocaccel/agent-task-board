@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-19
+
+### Fixed
+
+- Крестик для ручного закрытия липкой ошибки: левый клик по полю или по × скрывает уведомление (`index.html`, `todo.css`, `app.js`).
+
 ## [0.45.7] - 2026-12-19
 
 ### Fixed

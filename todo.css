@@ -350,6 +350,7 @@ button:hover { filter: brightness(1.1); }
 .conn.off { color: var(--high); }
 
 #notice {
+  position: relative;
   margin: 12px 20px 0;
   padding: 9px 14px;
   background: var(--card);
@@ -359,6 +360,20 @@ button:hover { filter: brightness(1.1); }
   color: var(--muted);
 }
 #notice.error { border-left-color: var(--high); color: var(--high); }
+#notice-close {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  background: none;
+  border: none;
+  font-size: 18px;
+  line-height: 1;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.6;
+  padding: 0;
+}
+#notice-close:hover { opacity: 1; }
 
 #board {
   display: flex;

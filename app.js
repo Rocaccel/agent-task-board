@@ -16,6 +16,7 @@
   const searchClearEl = $('#search-clear');
   const connEl = $('#conn');
   const noticeEl = $('#notice');
+  const noticeClose = $('#notice-close');
   const tabList = $('#tab-list');
   const tabsToggleEl = $('#tabs-toggle');
   const tabsResizeEl = $('#tabs-resize');
@@ -158,8 +159,24 @@
     clearTimeout(noticeTimer);
     // a notice fades after 3s — except a sticky error: after a failed load
     // the board stays empty, so its reason must stay on screen too
-    if (!(isError && sticky)) noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 3000);
+    const stickyError = isError && sticky;
+    noticeClose.hidden = !stickyError;
+    if (stickyError) return; // липкая ошибка висит до ручного закрытия
+    noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 3000);
   }
+
+  function closeNotice() {
+    clearTimeout(noticeTimer);
+    noticeTimer = 0;
+    noticeEl.hidden = true;
+    noticeEl.textContent = '';
+    noticeEl.classList.remove('error');
+    noticeEl.setAttribute('role', 'status');
+    noticeEl.setAttribute('aria-live', 'polite');
+    noticeClose.hidden = true;
+  }
+  noticeEl.addEventListener('click', closeNotice);
+  noticeClose.addEventListener('click', (e) => { e.stopPropagation(); closeNotice(); });
 
   // ---------- tabs ----------
 
