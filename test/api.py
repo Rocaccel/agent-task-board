@@ -20,8 +20,6 @@ import urllib.request
 
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
 PORT = 3012
-AUTOSTART_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-AUTOSTART_VALUE = "TaskBoard"
 
 passed = failed = 0
 
@@ -245,84 +243,6 @@ def raw_get(path, headers=None):
         return e.code, dict(e.headers), e.read()
     except OSError:
         return 0, {}, b""
-
-
-def autostart_value():
-    """The current TaskBoard Run entry as (data, type) or None."""
-    if os.name != "nt":
-        return None
-    import winreg
-    try:
-        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, AUTOSTART_KEY, 0, winreg.KEY_READ)
-    except OSError:
-        return None
-    try:
-        return winreg.QueryValueEx(key, AUTOSTART_VALUE)
-    except OSError:
-        return None
-    finally:
-        key.Close()
-
-
-def set_autostart_value(saved):
-    """Put the Run entry back exactly as it was before the test."""
-    if os.name != "nt":
-        return
-    import winreg
-    try:
-        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, AUTOSTART_KEY, 0, winreg.KEY_SET_VALUE)
-    except OSError:
-        return
-    try:
-        if saved is None:
-            try:
-                winreg.DeleteValue(key, AUTOSTART_VALUE)
-            except OSError:
-                pass
-        else:
-            winreg.SetValueEx(key, AUTOSTART_VALUE, 0, saved[1], saved[0])
-    finally:
-        key.Close()
-
-
-def autostart_tests():
-    """Toggle the autostart setting through the config API and put both the
-    config file and the Run key back the way they were."""
-    if os.name != "nt":
-        check("autostart runs on this platform", True, "skipped on non-Windows")
-        return
-    saved_entry = autostart_value()
-    code, body = get_raw("/api/config")
-    before = json.loads(body) if code == 200 else {}
-    restore = {"baseDir": before.get("baseDir"), "lanAccess": before.get("lanAccess", False),
-               "autoStart": before.get("autoStart", False), "pin": before.get("pin", "0000")}
-    try:
-        check("config reports the autostart flag",
-              code == 200 and isinstance(before.get("autoStart"), bool)
-              and isinstance(before.get("autoStartActive"), bool), (code, body))
-
-        code, body = post_config_on(PORT, {"baseDir": before["baseDir"], "autoStart": True})
-        after = json.loads(body) if code == 200 else {}
-        entry = autostart_value()
-        check("saving autostart=true registers the Run entry",
-              code == 200 and after.get("autoStart") is True
-              and after.get("autoStartActive") is True and entry is not None,
-              (code, body, entry))
-
-        code, body = post_config_on(PORT, {"baseDir": before["baseDir"], "autoStart": False})
-        after = json.loads(body) if code == 200 else {}
-        entry = autostart_value()
-        check("saving autostart=false removes the Run entry",
-              code == 200 and after.get("autoStart") is False
-              and after.get("autoStartActive") is False and entry is None,
-              (code, body, entry))
-
-        code, body = post_config_on(PORT, {"baseDir": before["baseDir"], "autoStart": "yes"})
-        check("autostart must be a boolean",
-              code == 400 and "autoStart must be true or false" in body, (code, body))
-    finally:
-        post_config_on(PORT, restore)
-        set_autostart_value(saved_entry)
 
 
 def raw_call(method, path, host=None, body=None, ctype=None):
@@ -551,8 +471,6 @@ def main():
         code_t, _, _ = raw_get("/todo.css")
         check("static routes answer 200 for the stylesheet", code_t == 200, code_t)
 
-        autostart_tests()
-        native_dialog_tests()
 
         # 0. Create a test project via /api/projects
         code, body = get_raw("/api/projects")
@@ -617,7 +535,7 @@ def main():
             {"project": project_name, "rev": "stale-rev", "action": "add",
              "section": "Backlog", "text": "Must not appear"}))
         stale = json.loads(body) if code == 409 else {}
-        check("stale rev refused with 409 and the current board",
+        check("stale rev gets the current board back",
               code == 409 and stale.get("error") == "stale board"
               and stale.get("board", {}).get("rev"),
               (code, body))

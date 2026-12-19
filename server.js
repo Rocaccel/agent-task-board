@@ -14,7 +14,6 @@ const {
   mutate: libMutate,
 } = require('./lib');
 const filelog = require('./log');
-const autostart = require('./autostart');
 const picker = require('./picker');
 const shortcut = require('./shortcut');
 const update = require('./update');
@@ -55,8 +54,8 @@ function parsePort(value) {
 }
 
 function parseCliFlags(argv) {
-  const flags = { port: 0, dir: '', lan: false, log: false, version: false, autoStart: false };
-  const usage = 'usage: node server.js [--port N] [--dir PATH] [--lan] [--log] [--version] [--autoStart]';
+  const flags = { port: 0, dir: '', lan: false, log: false, version: false };
+  const usage = 'usage: node server.js [--port N] [--dir PATH] [--lan] [--log] [--version]';
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const eq = arg.indexOf('=');
@@ -65,7 +64,6 @@ function parseCliFlags(argv) {
     if (name === '--version') { flags.version = true; continue; }
     if (name === '--lan') { flags.lan = true; continue; }
     if (name === '--log') { flags.log = true; continue; }
-    if (name === '--autoStart') { flags.autoStart = true; continue; }
     if (name === '--port' || name === '--dir') {
       const value = inline === null ? argv[++i] : inline;
       if (value === undefined || value === '') {
@@ -107,15 +105,6 @@ if (CLI.log) {
   }
 }
 
-if (CLI.autoStart) {
-  try {
-    autostart.enable();
-  } catch (err) {
-    console.error('task-board: cannot enable autostart: ' + err.message);
-    process.exit(1);
-  }
-}
-
 const PORT_FROM_ENV = parsePort(process.env.PORT);
 const PORT_FROM_CLI = CLI.port;
 const PORT_LOCKED = PORT_FROM_ENV > 0 || PORT_FROM_CLI > 0;
@@ -144,8 +133,6 @@ const BASE_DIR = CLI.dir ? path.resolve(expandUser(CLI.dir)) : resolveBaseDir(US
 // The API has no password, so network exposure is an explicit opt-in from
 // the settings window. Off means loopback only.
 const LAN_ACCESS = USER_CONFIG.lanAccess === true || CLI.lan === true;
-let autoStartDesired = USER_CONFIG.autoStart === true || CLI.autoStart === true;
-let autoStartError = '';
 let pickingFolder = false;
 
 // ---------- PIN gate ----------
@@ -306,33 +293,6 @@ function ensureSessionSecret() {
     saveUserConfig({ sessionSecret });
   } catch (err) {
     logError('config', 'cannot save session secret: ' + (err.code || err.name));
-  }
-}
-
-function autostartState() {
-  let st = { active: false, detail: '' };
-  try {
-    st = autostart.status();
-  } catch (err) {
-    autoStartError = err.message;
-  }
-  return {
-    autoStart: autoStartDesired,
-    autoStartActive: st.active,
-    autoStartDetail: st.detail,
-    autoStartError,
-  };
-}
-
-function applyAutostart(desired) {
-  autoStartDesired = desired;
-  try {
-    if (desired) autostart.enable();
-    else autostart.disable();
-    autoStartError = '';
-  } catch (err) {
-    autoStartError = err.message;
-    logError('autostart', err.message);
   }
 }
 
@@ -993,7 +953,7 @@ const server = http.createServer(async (req, res) => {
           portFromEnv: PORT_FROM_ENV > 0,
           portLocked: PORT_LOCKED,
           version: VERSION,
-          ...autostartState(),
+          
           lanUrls: lanAddresses().map((ip) => `http://${ip}:${PORT}/`),
           bootId: BOOT_ID,
           remote: !isLoopbackRequest(req),
@@ -1021,62 +981,13 @@ const server = http.createServer(async (req, res) => {
           }
           pin = body.pin.trim();
         }
-        const autoStartGiven = body.autoStart !== undefined;
-        let autoStart = autoStartDesired;
-        if (autoStartGiven) {
-          if (typeof body.autoStart !== 'boolean') {
-            throw new HttpError(400, 'autoStart must be true or false');
-          }
-          autoStart = body.autoStart;
-        }
-        let port = configuredPort;
-        if (body.port !== undefined) {
-          if (!Number.isInteger(body.port) || body.port < 1 || body.port > 65535) {
-            throw new HttpError(400, 'port must be an integer from 1 to 65535');
-          }
-          port = body.port;
-        }
-        const absDir = path.resolve(expandUser(dir));
-        try {
-          const st = await fs.promises.lstat(absDir);
-          if (!st.isDirectory()) throw new HttpError(400, 'baseDir must be a directory');
-          const probe = path.join(absDir, '.tb-write-test');
-          await fs.promises.writeFile(probe, 'x');
-          await fs.promises.unlink(probe);
-        } catch (err) {
-          if (err instanceof HttpError) throw err;
-          throw new HttpError(400, 'baseDir not found or not writable: ' + err.code);
-        }
-        // Write user-local config.json (env var still takes precedence on next restart).
-        // The PIN applies at once; only the bind address and the folder need a restart.
-        const next = {
-          baseDir: absDir,
-          lanAccess,
-          autoStart,
-          pin,
-          sessionSecret: USER_CONFIG.sessionSecret || sessionSecret,
-        };
-        if (!PORT_LOCKED) next.port = port;
-        await saveUserConfig(next);
-        currentPin = pin;
-        if (!PORT_LOCKED) configuredPort = port;
-        if (autoStartGiven) {
-          let st = { active: false };
-          try {
-            st = autostart.status();
-          } catch {
-          }
-          if (autoStart !== autoStartDesired || autoStart !== st.active) {
-            applyAutostart(autoStart);
-          }
-        }
         const restartRequired = absDir !== BASE_DIR || lanAccess !== LAN_ACCESS ||
           (port !== PORT && !PORT_LOCKED);
         return sendJson(res, 200, {
           baseDir: absDir, lanAccess, pin, port: PORT,
           savedPort: PORT_LOCKED ? PORT : configuredPort,
           portFromEnv: PORT_FROM_ENV > 0, portLocked: PORT_LOCKED,
-          version: VERSION, ...autostartState(), restartRequired,
+          version: VERSION, restartRequired,
         });
       }
       throw new HttpError(405, 'method not allowed');

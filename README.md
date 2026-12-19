@@ -94,7 +94,6 @@ git config --global credential.helper store
 - Node.js 18 or newer.
 - Git.
 - Python 3, Playwright and Edge or Chromium — for tests only.
-- Windows — for the autostart scripts.
 
 There are no npm dependencies. `npm install` is not needed.
 
@@ -235,40 +234,6 @@ Windows may ask for firewall permission for Node.js.
 Allow access for private networks.
 To close access again, untick the box and restart the server.
 
-### Autostart on Windows
-
-The **General** tab of the settings dialog has an **Autostart at system startup** checkbox.
-It applies as soon as it is saved; no restart is needed.
-The line under the checkbox shows whether the entry is registered in the system.
-
-What gets created per platform:
-
-- Windows — a `TaskBoard` entry in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, launched through `start-server.vbs` with no console window.
-- macOS — `~/Library/LaunchAgents/com.taskboard.plist`.
-- Linux — `~/.config/autostart/taskboard.desktop`.
-
-A fallback that avoids editing the registry — **Task Scheduler**:
-
-1. Open **Task Scheduler**.
-2. Create a task named **Task Board**.
-3. Trigger — **At log on**.
-4. Action — **Start a program**.
-5. Program — `wscript.exe`.
-6. Arguments — the full path to `<path to repository>\start-server.vbs`.
-7. Turn off the execution time limit.
-
-## Usage
-
-### Projects and tabs
-
-- The **+** button opens the project picker.
-- A checkbox opens or closes a tab.
-- The dialog stays open after clicking a checkbox.
-- The **Close** button closes the dialog.
-- **Create project** makes a new project.
-- The delete cross appears when you hover a row.
-- Deleting a project asks for confirmation.
-- Tabs can be reordered by dragging.
 - The active project is kept in the page URL.
 - **⚙ → Board settings → Theme** switches the tab bar: on top or as a vertical list on the left.
 - The **‹** button collapses the left bar, leaving the active project name next to it.

@@ -9,7 +9,6 @@
 {
   "baseDir": "%USERPROFILE%\\agent-task-board",
   "lanAccess": false,
-  "autoStart": false,
   "pin": "0000",
   "port": 3000
 }
@@ -23,7 +22,6 @@
 | `baseDir` | Каталог проектов с `TODO.md`, по умолчанию `~/agent-task-board` |
 | `lanAccess` | Слушать все сетевые интерфейсы |
 | `pin` | Четырёхзначный PIN для доступа по сети, `0000` — выключен |
-| `autoStart` | Запуск сервера при входе в Windows |
 | `sessionSecret` | Секрет сессий, генерируется сам |
 
 Файл настроек не попадает в репозиторий.
@@ -46,7 +44,6 @@ node server.js --port 3000
 node server.js --dir D:\tasks
 node server.js --lan
 node server.js --log
-node server.js --autoStart
 ```
 
 | Флаг | Действие |
@@ -56,7 +53,6 @@ node server.js --autoStart
 | `--dir ПУТЬ` | Каталог проектов, фиксирует настройку |
 | `--lan` | Слушать все интерфейсы |
 | `--log` | Писать лог в файл |
-| `--autoStart` | Запуск сервера при входе в Windows |
 
 Неизвестный флаг — ошибка и выход с кодом 1.
 

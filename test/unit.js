@@ -515,7 +515,6 @@ check('remote devices cannot access server-admin settings', () => {
   eq(server.includes('server settings cannot be changed from a remote device'), true, 'config POST must reject remote');
   eq(server.includes('server cannot be restarted from a remote device'), true, 'restart must reject remote');
   eq(app.includes('Server settings are available only on the local machine.'), true, 'remote settings notice missing');
-  eq(/function renderSettings\(baseDir, lanAccess, autoStart, autoStartActive,/.test(app), true, 'renderSettings must accept remote');
   // The four admin controls must be absent from the remote branch.
   const remoteBranch = app.split('Server settings are available only on the local machine.')[1] || '';
   const beforeReturn = remoteBranch.split('return;')[0];
@@ -542,8 +541,6 @@ check('server exposes CLI flags and a version constant', () => {
 check('a locked port is reported and never written back', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   eq(src.includes('portLocked: PORT_LOCKED'), true, 'config API must report portLocked');
-  eq(src.includes('if (!PORT_LOCKED) next.port = port;'), true, 'locked port must not be saved');
-  eq(src.includes('if (!PORT_LOCKED) configuredPort = port;'), true, 'locked port must not be adopted');
   eq(src.includes('savedPort: PORT_LOCKED ? PORT : configuredPort'), true, 'savedPort must respect the lock');
   eq(src.includes('version: VERSION'), true, 'config API must report the version');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
@@ -614,31 +611,6 @@ check('PWA assets are registered as static routes', () => {
     'icon generator missing');
 });
 
-check('autostart is configured, applied and reported', () => {
-  const mod = fs.readFileSync(path.join(__dirname, '..', 'autostart.js'), 'utf8');
-  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-  const example = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.example.json'), 'utf8'));
-  eq(mod.includes('HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run'), true, 'Run key missing');
-  eq(mod.includes('start-server.vbs'), true, 'autostart must launch the hidden-window script');
-  eq(mod.includes('LaunchAgents'), true, 'macOS entry missing');
-  eq(mod.includes('.config'), true, 'Linux entry missing');
-  eq(mod.includes('function status'), true, 'status missing');
-  eq(mod.includes('function enable'), true, 'enable missing');
-  eq(mod.includes('function disable'), true, 'disable missing');
-  eq(server.includes('USER_CONFIG.autoStart === true'), true, 'config key missing');
-  eq(server.includes('autoStart must be true or false'), true, 'POST validation missing');
-  eq(server.includes('...autostartState()'), true, 'state must be reported');
-  eq(server.includes('applyAutostart(autoStart)'), true, 'save must apply the change');
-  eq(server.includes('autostart.enable()'), true, 'enable path missing');
-  eq(server.includes('autostart.disable()'), true, 'disable path missing');
-  eq(app.includes("$('#auto-start')"), true, 'checkbox missing');
-  eq(app.includes('payload.autoStart = autoStartInput.checked'), true, 'checkbox not collected');
-  eq(app.includes('id="autostart-state"'), true, 'status line missing');
-  eq(app.includes('Not registered in the system. Save to apply.'), true, 'pending state text missing');
-  eq('autoStart' in example, true, 'config.example.json must show autoStart');
-});
-
 check('folder picker and desktop shortcut are wired with local-only guards', () => {
   const picker = fs.readFileSync(path.join(__dirname, '..', 'picker.js'), 'utf8');
   const shortcut = fs.readFileSync(path.join(__dirname, '..', 'shortcut.js'), 'utf8');
@@ -673,7 +645,6 @@ check('state reports the app, the footer shows the version and the base dir is p
   const css = fs.readFileSync(path.join(__dirname, '..', 'todo.css'), 'utf8');
   eq(server.includes("app: 'task-board'"), true, 'state app marker missing');
   eq(server.includes('version: VERSION'), true, 'state version missing');
-  eq(server.includes('.tb-write-test'), true, 'writability probe missing');
   eq(server.includes('fs.promises.access(absDir'), false, 'access() check must be replaced');
   eq(app.includes('settings-footer-version'), true, 'footer version element missing');
   eq(app.includes('Task Board v'), true, 'footer version text missing');

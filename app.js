@@ -1096,10 +1096,6 @@
       settingsView = {
         baseDir: res.baseDir,
         lanAccess: res.lanAccess === true,
-        autoStart: res.autoStart === true,
-        autoStartActive: res.autoStartActive === true,
-        autoStartDetail: res.autoStartDetail || '',
-        autoStartError: res.autoStartError || '',
         lanUrls: res.lanUrls || [],
         pin: res.pin || '0000',
         port: res.port,
@@ -1195,9 +1191,7 @@
     const lanInput = $('#lan-access');
     const pinInput = $('#pin-code');
     const portInput = $('#server-port');
-    const autoStartInput = $('#auto-start');
     if (lanInput) payload.lanAccess = lanInput.checked;
-    if (autoStartInput) payload.autoStart = autoStartInput.checked;
     if (pinInput && pinInput.value.trim()) payload.pin = pinInput.value.trim();
     let port = null;
     if (portInput && !portInput.disabled) {
@@ -1285,9 +1279,7 @@
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     if (tab === 'general') {
-      if (settingsView) renderSettings(settingsView.baseDir, settingsView.lanAccess,
-        settingsView.autoStart, settingsView.autoStartActive, settingsView.autoStartDetail,
-        settingsView.autoStartError, settingsView.lanUrls, settingsView.pin, settingsView.remote);
+      if (settingsView) renderSettings(settingsView.baseDir, settingsView.lanAccess, settingsView.lanUrls, settingsView.pin, settingsView.remote);
     } else if (tab === 'theme') {
       renderSettingsTheme();
     } else if (tab === 'lan') {
@@ -1554,16 +1546,7 @@
     }
   }
 
-  function autoStartState(autoStart, active, detail, error) {
-    if (error) return 'Autostart entry error: ' + error;
-    if (autoStart && !active) return 'Not registered in the system. Save to apply.';
-    if (!autoStart && active) return 'Still registered in the system. Save to remove it.';
-    if (active) return 'Registered: ' + detail;
-    return 'Not registered in the system.';
-  }
-
-  function renderSettings(baseDir, lanAccess, autoStart, autoStartActive,
-                         autoStartDetail, autoStartError, lanUrls, pin, remote) {
+  function renderSettings(baseDir, lanAccess, lanUrls, pin, remote) {
     const body = $('#settings-body');
     if (remote) {
       body.innerHTML = `
@@ -1580,12 +1563,6 @@
           <button id="browse-dir" type="button" class="ghost" title="Choose folder">📁</button>
         </div>
         <p class="hint">Changes require server restart to take effect. Environment variable <code>TODO_BASE_DIR</code> overrides this setting.</p>
-      </div>
-      <div class="setting-row">
-        <label for="auto-start">Autostart at system startup</label>
-        <input id="auto-start" type="checkbox" ${autoStart ? 'checked' : ''}>
-        <p class="hint">When enabled, Task Board starts automatically when you log in, without showing a console window. The change applies immediately.</p>
-        <p class="hint${autoStartError ? ' error' : ''}" id="autostart-state">${esc(autoStartState(autoStart, autoStartActive, autoStartDetail, autoStartError))}</p>
       </div>
       <div class="setting-row">
         <label>Desktop shortcut</label>

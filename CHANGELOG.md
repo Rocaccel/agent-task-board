@@ -133,13 +133,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.34.0] - 2026-12-18
 
-### Added
-
-- Автозапуск системы: чекбокс **Autostart at system startup** во вкладке **General** (`autostart.js`, `server.js`, `app.js`).
-- Ключ `autoStart` в `config.json` и в ответах `GET/POST /api/config` вместе с `autoStartActive`, `autoStartDetail`, `autoStartError` (`server.js`).
-- Запись в реестр Windows, plist для macOS и `.desktop` для Linux; команда запуска идёт через `start-server.vbs` без консольного окна (`autostart.js`).
-- Поле `autoStart` в `config.example.json`.
-
 ## [0.33.0] - 2026-12-18
 
 ### Added
