@@ -18,7 +18,7 @@ const picker = require('./picker');
 const shortcut = require('./shortcut');
 const update = require('./update');
 
-const VERSION = '0.45.6';
+const VERSION = '0.45.7';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -967,6 +967,7 @@ const server = http.createServer(async (req, res) => {
         const body = await readJsonBody(req);
         const dir = typeof body.baseDir === 'string' ? body.baseDir.trim() : '';
         if (!dir) throw new HttpError(400, 'baseDir required');
+        const absDir = path.resolve(expandUser(dir));
         let lanAccess = LAN_ACCESS;
         if (body.lanAccess !== undefined) {
           if (typeof body.lanAccess !== 'boolean') {

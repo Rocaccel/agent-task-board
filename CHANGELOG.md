@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Кнопка «Restart server» при нажатии выдавала «ReferenceError: absDir is not defined» и перезапуск не срабатывал. В `POST /api/config` переменная `absDir` не была объявлена — вместо вычисленного `dir` использовалась несуществующая переменная, из-за чего сохранение настроек и перезапуск падали. Исправлено: `absDir` вычисляется из `dir` через `path.resolve(expandUser(...))` (`server.js`).
+
 ## [0.45.4] - 2026-12-19
 
 ### Fixed
