@@ -693,6 +693,21 @@ check('about settings tab exists and has required elements', () => {
   eq(app.includes('/api/update'), true, 'update endpoint call missing');
   eq(app.includes('about-check-updates'), true, 'about check updates button missing');
   eq(app.includes('https://github.com/Rocaccel/agent-task-board'), true, 'GitHub repo URL missing');
+  eq(app.includes('about-check-status'), true, 'check updates status element missing');
+});
+
+check('about tab markup stays outside the Update button handler', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const start = app.indexOf('function renderAbout');
+  const end = app.indexOf('\n  }', start);
+  const body = app.slice(start, end + 4);
+  eq(body.includes("<button id=\"about-check-updates\""), true, 'check button missing from About markup');
+  eq(body.includes('id="about-check-status"'), true, 'check status element missing from About markup');
+  eq(body.includes('<button id="about-update-btn"'), true, 'update button missing from About markup');
+  const checkLine = app.indexOf('const checkBtn = $(\'#about-check-updates\');');
+  const updateLine = app.indexOf("updateBtn.textContent = 'Update';");
+  eq(checkLine > updateLine, true, 'check handler must follow the Update handler');
+  eq(body.split('<div class="setting-row">').length - 1, 4, 'About should hold Version, Repository, Update and Check rows');
 });
 
 check('search replaces the stats chips', () => {
