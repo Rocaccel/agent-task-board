@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `update.js` now included in npm package files. Previously installing via `npm install github:Rocaccel/agent-task-board` failed with `Cannot find module './update'` because `update.js` was missing from the `files` array in `package.json`.
+
 ## [0.45.4] - 2026-12-19
 
 ### Fixed
