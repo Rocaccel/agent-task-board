@@ -691,6 +691,7 @@ check('about settings tab exists and has required elements', () => {
   eq(app.includes('about-repo-link'), true, 'about repo link missing');
   eq(app.includes('about-update-btn'), true, 'about update button missing');
   eq(app.includes('/api/update'), true, 'update endpoint call missing');
+  eq(app.includes('about-check-updates'), true, 'about check updates button missing');
   eq(app.includes('https://github.com/Rocaccel/agent-task-board'), true, 'GitHub repo URL missing');
 });
 

@@ -1537,6 +1537,39 @@
         } finally {
           updateBtn.disabled = false;
           updateBtn.textContent = 'Update';
+        <label>Check for updates</label>
+        <button id="about-check-updates" type="button">Check for updates</button>
+        <p id="about-update-status" class="hint"></p>
+      </div>
+    `;
+    const checkBtn = $('#about-check-updates');
+    const statusEl = $('#about-update-status');
+    if (checkBtn) {
+      checkBtn.addEventListener('click', async () => {
+        checkBtn.disabled = true;
+        checkBtn.textContent = 'Checking...';
+        statusEl.textContent = '';
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10000);
+        try {
+          const res = await fetch('https://api.github.com/repos/Rocaccel/agent-task-board/releases/latest', {
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error(`GitHub API: ${res.status}`);
+          const data = await res.json();
+          const latestTag = data.tag_name || '';
+          const cmp = compareVersions(currentVersion, latestTag);
+          if (cmp < 0) {
+            statusEl.innerHTML = `New version <a href="${data.html_url || 'https://github.com/Rocaccel/agent-task-board/releases'}" target="_blank" rel="noopener">${esc(latestTag)}</a> available.`;
+          } else {
+            statusEl.textContent = 'You have the latest version.';
+          }
+        } catch (err) {
+          statusEl.textContent = 'Could not check for updates: ' + (err.message || 'network error');
+        } finally {
+          checkBtn.disabled = false;
+          checkBtn.textContent = 'Check for updates';
         }
       });
     }
