@@ -1270,9 +1270,28 @@ def main():
             check("failed load shows its own state with a Retry button",
                   page.locator("#retry-load").is_visible()
                   and project1_name in page.locator("#board .empty").inner_text())
-            time.sleep(4.5)  # every error notice used to hide after 4s
+            time.sleep(4.5)  # a sticky error must outlive the normal 3s fade
             check("failed-load notice does not fade by itself",
                   page.locator("#notice").is_visible())
+
+            # New: a plain notice (not an error) hides itself after 3s.
+            page.click("#settings-btn")
+            page.wait_for_selector("#settings-modal", state="visible")
+            page.click("#settings-tab-system")
+            page.click("#settings-clear-logs")
+            plain_shown = False
+            end = time.time() + 3.0
+            while time.time() < end:
+                if "Deleted" in page.locator("#notice").inner_text():
+                    plain_shown = True
+                    break
+                time.sleep(0.1)
+            time.sleep(3.5)
+            check("plain notice hides itself after 3s",
+                  plain_shown and page.locator("#notice").is_hidden(),
+                  page.locator("#notice").inner_text())
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#settings-modal", state="hidden")
 
             # New: when the folder is gone, the UI must offer to recreate the project
             # or to close its tab.

@@ -156,9 +156,9 @@
     noticeEl.setAttribute('role', isError ? 'alert' : 'status');
     noticeEl.setAttribute('aria-live', isError ? 'assertive' : 'polite');
     clearTimeout(noticeTimer);
-    // an error fades after 4s — except a sticky one: after a failed load
+    // a notice fades after 3s — except a sticky error: after a failed load
     // the board stays empty, so its reason must stay on screen too
-    if (isError && !sticky) noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 4000);
+    if (!(isError && sticky)) noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 3000);
   }
 
   // ---------- tabs ----------

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.45.2] - 2026-12-19
+
+### Fixed
+
+- Every notice now fades after 3 seconds, including successful ones like "Already up to date", which used to stay on screen forever. Sticky errors (failed load, server did not come back) still stay until the board recovers.
+
 ## [0.45.1] - 2026-12-19
 
 ### Fixed
