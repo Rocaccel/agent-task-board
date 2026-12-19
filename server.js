@@ -55,8 +55,8 @@ function parsePort(value) {
 }
 
 function parseCliFlags(argv) {
-  const flags = { port: 0, dir: '', lan: false, log: false, version: false };
-  const usage = 'usage: node server.js [--port N] [--dir PATH] [--lan] [--log] [--version]';
+  const flags = { port: 0, dir: '', lan: false, log: false, version: false, autoStart: false };
+  const usage = 'usage: node server.js [--port N] [--dir PATH] [--lan] [--log] [--version] [--autoStart]';
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const eq = arg.indexOf('=');
@@ -65,6 +65,7 @@ function parseCliFlags(argv) {
     if (name === '--version') { flags.version = true; continue; }
     if (name === '--lan') { flags.lan = true; continue; }
     if (name === '--log') { flags.log = true; continue; }
+    if (name === '--autoStart') { flags.autoStart = true; continue; }
     if (name === '--port' || name === '--dir') {
       const value = inline === null ? argv[++i] : inline;
       if (value === undefined || value === '') {
@@ -106,6 +107,15 @@ if (CLI.log) {
   }
 }
 
+if (CLI.autoStart) {
+  try {
+    autostart.enable();
+  } catch (err) {
+    console.error('task-board: cannot enable autostart: ' + err.message);
+    process.exit(1);
+  }
+}
+
 const PORT_FROM_ENV = parsePort(process.env.PORT);
 const PORT_FROM_CLI = CLI.port;
 const PORT_LOCKED = PORT_FROM_ENV > 0 || PORT_FROM_CLI > 0;
@@ -134,7 +144,7 @@ const BASE_DIR = CLI.dir ? path.resolve(expandUser(CLI.dir)) : resolveBaseDir(US
 // The API has no password, so network exposure is an explicit opt-in from
 // the settings window. Off means loopback only.
 const LAN_ACCESS = USER_CONFIG.lanAccess === true || CLI.lan === true;
-let autoStartDesired = USER_CONFIG.autoStart === true;
+let autoStartDesired = USER_CONFIG.autoStart === true || CLI.autoStart === true;
 let autoStartError = '';
 let pickingFolder = false;
 

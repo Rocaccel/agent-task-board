@@ -10,7 +10,7 @@
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#installation)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
 
-**v0.40.0**
+**v0.45.4**
 
 [Features](#features) • [How it works](#how-it-works) • [Installation](#installation) • [Configuration](#configuration) • [Usage](#usage) • [Agent integration](#agent-integration) • [API](#api) • [Tests](#tests)
 
@@ -442,6 +442,13 @@ python test/reconnect.py   # reconnect after a server restart, port 3010
 The install path is set with the `SKILL_INSTALL_DIR` variable.
 
 The speed checks write timings to `test/speed.log` and compare the current run with the previous one: 50% or more slower than the last run — it fails.
+
+## Build
+
+The `scripts/build-release.ps1` script creates a release zip archive for the project. It copies the required files into `release/vX.Y.Z/` and `release/latest/`, then creates `release/X.Y.Z.zip`. Run it with:
+```bash
+powershell -File scripts/build-release.ps1
+```
 
 ## Troubleshooting
 

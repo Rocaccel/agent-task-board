@@ -46,6 +46,7 @@ node server.js --port 3000
 node server.js --dir D:\tasks
 node server.js --lan
 node server.js --log
+node server.js --autoStart
 ```
 
 | Флаг | Действие |
@@ -55,6 +56,7 @@ node server.js --log
 | `--dir ПУТЬ` | Каталог проектов, фиксирует настройку |
 | `--lan` | Слушать все интерфейсы |
 | `--log` | Писать лог в файл |
+| `--autoStart` | Запуск сервера при входе в Windows |
 
 Неизвестный флаг — ошибка и выход с кодом 1.
 
