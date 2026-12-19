@@ -13,15 +13,47 @@ function getKit() {
     kit = new UpdateKit({
       appName: APP_NAME,
       currentVersion: require('./package.json').version,
-      source: {
-        type: 'github',
-        owner: GITHUB_OWNER,
-        repo: GITHUB_REPO,
-      },
+      sources: [
+        { type: 'github', owner: GITHUB_OWNER, repo: GITHUB_REPO },
+      ],
     });
     return kit;
   } catch (err) {
     return null;
+  }
+}
+
+async function checkForUpdate() {
+  const updater = getKit();
+  if (!updater) {
+    return {
+      status: 'error',
+      message: 'Update module not available. Install with: npm install',
+    };
+  }
+
+  try {
+    const result = await updater.checkUpdate('blocking');
+    switch (result.kind) {
+      case 'available':
+        return {
+          status: 'update-available',
+          latest: result.latest,
+          url: result.releaseUrl,
+        };
+      case 'up-to-date':
+        return { status: 'up-to-date', message: 'You have the latest version.' };
+      default:
+        return {
+          status: 'error',
+          message: result.reason || 'Update check failed',
+        };
+    }
+  } catch (err) {
+    return {
+      status: 'error',
+      message: err.message || String(err),
+    };
   }
 }
 
@@ -64,4 +96,4 @@ async function checkAndApplyUpdate() {
   }
 }
 
-module.exports = { checkAndApplyUpdate, getKit };
+module.exports = { checkForUpdate, checkAndApplyUpdate, getKit };

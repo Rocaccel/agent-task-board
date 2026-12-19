@@ -1467,25 +1467,6 @@
     });
   }
 
-  function compareVersions(a, b) {
-    const parse = (v) => {
-      const clean = String(v).replace(/^v/i, '').trim();
-      const parts = clean.split('.').map((p) => {
-        const n = Number(p);
-        return Number.isInteger(n) ? n : 0;
-      });
-      while (parts.length < 3) parts.push(0);
-      return parts;
-    };
-    const pa = parse(a);
-    const pb = parse(b);
-    for (let i = 0; i < 3; i++) {
-      if (pa[i] < pb[i]) return -1;
-      if (pa[i] > pb[i]) return 1;
-    }
-    return 0;
-  }
-
   function renderAbout(currentVersion) {
     const body = $('#settings-body');
     body.innerHTML = `
@@ -1553,21 +1534,15 @@
         checkBtn.disabled = true;
         checkBtn.textContent = 'Checking...';
         checkStatusEl.textContent = '';
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 10000);
         try {
-          const res = await fetch('https://api.github.com/repos/Rocaccel/agent-task-board/releases/latest', {
-            signal: controller.signal,
-          });
-          clearTimeout(timer);
-          if (!res.ok) throw new Error(`GitHub API: ${res.status}`);
-          const data = await res.json();
-          const latestTag = data.tag_name || '';
-          const cmp = compareVersions(currentVersion, latestTag);
-          if (cmp < 0) {
-            checkStatusEl.innerHTML = `New version <a href="${data.html_url || 'https://github.com/Rocaccel/agent-task-board/releases'}" target="_blank" rel="noopener">${esc(latestTag)}</a> available.`;
+          const result = await api('/api/update/check', {}, 'cannot check for updates');
+          if (result.status === 'update-available') {
+            const href = result.url || 'https://github.com/Rocaccel/agent-task-board/releases';
+            checkStatusEl.innerHTML = `New version <a href="${esc(href)}" target="_blank" rel="noopener">${esc(result.latest)}</a> available.`;
+          } else if (result.status === 'up-to-date') {
+            checkStatusEl.textContent = result.message;
           } else {
-            checkStatusEl.textContent = 'You have the latest version.';
+            checkStatusEl.textContent = 'Could not check for updates: ' + (result.message || 'network error');
           }
         } catch (err) {
           checkStatusEl.textContent = 'Could not check for updates: ' + (err.message || 'network error');

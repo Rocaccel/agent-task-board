@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.45.4] - 2026-12-19
+
+### Fixed
+
+- The "Check for updates" button in About no longer fails with "Failed to fetch". The page CSP blocks browser calls to api.github.com, so the check now runs on the server through update-kit via `GET /api/update/check`, and the button shows the release link from that response.
+- The update kit now gets an explicit GitHub release source. The old `source` key was ignored by update-kit, so it probed the npm package `agent-task-board`, which does not exist, and every check ended with "All version sources failed".
+
 ## [0.45.3] - 2026-12-19
 
 ### Fixed

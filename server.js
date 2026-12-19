@@ -19,7 +19,7 @@ const picker = require('./picker');
 const shortcut = require('./shortcut');
 const update = require('./update');
 
-const VERSION = '0.45.3';
+const VERSION = '0.45.4';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -1087,6 +1087,13 @@ const server = http.createServer(async (req, res) => {
       // A client that never finishes reading must not keep the old process up.
       setTimeout(() => process.exit(0), 1000).unref();
       return;
+    }
+
+    // Update check: report the latest release without applying it
+    if (url.pathname === '/api/update/check') {
+      if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
+      const result = await update.checkForUpdate();
+      return sendJson(res, 200, result);
     }
 
     // Update: check and apply self-update via update-kit

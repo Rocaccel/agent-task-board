@@ -700,6 +700,11 @@ check('about settings tab exists and has required elements', () => {
   eq(app.includes('about-update-btn'), true, 'about update button missing');
   eq(app.includes('/api/update'), true, 'update endpoint call missing');
   eq(app.includes('about-check-updates'), true, 'about check updates button missing');
+  eq(app.includes('/api/update/check'), true, 'check endpoint call missing');
+  eq(app.includes('api.github.com'), false, 'client must not call GitHub directly');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  eq(server.includes("url.pathname === '/api/update/check'"), true, 'check route missing');
+  eq(server.includes('update.checkForUpdate()'), true, 'check route must call update.checkForUpdate');
   eq(app.includes('https://github.com/Rocaccel/agent-task-board'), true, 'GitHub repo URL missing');
   eq(app.includes('about-check-status'), true, 'check updates status element missing');
 });
@@ -716,6 +721,66 @@ check('about tab markup stays outside the Update button handler', () => {
   const updateLine = app.indexOf("updateBtn.textContent = 'Update';");
   eq(checkLine > updateLine, true, 'check handler must follow the Update handler');
   eq(body.split('<div class="setting-row">').length - 1, 4, 'About should hold Version, Repository, Update and Check rows');
+});
+
+check('update check reports the latest version without applying it', async () => {
+  const kitPath = require.resolve('update-kit');
+  const updatePath = require.resolve('../update.js');
+  const origKit = require.cache[kitPath];
+  const origUpdate = require.cache[updatePath];
+  let next = { kind: 'up-to-date', current: '1.2.3' };
+  let seenConfig = null;
+  require.cache[kitPath] = {
+    id: kitPath,
+    filename: kitPath,
+    loaded: true,
+    exports: {
+      UpdateKit: class {
+        constructor(cfg) {
+          seenConfig = cfg;
+        }
+        async checkUpdate() {
+          if (next instanceof Error) throw next;
+          return next;
+        }
+      },
+    },
+  };
+  delete require.cache[updatePath];
+  const upd = require('../update.js');
+  try {
+    let r = await upd.checkForUpdate();
+    eq(seenConfig.sources[0].type, 'github', 'kit must use the GitHub source');
+    eq(seenConfig.sources[0].repo, 'agent-task-board', 'kit must point at this repository');
+    eq(r.status, 'up-to-date', 'up-to-date mapping');
+    eq(r.message, 'You have the latest version.', 'up-to-date message');
+
+    next = {
+      kind: 'available',
+      current: '1.0.0',
+      latest: '9.9.9',
+      releaseUrl: 'https://github.com/Rocaccel/agent-task-board/releases/tag/v9.9.9',
+    };
+    r = await upd.checkForUpdate();
+    eq(r.status, 'update-available', 'update-available mapping');
+    eq(r.latest, '9.9.9', 'latest version passed through');
+    eq(r.url, 'https://github.com/Rocaccel/agent-task-board/releases/tag/v9.9.9', 'release url passed through');
+
+    next = { kind: 'unknown', reason: 'no network' };
+    r = await upd.checkForUpdate();
+    eq(r.status, 'error', 'unknown mapping');
+    eq(r.message, 'no network', 'unknown reason message');
+
+    next = new Error('net down');
+    r = await upd.checkForUpdate();
+    eq(r.status, 'error', 'thrown error mapping');
+    eq(r.message, 'net down', 'thrown error message');
+  } finally {
+    if (origKit) require.cache[kitPath] = origKit;
+    else delete require.cache[kitPath];
+    if (origUpdate) require.cache[updatePath] = origUpdate;
+    else delete require.cache[updatePath];
+  }
 });
 
 check('search replaces the stats chips', () => {
