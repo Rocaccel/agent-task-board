@@ -60,6 +60,7 @@
     { id: 'theme', label: 'Theme' },
     { id: 'lan', label: 'Lan' },
     { id: 'system', label: 'System' },
+    { id: 'about', label: 'About' },
   ];
   const THEMES = {
     dark: { label: 'Dark', vars: { '--bg': '#0f1115', '--panel': '#171a21', '--card': '#1e222b', '--card-hover': '#232833', '--border': '#2a2f3a', '--text': '#e6e9ef', '--muted': '#8b93a3', '--accent': '#4f8cff' } },
@@ -1293,6 +1294,8 @@
       if (settingsView) renderSettingsLan(settingsView.lanAccess, settingsView.lanUrls, settingsView.pin);
     } else if (tab === 'system') {
       if (settingsView) renderSettingsSystem(settingsView.port, settingsView.savedPort, settingsView.portFromEnv, settingsView.portLocked);
+    } else if (tab === 'about') {
+      if (settingsView) renderAbout(settingsView.version);
     }
   }
 
@@ -1462,6 +1465,81 @@
         clearLogsBtn.disabled = false;
       }
     });
+  }
+
+  function compareVersions(a, b) {
+    const parse = (v) => {
+      const clean = String(v).replace(/^v/i, '').trim();
+      const parts = clean.split('.').map((p) => {
+        const n = Number(p);
+        return Number.isInteger(n) ? n : 0;
+      });
+      while (parts.length < 3) parts.push(0);
+      return parts;
+    };
+    const pa = parse(a);
+    const pb = parse(b);
+    for (let i = 0; i < 3; i++) {
+      if (pa[i] < pb[i]) return -1;
+      if (pa[i] > pb[i]) return 1;
+    }
+    return 0;
+  }
+
+  function renderAbout(currentVersion) {
+    const body = $('#settings-body');
+    body.innerHTML = `
+      <h3>About</h3>
+      <div class="setting-row">
+        <label>Version</label>
+        <div class="setting-inline">
+          <span class="chip done">Task Board v${esc(currentVersion)}</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label>Repository</label>
+        <div class="setting-inline">
+          <a id="about-repo-link" href="https://github.com/Rocaccel/agent-task-board" target="_blank" rel="noopener">github.com/Rocaccel/agent-task-board</a>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label>Update</label>
+        <button id="about-update-btn" type="button">Update</button>
+        <p id="about-update-status" class="hint"></p>
+      </div>
+    `;
+    const updateBtn = $('#about-update-btn');
+    const statusEl = $('#about-update-status');
+    if (updateBtn) {
+      updateBtn.addEventListener('click', async () => {
+        updateBtn.disabled = true;
+        updateBtn.textContent = 'Checking...';
+        statusEl.textContent = '';
+        try {
+          const result = await api('/api/update', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+          }, 'cannot check for updates');
+          if (result.status === 'updated') {
+            statusEl.textContent = result.message;
+            notice(result.message, false, true);
+          } else if (result.status === 'up-to-date') {
+            statusEl.textContent = result.message;
+            notice(result.message, false, true);
+          } else {
+            statusEl.textContent = result.message || 'Update check failed';
+            notice(result.message || 'Update check failed', true, true);
+          }
+        } catch (err) {
+          statusEl.textContent = err.message || 'Update check failed';
+          notice(err.message || 'Update check failed', true, true);
+        } finally {
+          updateBtn.disabled = false;
+          updateBtn.textContent = 'Update';
+        }
+      });
+    }
   }
 
   function autoStartState(autoStart, active, detail, error) {

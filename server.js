@@ -17,8 +17,9 @@ const filelog = require('./log');
 const autostart = require('./autostart');
 const picker = require('./picker');
 const shortcut = require('./shortcut');
+const update = require('./update');
 
-const VERSION = '0.44.0';
+const VERSION = '0.45.0';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -1086,6 +1087,18 @@ const server = http.createServer(async (req, res) => {
       // A client that never finishes reading must not keep the old process up.
       setTimeout(() => process.exit(0), 1000).unref();
       return;
+    }
+
+    // Update: check and apply self-update via update-kit
+    if (url.pathname === '/api/update') {
+      if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
+      assertMutationRequest(req);
+      if (!isLoopbackRequest(req)) {
+        throw new HttpError(403, 'update is available only on the local machine');
+      }
+      await readJsonBody(req);
+      const result = await update.checkAndApplyUpdate();
+      return sendJson(res, 200, result);
     }
 
     if (url.pathname === '/api/pick-folder') {

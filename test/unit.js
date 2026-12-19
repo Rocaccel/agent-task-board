@@ -673,6 +673,27 @@ check('state reports the app, the footer shows the version and the base dir is p
   eq(css.includes('.settings-footer-version'), true, 'footer version style missing');
 });
 
+check('compareVersions helper compares dotted versions', () => {
+  const lib = require('../lib');
+  eq(lib.compareVersions('1.0.0', '1.0.0'), 0, 'equal versions');
+  eq(lib.compareVersions('1.0.0', '1.0.1'), -1, 'older version');
+  eq(lib.compareVersions('1.0.1', '1.0.0'), 1, 'newer version');
+  eq(lib.compareVersions('1.0.0', 'v1.0.0'), 0, 'v-prefix ignored');
+  eq(lib.compareVersions('1.0', '1.0.0'), 0, 'missing patch treated as 0');
+  eq(lib.compareVersions('1.0.0', '1.0.0-alpha'), 0, 'non-numeric suffix treated as 0');
+});
+
+check('about settings tab exists and has required elements', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  eq(app.includes("{ id: 'about', label: 'About' }"), true, 'about tab missing in SETTINGS_TABS');
+  eq(app.includes('renderAbout'), true, 'renderAbout function missing');
+  eq(app.includes('settings-tab-') && app.includes('t.id'), true, 'settings tab id template missing');
+  eq(app.includes('about-repo-link'), true, 'about repo link missing');
+  eq(app.includes('about-update-btn'), true, 'about update button missing');
+  eq(app.includes('/api/update'), true, 'update endpoint call missing');
+  eq(app.includes('https://github.com/Rocaccel/agent-task-board'), true, 'GitHub repo URL missing');
+});
+
 check('search replaces the stats chips', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
