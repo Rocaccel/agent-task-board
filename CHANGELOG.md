@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.45.7] - 2026-12-19
+
+### Fixed
+
+- Кнопка «Restart server» при нажатии выдавала «ReferenceError: absDir is not defined» и перезапуск не срабатывал. В `POST /api/config` переменная `absDir` не была объявлена — вместо вычисленного `dir` использовалась несуществующая переменная, из-за чего сохранение настроек и перезапуск падали. Исправлено: `absDir` вычисляется из `dir` через `path.resolve(expandUser(...))` (`server.js`).
+
 ## [0.45.6] - 2026-12-19
 
 ### Fixed
@@ -14,12 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `--no-browser` flag on `node bin/cli.js` starts the server without opening the board in the default browser (`bin/cli.js`, `README.md`).
-
-## [Unreleased]
-
-### Fixed
-
-- Кнопка «Restart server» при нажатии выдавала «ReferenceError: absDir is not defined» и перезапуск не срабатывал. В `POST /api/config` переменная `absDir` не была объявлена — вместо вычисленного `dir` использовалась несуществующая переменная, из-за чего сохранение настроек и перезапуск падали. Исправлено: `absDir` вычисляется из `dir` через `path.resolve(expandUser(...))` (`server.js`).
 
 ## [0.45.4] - 2026-12-19
 
@@ -388,7 +390,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.29.1...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.45.6...HEAD
+[0.45.7]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.45.7
+[0.45.6]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.45.6
+[0.45.4]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.45.4
+[0.45.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.45.3
+[0.45.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.45.2
+[0.45.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.45.1
+[0.45.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.45.0
+[0.44.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.44.0
+[0.43.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.43.0
+[0.42.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.42.0
+[0.41.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.41.0
+[0.40.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.40.0
+[0.39.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.39.0
+[0.36.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.36.0
+[0.35.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.35.0
+[0.34.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.34.0
+[0.33.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.33.0
+[0.32.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.32.0
+[0.31.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.31.0
+[0.30.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.30.0
 [0.29.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.29.1
 [0.29.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.29.0
 [0.28.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.28.3
@@ -403,7 +425,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.24.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.24.0
 [0.23.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.23.1
 [0.23.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.23.0
-[0.23.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.23.0
 [0.20.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.20.0
 [0.19.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.19.0
 [0.18.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.18.1
@@ -415,9 +436,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.14.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.14.1
 [0.14.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.14.0
 [0.13.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.13.0
-[0.12.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.12.0
-[0.11.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.11.0
-[0.10.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.10.0
 [0.12.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.12.0
 [0.11.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.11.0
 [0.10.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.10.0
