@@ -7,7 +7,7 @@
 
 | № | Файл | Строка | Проблема | Правка | Приоритет |
 |---|------|--------|---------|--------|-----------|
-| 1 | README.md | ~13 | Версия не указана в заголовке; последняя версия 0.45.4 (CHANGELOG [0.45.4 - 2026-12-19], server.js `VERSION = '0.45.4'`, package.json `version: 0.45.4`) | Добавить строку `# @rocaccel/agent-task-board v0.45.4` в начало файла | P2 |
+| 1 | README.md | ~13 | Версия не указана в заголовке; последняя версия 0.45.4 (CHANGELOG [0.45.4 - 2026-12-19], server.js `VERSION = '0.45.4'`, package.json `version: 0.45.6`) | Добавить строку `# @rocaccel/agent-task-board v0.45.6` в начало файла | P2 |
 | 2 | AGENTS.md | — | Файла нет вообще; git-workflow.md требует его и папки `docs/agents/` | Создать `AGENTS.md` в корне проекта (проgressive disclosure) и создать папку `docs/agents/` с инструкциями | P1 |
 | 3 | docs/configuration.md | — | Список флагов не включает `--autoStart`... | Добавить строку `--autoStart → Запуск сервера при входе в Windows` в таблицу флаги | P2 |
 | 4 | docs/git-workflow.md | — | Утверждает, что инструкции агента находятся в `AGENTS.md` и `docs/agents/` — папки не существуют | Переписать ссылки на root `AGENTS.md` и создать `docs/agents/` | P1 |

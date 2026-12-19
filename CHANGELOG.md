@@ -5,11 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.45.6] - 2026-12-19
 
 ### Fixed
 
 - `update.js` now included in npm package files. Previously installing via `npm install github:Rocaccel/agent-task-board` failed with `Cannot find module './update'` because `update.js` was missing from the `files` array in `package.json`.
+
+### Added
+
+- `--no-browser` flag on `node bin/cli.js` starts the server without opening the board in the default browser (`bin/cli.js`, `README.md`).
+
+## [Unreleased]
 
 ## [0.45.4] - 2026-12-19
 
