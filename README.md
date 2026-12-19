@@ -176,6 +176,7 @@ node server.js [--port N] [--dir PATH] [--lan] [--log] [--version]
 - `--dir PATH` — projects directory.
 - `--lan` — allow local network access.
 - `--log` — write server addresses and errors to log files.
+- `--no-browser` — do not open the board in the default browser on start.
 - `--version` — print the version and exit.
 
 Port precedence: `--port` > `PORT` > `config.json` > 3000.

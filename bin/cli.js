@@ -12,15 +12,20 @@ const args = process.argv.slice(2);
 
 // Extract port if provided
 let port = 3000;
+let noBrowser = false;
+const forwarded = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a === '--port') { port = Number(args[++i]) || 3000; }
+  if (a === '--no-browser') { noBrowser = true; continue; }
+  if (a === '--port') { port = Number(args[++i]) || 3000; forwarded.push(a); continue; }
   else if (a.startsWith('--port=')) { port = Number(a.slice(7)) || 3000; }
+  forwarded.push(a);
 }
 const url = `http://localhost:${port}/`;
 
-// Spawn server process, forwarding arguments
-const child = spawn(process.execPath, [serverPath, ...args], { stdio: 'inherit' });
+// Spawn server process, forwarding arguments (without --no-browser,
+// which server.js does not understand)
+const child = spawn(process.execPath, [serverPath, ...forwarded], { stdio: 'inherit' });
 
 child.on('error', (err) => {
   console.error('task-board: cannot start server:', err.message);
@@ -33,6 +38,7 @@ child.on('exit', (code) => {
 });
 
 setTimeout(() => {
+  if (noBrowser) return;
   opened = true;
   let cmd, shellArgs;
   if (process.platform === 'win32') {
