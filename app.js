@@ -60,6 +60,7 @@
     { id: 'theme', label: 'Theme' },
     { id: 'lan', label: 'Lan' },
     { id: 'system', label: 'System' },
+    { id: 'about', label: 'About' },
   ];
   const THEMES = {
     dark: { label: 'Dark', vars: { '--bg': '#0f1115', '--panel': '#171a21', '--card': '#1e222b', '--card-hover': '#232833', '--border': '#2a2f3a', '--text': '#e6e9ef', '--muted': '#8b93a3', '--accent': '#4f8cff' } },
@@ -1293,6 +1294,8 @@
       if (settingsView) renderSettingsLan(settingsView.lanAccess, settingsView.lanUrls, settingsView.pin);
     } else if (tab === 'system') {
       if (settingsView) renderSettingsSystem(settingsView.port, settingsView.savedPort, settingsView.portFromEnv, settingsView.portLocked);
+    } else if (tab === 'about') {
+      if (settingsView) renderAbout(settingsView.version);
     }
   }
 
@@ -1462,6 +1465,80 @@
         clearLogsBtn.disabled = false;
       }
     });
+  }
+
+  function compareVersions(a, b) {
+    const parse = (v) => {
+      const clean = String(v).replace(/^v/i, '').trim();
+      const parts = clean.split('.').map((p) => {
+        const n = Number(p);
+        return Number.isInteger(n) ? n : 0;
+      });
+      while (parts.length < 3) parts.push(0);
+      return parts;
+    };
+    const pa = parse(a);
+    const pb = parse(b);
+    for (let i = 0; i < 3; i++) {
+      if (pa[i] < pb[i]) return -1;
+      if (pa[i] > pb[i]) return 1;
+    }
+    return 0;
+  }
+
+  function renderAbout(currentVersion) {
+    const body = $('#settings-body');
+    body.innerHTML = `
+      <h3>About</h3>
+      <div class="setting-row">
+        <label>Version</label>
+        <div class="setting-inline">
+          <span class="chip done">Task Board v${esc(currentVersion)}</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label>Repository</label>
+        <div class="setting-inline">
+          <a id="about-repo-link" href="https://github.com/Rocaccel/agent-task-board" target="_blank" rel="noopener">github.com/Rocaccel/agent-task-board</a>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label>Check for updates</label>
+        <button id="about-check-updates" type="button">Check for updates</button>
+        <p id="about-update-status" class="hint"></p>
+      </div>
+    `;
+    const checkBtn = $('#about-check-updates');
+    const statusEl = $('#about-update-status');
+    if (checkBtn) {
+      checkBtn.addEventListener('click', async () => {
+        checkBtn.disabled = true;
+        checkBtn.textContent = 'Checking...';
+        statusEl.textContent = '';
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10000);
+        try {
+          const res = await fetch('https://api.github.com/repos/Rocaccel/agent-task-board/releases/latest', {
+            signal: controller.signal,
+          });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error(`GitHub API: ${res.status}`);
+          const data = await res.json();
+          const latestTag = data.tag_name || '';
+          const cmp = compareVersions(currentVersion, latestTag);
+          if (cmp < 0) {
+            statusEl.innerHTML = `New version <a href="${data.html_url || 'https://github.com/Rocaccel/agent-task-board/releases'}" target="_blank" rel="noopener">${esc(latestTag)}</a> available.`;
+          } else {
+            statusEl.textContent = 'You have the latest version.';
+          }
+        } catch (err) {
+          statusEl.textContent = 'Could not check for updates: ' + (err.message || 'network error');
+        } finally {
+          checkBtn.disabled = false;
+          checkBtn.textContent = 'Check for updates';
+        }
+      });
+    }
   }
 
   function autoStartState(autoStart, active, detail, error) {

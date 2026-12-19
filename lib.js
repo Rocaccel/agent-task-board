@@ -387,11 +387,30 @@ function applyAction(doc, body) {
   }
 }
 
+function compareVersions(a, b) {
+  const parse = (v) => {
+    const clean = String(v).replace(/^v/i, '').trim();
+    const parts = clean.split('.').map((p) => {
+      const n = Number(p);
+      return Number.isInteger(n) ? n : 0;
+    });
+    while (parts.length < 3) parts.push(0);
+    return parts;
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] < pb[i]) return -1;
+    if (pa[i] > pb[i]) return 1;
+  }
+  return 0;
+}
+
 module.exports = {
   HttpError, FILE_NAMES, CANONICAL_SECTIONS, TASK_RE,
   parseTodo, tasksOf, taskText, plainTask, extractTags,
   findSection, PRIO_RE, prioRank, cyclePrio, sortSectionByPriority,
   addSection, insertLineFor, serialize, revOf, buildBoard, readTodo, readBoard,
   todoPath, requireInt, requireSection, requireSectionName, requireTask,
-  applyAction, writeAtomic, mutate,
+  applyAction, writeAtomic, mutate, compareVersions,
 };

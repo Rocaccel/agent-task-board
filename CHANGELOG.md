@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-19
+
+### Added
+
+- Added "About" section in the Settings window with a link to the GitHub repository and a button to check for new server versions.
+
 ## [0.44.0] - 2026-12-19
 
 ### Added
