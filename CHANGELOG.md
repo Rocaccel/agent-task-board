@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Смена пина не применялась без рестарта: `currentPin` пересчитывался только при старте сервера, после `POST /api/config` старый пин оставался в памяти. Теперь `currentPin` обновляется сразу после успешной записи в `config.json`, пин применяется сразу (`server.js`).
+
 ## [0.47.3] - 2026-12-20
 
 ### Fixed

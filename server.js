@@ -17,7 +17,7 @@ const filelog = require('./log');
 const shortcut = require('./shortcut');
 const update = require('./update');
 
-const VERSION = '0.47.4';
+const VERSION = '0.47.5';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -991,6 +991,7 @@ const server = http.createServer(async (req, res) => {
         if (body.lanAccess !== undefined) patch.lanAccess = lanAccess;
         if (body.pin !== undefined) patch.pin = pin;
         await saveUserConfig(patch);
+        if (body.pin !== undefined) currentPin = pin;
         const restartRequired = absDir !== BASE_DIR || lanAccess !== LAN_ACCESS ||
           (port !== PORT && !PORT_LOCKED);
         return sendJson(res, 200, {
