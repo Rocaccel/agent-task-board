@@ -10,7 +10,7 @@
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#installation)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
 
-**v0.46.0**
+**v0.46.1**
 
 [Features](#features) • [How it works](#how-it-works) • [Installation](#installation) • [Configuration](#configuration) • [Usage](#usage) • [Agent integration](#agent-integration) • [API](#api) • [Tests](#tests)
 

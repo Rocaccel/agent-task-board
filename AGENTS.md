@@ -23,6 +23,10 @@
 
 Full agent instructions, including priority handling, rules and configuration, are in `docs/agents/agents.md`.
 
+### Documentation
+
+- `README.ru.md` — источник правды. Правки вносить в него, `README.md` синхронизировать из него.
+
 ### Configuration
 
 - `project` — name of the project (default `global`).
@@ -39,4 +43,4 @@ Requires Python 3 for the script and Node.js 18+ for the server and browser.
 
 ### Version
 
-0.46.0 (as of 2026-12-19)
+0.46.1 (as of 2026-12-20)
