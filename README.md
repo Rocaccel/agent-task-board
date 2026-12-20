@@ -160,9 +160,8 @@ $env:TODO_BASE_DIR = 'C:\some\other\path'
 node server.js
 ```
 
-Or set it in the board settings: **⚙ → Board settings → Projects directory → Save**, then press **Restart server** in the same dialog.
-The 📁 button next to the field opens the system folder picker.
-The port is set next to it, on the **System** tab. Changes from the UI are written to `%USERPROFILE%\.task-board\config.json`. A sample of this kind ships in the repository as `config.example.json`. CLI flags and environment variables take precedence over the settings file.
+The current directory is shown read-only in **⚙ → Board settings → Projects directory**. To change it, set `baseDir` in `%USERPROFILE%\.task-board\config.json`, then press **Restart server** in the same dialog.
+The port is set on the **System** tab. Changes from the UI are written to `%USERPROFILE%\.task-board\config.json`. A sample of this kind ships in the repository as `config.example.json`. CLI flags and environment variables take precedence over the settings file.
 
 The `global` project is created automatically and cannot be deleted.
 

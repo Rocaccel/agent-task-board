@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.46.6] - 2026-12-20
+
+### Removed
+
+- Из окна настроек убрана возможность задавать каталог проектов: вместо поля ввода и кнопки 📁 выводится текущий каталог только для чтения, менять его можно через `--dir`, `TODO_BASE_DIR` или `config.json` (`app.js`).
+
 ## [0.46.5] - 2026-12-20
 
 ### Fixed
@@ -432,7 +438,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.46.5...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.46.6...HEAD
+[0.46.6]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.6
 [0.46.5]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.5
 [0.46.4]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.4
 [0.46.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.3

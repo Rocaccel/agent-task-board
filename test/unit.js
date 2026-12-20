@@ -634,7 +634,9 @@ check('folder picker and desktop shortcut are wired with local-only guards', () 
   eq(server.includes("url.pathname === '/api/desktop-shortcut'"), true, 'shortcut route missing');
   eq(server.includes('desktop shortcut is available only on the local machine'), true,
     'shortcut must be local only');
-  eq(app.includes("fetch('/api/pick-folder')"), true, 'browse button must call the picker');
+  eq(app.includes("fetch('/api/pick-folder')"), false, 'picker must not be called from settings');
+  eq(app.includes('id="base-dir"'), false, 'projects directory must be read-only');
+  eq(app.includes('<code>${esc(baseDir)}</code>'), true, 'current directory must be rendered');
   eq(app.includes('settings-desktop-shortcut'), true, 'shortcut button missing');
   eq(app.includes('webkitdirectory'), false, 'the browser folder hack must be gone');
 });

@@ -122,6 +122,8 @@ $env:TODO_BASE_DIR = 'C:\some\other\path'
 node server.js
 ```
 
+Текущий каталог показывается в **⚙ → Board settings → Projects directory** только для чтения. Чтобы изменить его, задайте `baseDir` в `%USERPROFILE%\.task-board\config.json` и нажмите **Restart server** в том же окне.
+
 ### Файл с настройками
 
 Все настройки хранятся в файле `%USERPROFILE%\.task-board\config.json`. Пример вида лежит в репозитории как `config.example.json`. 

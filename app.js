@@ -1201,8 +1201,7 @@
   // Read the settings of the open tab. Fields that are not in the DOM keep
   // their loaded values, so saving from one tab never resets another tab.
   function collectSettings() {
-    const input = $('#base-dir');
-    const dir = input ? input.value.trim() : (settingsView ? settingsView.baseDir : '');
+    const dir = settingsView ? settingsView.baseDir : '';
     if (!dir) return { error: 'Directory path required' };
     const payload = { baseDir: dir };
     const lanInput = $('#lan-access');
@@ -1574,12 +1573,9 @@
     body.innerHTML = `
       <h3>General</h3>
       <div class="setting-row">
-        <label for="base-dir">Projects directory</label>
-        <div class="path-input-row">
-          <input id="base-dir" type="text" value="${esc(baseDir)}" spellcheck="false" autocomplete="off">
-          <button id="browse-dir" type="button" class="ghost" title="Choose folder">📁</button>
-        </div>
-        <p class="hint">Changes require server restart to take effect. Environment variable <code>TODO_BASE_DIR</code> overrides this setting.</p>
+        <label>Projects directory</label>
+        <p><code>${esc(baseDir)}</code></p>
+        <p class="hint">Read-only here. Change it with <code>--dir</code>, <code>TODO_BASE_DIR</code> or <code>config.json</code>, then restart the server.</p>
       </div>
       <div class="setting-row">
         <label>Desktop shortcut</label>
@@ -1588,28 +1584,6 @@
       </div>
       <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
     `;
-    const input = $('#base-dir');
-    const browseBtn = $('#browse-dir');
-
-    browseBtn.addEventListener('click', async () => {
-      browseBtn.disabled = true;
-      try {
-        const res = await fetch('/api/pick-folder');
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'folder picker failed');
-        }
-        if (data.path) {
-          input.value = data.path;
-          input.focus();
-        }
-      } catch (err) {
-        showSettingsError(err.message);
-      } finally {
-        browseBtn.disabled = false;
-      }
-    });
-
     const shortcutBtn = $('#settings-desktop-shortcut');
     shortcutBtn.addEventListener('click', async () => {
       shortcutBtn.disabled = true;
