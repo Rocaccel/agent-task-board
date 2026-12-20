@@ -17,7 +17,7 @@ const filelog = require('./log');
 const shortcut = require('./shortcut');
 const update = require('./update');
 
-const VERSION = '0.47.0';
+const VERSION = '0.47.1';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -966,6 +966,13 @@ const server = http.createServer(async (req, res) => {
         const dir = typeof body.baseDir === 'string' ? body.baseDir.trim() : '';
         if (!dir) throw new HttpError(400, 'baseDir required');
         const absDir = path.resolve(expandUser(dir));
+        let dirStat;
+        try {
+          dirStat = await fs.promises.stat(absDir);
+        } catch {
+          throw new HttpError(400, 'baseDir not found');
+        }
+        if (!dirStat.isDirectory()) throw new HttpError(400, 'baseDir is not a directory');
         let lanAccess = LAN_ACCESS;
         if (body.lanAccess !== undefined) {
           if (typeof body.lanAccess !== 'boolean') {
