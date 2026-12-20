@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.46.2] - 2026-12-20
+
+### Changed
+
+- CI гоняет тесты только на `ubuntu-latest`: матрица из трёх ОС (`ubuntu`, `windows`, `macos`) убрана, набор тестов не менялся (`.github/workflows/ci.yml`).
+
 ## [0.46.1] - 2026-12-20
 
 ### Changed
@@ -402,7 +408,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.46.1...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.46.2...HEAD
+[0.46.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.2
 [0.46.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.1
 [0.46.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.0
 [0.45.7]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.45.7
