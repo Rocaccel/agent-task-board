@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.2] - 2026-12-20
+
+### Fixed
+
+- `POST /api/config` не сохранял настройки: `saveUserConfig` не вызывался, `pin`/`baseDir`/`lanAccess` не записывались в `config.json`, смена пина не работала. Теперь после валидации вызывается `saveUserConfig` с переданными полями (`server.js`).
+
 ## [0.47.1] - 2026-12-20
 
 ### Fixed
@@ -456,7 +462,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.47.1...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.47.2...HEAD
+[0.47.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.2
 [0.47.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.1
 [0.47.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.0
 [0.46.7]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.7

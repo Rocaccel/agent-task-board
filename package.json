@@ -1,6 +1,6 @@
 {
   "name": "@rocaccel/agent-task-board",
-  "version": "0.47.1",
+  "version": "0.47.2",
   "description": "A browser kanban board on top of a plain TODO.md. Zero runtime dependencies.",
   "license": "0BSD",
   "repository": "https://github.com/Rocaccel/agent-task-board.git",
