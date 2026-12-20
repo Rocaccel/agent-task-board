@@ -17,7 +17,7 @@ const filelog = require('./log');
 const shortcut = require('./shortcut');
 const update = require('./update');
 
-const VERSION = '0.47.2';
+const VERSION = '0.47.3';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
