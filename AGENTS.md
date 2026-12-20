@@ -35,7 +35,7 @@ Full agent instructions, including priority handling, rules and configuration, a
 
 ### Compatibility
 
-Requires Python 3 for the script and Node.js 18+ for the server and browser.
+Requires Python 3 for the script and Node.js 22+ for the server and browser.
 
 ### License
 

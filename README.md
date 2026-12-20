@@ -6,7 +6,7 @@
 
 *A browser kanban board on top of a plain `TODO.md`. Tasks live in files, and updates reach the browser without a reload.*
 
-[![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#installation)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
 
@@ -91,7 +91,7 @@ git config --global credential.helper store
 
 ### Requirements
 
-- Node.js 18 or newer.
+- Node.js 22 or newer.
 - Git.
 - Python 3, Playwright and Edge or Chromium — for tests only.
 

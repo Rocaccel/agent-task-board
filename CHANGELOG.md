@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `POST /api/config` не сохранял настройки: `saveUserConfig` не вызывался, `pin`/`baseDir`/`lanAccess` не записывались в `config.json`, смена пина не работала. Теперь после валидации вызывается `saveUserConfig` с переданными полями (`server.js`).
 
+## [0.47.4] - 2026-12-20
+
+### Fixed
+
+- Updated Node.js requirement from 18 (EOL) to 22 and Python from 3.x to 3.11 in CI and documentation.
+
 ## [0.47.2] - 2026-12-20
 
 ### Fixed

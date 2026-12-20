@@ -2,10 +2,10 @@
 
 ## Требования
 
-Node.js 18 или новше. Других зависимостей нет: `package.json` отсутствует, `npm install` не нужен.
+Node.js 22 или новше. Других зависимостей нет: `package.json` отсутствует, `npm install` не нужен.
 
 ```bash
-node --version    # v18.0.0 или выше
+node --version    # v22.0.0 или выше
 ```
 
 Модули — CommonJS (`require`), не ESM.

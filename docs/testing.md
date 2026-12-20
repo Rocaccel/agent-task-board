@@ -42,7 +42,7 @@ python test/e2e.py         # интерфейс через Playwright, порт 
 
 ## Требования
 
-- Python 3 и Node 18+ в `PATH`.
+- Python 3 и Node 22+ в `PATH`.
 - Для `e2e.py` и `reconnect.py` — Playwright и браузер Edge или Chromium.
 - `skill.py` сверяет установленную копию скилла с репозиторием; без установки эта проверка пропускается. Путь задаётся `SKILL_INSTALL_DIR`.
 
