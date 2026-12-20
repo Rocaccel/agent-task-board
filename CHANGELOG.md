@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.46.4] - 2026-12-20
+
+### Fixed
+
+- В README убраны нерабочие инструкции: команда запуска после клонирования `node start` заменена на `npm start`, удалена заметка про `prepare`-скрипт, которого нет в `package.json`, упоминания удалённого `restart-server.bat` заменены на кнопку **Restart server** (`README.ru.md`, `README.md`).
+
 ## [0.46.3] - 2026-12-20
 
 ### Fixed
@@ -14,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Авторелиз падал на всех тегах с `cp: cannot stat 'autostart.js'` — файла нет в репозитории. Из шага сборки убран `autostart.js`, в архив добавлены `bin/`, `package.json` и `update.js`, чтобы распакованный архив запускался и ставился через `npm install -g .` (`.github/workflows/release.yml`).
 - Не существующий `autostart.js` убран из `files` в `package.json` и из `.npmignore`.
 - Проверка секции `CHANGELOG` перед публикацией экранирует точки в теге: раньше тег подставлялся в regex как есть и формально мог совпасть с чужой секцией (`.github/workflows/release.yml`).
+
+### Removed
+
+- `restart-server.bat` вызывал несуществующий `start-server.vbs` и не работал. Файл удалён.
 
 ## [0.46.2] - 2026-12-20
 
@@ -416,7 +426,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.46.3...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.46.4...HEAD
+[0.46.4]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.4
 [0.46.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.3
 [0.46.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.2
 [0.46.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.1

@@ -75,7 +75,7 @@ agent-task-board --version
 ```bash
 git clone https://github.com/Rocaccel/agent-task-board.git
 cd agent-task-board
-node start
+npm start
 ```
 
 ## Запуск
@@ -359,7 +359,7 @@ python test/reconnect.py   # переподключение после рест�
 ## Устранение неполадок
 
 - **Порт занят.** Задайте другой `PORT`.
-- **Доска не обновляется.** Запустите `restart-server.bat`.
+- **Доска не обновляется.** Нажмите **⚙ → Board settings → Restart server**.
 - **Ответ `409`.** Перезагрузите доску и повторите действие.
 - **Проект исчез.** Проверьте папку в `%USERPROFILE%\agent-task-board\`.
 - **Соединение не открывается.** Проверьте, что сервер слушает loopback.

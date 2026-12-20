@@ -82,7 +82,7 @@ git config --global credential.helper store
 # Then run npm install, it will prompt for username/token
 ```
 
-> **Note:** When installing from git, npm runs the `prepare` script. This may take a few seconds as it copies files and sets permissions.
+> **Note:** When installing from git, npm fetches the repository and lays out only the files listed in `package.json`.
 
 ### Requirements
 - Node.js 18 or newer
@@ -189,7 +189,6 @@ The **⚙ → Board settings → Restart server** button saves the open tab's se
 The board reconnects on its own.
 Use it after changing the tasks directory, the port or the access mode.
 When the port changes, the page opens the new address by itself.
-The `restart-server.bat` script does the same from the command line: it stops the old `node server.js` and starts a new one through `start-server.vbs`.
 
 The server version is shown at the bottom of the settings dialog: `Task Board v…`.
 
@@ -419,7 +418,7 @@ powershell -File scripts/build-release.ps1
 ## Troubleshooting
 
 - **Port is taken.** Set a different `PORT`.
-- **The board does not refresh.** Run `restart-server.bat`.
+- **The board does not refresh.** Press **⚙ → Board settings → Restart server**.
 - **Response `409`.** Reload the board and repeat the action.
 - **A project is gone.** Check the folder in `%USERPROFILE%\agent-task-board\`.
 - **The connection does not open.** Check that the server listens on loopback.
