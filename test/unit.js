@@ -549,6 +549,19 @@ check('a locked port is reported and never written back', () => {
   eq(app.includes("${portLocked ? 'disabled' : ''}"), true, 'locked port field must be disabled');
 });
 
+check('config POST reads port from body and saves it', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  eq(src.includes('let port = PORT;'), true, 'port must default to current port');
+  eq(src.includes('port = parsePort(body.port);'), true, 'port must come from body.port');
+  eq(src.includes("if (port === 0) throw new HttpError(400, 'port must be an integer from 1 to 65535');"),
+    true, 'invalid port must be rejected');
+  eq(src.includes('if (body.port !== undefined) configuredPort = port;'), true, 'configuredPort must track saved port');
+  eq(src.includes('patch.port = port;'), true, 'saved port must go into config');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  eq(app.includes('if (portInput && !portInput.disabled)') && app.includes('payload.port = port;'),
+    true, 'client must send port when input enabled');
+});
+
 check('base directory precedence is CLI, env, config, default', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   eq(src.includes('CLI.dir ? path.resolve(expandUser(CLI.dir)) : resolveBaseDir(USER_CONFIG)'),

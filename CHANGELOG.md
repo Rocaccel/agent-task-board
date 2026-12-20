@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Кнопка "Save" в окне настроек не закрывала окно и не сохраняла настройки: `POST /api/config` падал с `ReferenceError: port is not defined`, так как порт из тела запроса не извлекался. Теперь порт читается из `body.port`, валидируется (1–65535), записывается в `config.json`, а при успехе клиент закрывает модалку (`server.js`). (`test/unit.js`).
+
 ## [0.47.3] - 2026-12-20
 
 ### Fixed

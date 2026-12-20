@@ -990,8 +990,15 @@ const server = http.createServer(async (req, res) => {
         const patch = { baseDir: absDir };
         if (body.lanAccess !== undefined) patch.lanAccess = lanAccess;
         if (body.pin !== undefined) patch.pin = pin;
+        let port = PORT;
+        if (body.port !== undefined) {
+          port = parsePort(body.port);
+          if (port === 0) throw new HttpError(400, 'port must be an integer from 1 to 65535');
+          patch.port = port;
+        }
         await saveUserConfig(patch);
         if (body.pin !== undefined) currentPin = pin;
+        if (body.port !== undefined) configuredPort = port;
         const restartRequired = absDir !== BASE_DIR || lanAccess !== LAN_ACCESS ||
           (port !== PORT && !PORT_LOCKED);
         return sendJson(res, 200, {
