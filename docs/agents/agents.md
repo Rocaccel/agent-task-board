@@ -83,4 +83,4 @@ Requires Python 3 for the script and Node.js 18+ for the server and browser.
 0BSD
 
 ### Version
-0.45.6 (as of 2026-12-19)
+See `package.json` and `CHANGELOG.md`.

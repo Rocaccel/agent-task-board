@@ -43,4 +43,4 @@ Requires Python 3 for the script and Node.js 18+ for the server and browser.
 
 ### Version
 
-0.46.1 (as of 2026-12-20)
+See `package.json` and `CHANGELOG.md`.
