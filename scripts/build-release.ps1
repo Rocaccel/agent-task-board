@@ -27,7 +27,6 @@ $files = @(
     "todo.css",
     "lib.js",
     "log.js",
-    "picker.js",
     "shortcut.js",
     "update.js",
     "package.json",

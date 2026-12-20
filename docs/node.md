@@ -31,7 +31,7 @@ node server.js --log        # писать лог в файл
 - `lib.js` — разбор и правка `TODO.md`, работает и в тестах.
 - `server.js` — точка входа, только стандартная библиотека Node: `http`, `crypto`, `fs`, `os`, `path`, `child_process`.
 - `app.js` — клиент, подключается напрямую из `index.html`, без сборщика и без импортов.
-- `picker.js`, `shortcut.js` — вызовы системных утилит Windows.
+- `shortcut.js` — вызовы системных утилит Windows.
 
 ## Ограничения
 

@@ -380,9 +380,6 @@ Other codes: `400`, `401`, `403`, `405`, `413`, `415`, `429`, `503`.
 Every response carries the headers `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Content-Security-Policy`.
 Static files are served with `ETag` (sha256) and `Cache-Control: private, must-revalidate`; a request with a matching `If-None-Match` gets `304`.
 
-`GET /api/pick-folder` opens the system folder picker and returns `{"path": "..."}`.
-An empty string means the dialog was closed without a choice. Local machine only; a second call while the dialog is open gives `409`.
-
 `POST /api/desktop-shortcut` creates a desktop shortcut with the current board URL and returns `{"ok": true, "path": "..."}`.
 Local machine only.
 

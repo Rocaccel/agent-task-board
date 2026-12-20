@@ -46,7 +46,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           mkdir -p release/v$TAG
-          cp -r bin server.js lib.js app.js log.js picker.js shortcut.js update.js package.json \
+          cp -r bin server.js lib.js app.js log.js shortcut.js update.js package.json \
             index.html todo.css manifest.webmanifest favicon.svg icon-192.png icon-512.png \
             config.example.json LICENSE README.md README.ru.md CHANGELOG.md release/v$TAG/
           cd release/v$TAG

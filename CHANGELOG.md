@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-20
+
+### Removed
+
+- Удалён эндпоинт `GET /api/pick-folder` и файл `picker.js`: кнопка 📁 в настройках убрана в `0.46.6`, вызывающего кода не осталось (`server.js`, `package.json`, `.npmignore`, `scripts/build-release.ps1`, `.github/workflows/release.yml`, `test/unit.js`, `test/api.py`, документация).
+
 ## [0.46.7] - 2026-12-20
 
 ### Fixed
@@ -444,7 +450,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.46.7...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.47.0...HEAD
+[0.47.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.0
 [0.46.7]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.7
 [0.46.6]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.6
 [0.46.5]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.5

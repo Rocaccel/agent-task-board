@@ -331,9 +331,6 @@ python board.py undone "задача" --project my-proj
 Все ответы несут заголовки `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` и `Content-Security-Policy`.
 Статика отдаётся с `ETag` (sha256) и `Cache-Control: private, must-revalidate`; запрос с совпадающим `If-None-Match` получает `304`.
 
-`GET /api/pick-folder` открывает системный диалог выбора папки и возвращает `{"path": "..."}`.
-Пустая строка означает, что диалог закрыли без выбора. Только с локальной машины; повторный вызов, пока диалог открыт, — `409`.
-
 `POST /api/desktop-shortcut` создаёт ярлык на рабочем столе с текущим адресом доски и возвращает `{"ok": true, "path": "..."}`.
 Только с локальной машины.
 

@@ -14,11 +14,10 @@ const {
   mutate: libMutate,
 } = require('./lib');
 const filelog = require('./log');
-const picker = require('./picker');
 const shortcut = require('./shortcut');
 const update = require('./update');
 
-const VERSION = '0.46.6';
+const VERSION = '0.47.0';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -133,7 +132,6 @@ const BASE_DIR = CLI.dir ? path.resolve(expandUser(CLI.dir)) : resolveBaseDir(US
 // The API has no password, so network exposure is an explicit opt-in from
 // the settings window. Off means loopback only.
 const LAN_ACCESS = USER_CONFIG.lanAccess === true || CLI.lan === true;
-let pickingFolder = false;
 
 // ---------- PIN gate ----------
 const PIN_COOKIE = 'tb_pin';
@@ -1028,23 +1026,6 @@ const server = http.createServer(async (req, res) => {
       await readJsonBody(req);
       const result = await update.checkAndApplyUpdate();
       return sendJson(res, 200, result);
-    }
-
-    if (url.pathname === '/api/pick-folder') {
-      if (req.method !== 'GET') throw new HttpError(405, 'method not allowed');
-      if (!isLoopbackRequest(req)) {
-        throw new HttpError(403, 'folder picker is available only on the local machine');
-      }
-      if (pickingFolder) throw new HttpError(409, 'folder picker is already open');
-      pickingFolder = true;
-      try {
-        const chosen = await picker.pickFolder();
-        return sendJson(res, 200, { path: picker.resolvePicked(chosen) });
-      } catch (err) {
-        throw new HttpError(500, err.message);
-      } finally {
-        pickingFolder = false;
-      }
     }
 
     if (url.pathname === '/api/desktop-shortcut') {

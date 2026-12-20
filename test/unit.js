@@ -611,30 +611,18 @@ check('PWA assets are registered as static routes', () => {
     'icon generator missing');
 });
 
-check('folder picker and desktop shortcut are wired with local-only guards', () => {
-  const picker = fs.readFileSync(path.join(__dirname, '..', 'picker.js'), 'utf8');
+check('desktop shortcut is wired with local-only guards', () => {
   const shortcut = fs.readFileSync(path.join(__dirname, '..', 'shortcut.js'), 'utf8');
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-  eq(picker.includes('function pickFolder'), true, 'pickFolder missing');
-  eq(picker.includes('powershell.exe'), true, 'windows dialog missing');
-  eq(picker.includes('FolderBrowserDialog'), true, 'windows dialog must be native');
-  eq(picker.includes('osascript'), true, 'macOS dialog missing');
-  eq(picker.includes('zenity'), true, 'linux dialog missing');
-  eq(picker.includes('kdialog'), true, 'linux fallback missing');
-  eq(picker.includes('resolvePicked'), true, 'path resolution missing');
   eq(shortcut.includes('function createDesktopShortcut'), true, 'shortcut entry missing');
   eq(shortcut.includes('WScript.Shell'), true, 'windows shortcut missing');
   eq(shortcut.includes('.desktop'), true, 'linux shortcut missing');
   eq(shortcut.includes('UserChoice'), true, 'default browser lookup missing');
-  eq(server.includes("url.pathname === '/api/pick-folder'"), true, 'pick route missing');
-  eq(server.includes('folder picker is available only on the local machine'), true,
-    'picker must be local only');
-  eq(server.includes('folder picker is already open'), true, 'picker must refuse a second run');
+  eq(server.includes('/api/pick-folder'), false, 'pick route must be gone');
   eq(server.includes("url.pathname === '/api/desktop-shortcut'"), true, 'shortcut route missing');
   eq(server.includes('desktop shortcut is available only on the local machine'), true,
     'shortcut must be local only');
-  eq(app.includes("fetch('/api/pick-folder')"), false, 'picker must not be called from settings');
   eq(app.includes('id="base-dir"'), false, 'projects directory must be read-only');
   eq(app.includes('<code>${esc(baseDir)}</code>'), true, 'current directory must be rendered');
   eq(app.includes('settings-desktop-shortcut'), true, 'shortcut button missing');

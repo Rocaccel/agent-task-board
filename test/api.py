@@ -268,12 +268,8 @@ def raw_call(method, path, host=None, body=None, ctype=None):
 
 
 def native_dialog_tests():
-    """Refusals for the folder picker and the desktop shortcut. The happy
-    paths open a dialog or touch the desktop, so they stay manual."""
-    check("folder picker refuses POST",
-          raw_call("POST", "/api/pick-folder") == "405")
-    check("folder picker refuses a foreign host",
-          raw_call("GET", "/api/pick-folder", host="evil.example") == "400")
+    """Refusals for the desktop shortcut. The happy path opens a dialog or
+    touches the desktop, so it stays manual."""
     check("desktop shortcut refuses GET",
           raw_call("GET", "/api/desktop-shortcut") == "405")
     check("desktop shortcut refuses a foreign host",
