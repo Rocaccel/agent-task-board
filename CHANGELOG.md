@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.46.3] - 2026-12-20
+
+### Fixed
+
+- Авторелиз падал на всех тегах с `cp: cannot stat 'autostart.js'` — файла нет в репозитории. Из шага сборки убран `autostart.js`, в архив добавлены `bin/`, `package.json` и `update.js`, чтобы распакованный архив запускался и ставился через `npm install -g .` (`.github/workflows/release.yml`).
+- Не существующий `autostart.js` убран из `files` в `package.json` и из `.npmignore`.
+- Проверка секции `CHANGELOG` перед публикацией экранирует точки в теге: раньше тег подставлялся в regex как есть и формально мог совпасть с чужой секцией (`.github/workflows/release.yml`).
+
 ## [0.46.2] - 2026-12-20
 
 ### Changed
@@ -408,7 +416,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.46.2...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.46.3...HEAD
+[0.46.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.3
 [0.46.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.2
 [0.46.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.1
 [0.46.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.0
