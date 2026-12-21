@@ -6,6 +6,7 @@
 import json
 import os
 import pathlib
+import platform
 import re
 import shutil
 import signal
@@ -407,6 +408,7 @@ def main():
     project_name = "api-test-" + str(int(time.time() * 1000))[-6:]
     outside_dir = None
     link_path = None
+    made = False
     extra_dir = None
     restart_pid = None
     env = dict(os.environ, PORT=str(PORT))
@@ -720,7 +722,7 @@ def main():
         (outside_dir / "TODO.md").write_text("outside marker", encoding="utf-8")
         link_name = "link-test-" + str(int(time.time() * 1000))[-6:]
         link_path = base / link_name
-        made = subprocess.run(
+        made = platform.system() == "Windows" and subprocess.run(
             ["cmd", "/c", "mklink", "/J", str(link_path), str(outside_dir)],
             capture_output=True, text=True).returncode == 0
         if made:
@@ -869,7 +871,7 @@ def main():
                 pass
             time.sleep(0.5)
         srv.terminate()
-        if link_path is not None:
+        if made:
             subprocess.run(["cmd", "/c", "rmdir", str(link_path)],
                            capture_output=True)
         if outside_dir is not None:

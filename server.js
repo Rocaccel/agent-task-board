@@ -17,7 +17,7 @@ const filelog = require('./log');
 const shortcut = require('./shortcut');
 const update = require('./update');
 
-const VERSION = '0.47.5';
+const VERSION = '0.47.7';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -991,14 +991,14 @@ const server = http.createServer(async (req, res) => {
         if (body.lanAccess !== undefined) patch.lanAccess = lanAccess;
         if (body.pin !== undefined) patch.pin = pin;
         let port = PORT;
-        if (body.port !== undefined) {
-          port = parsePort(body.port);
+        if (body.port !== undefined && !PORT_LOCKED) {
+          port = typeof body.port === 'number' ? parsePort(body.port) : 0;
           if (port === 0) throw new HttpError(400, 'port must be an integer from 1 to 65535');
           patch.port = port;
         }
         await saveUserConfig(patch);
         if (body.pin !== undefined) currentPin = pin;
-        if (body.port !== undefined) configuredPort = port;
+        if (body.port !== undefined && !PORT_LOCKED) configuredPort = port;
         const restartRequired = absDir !== BASE_DIR || lanAccess !== LAN_ACCESS ||
           (port !== PORT && !PORT_LOCKED);
         return sendJson(res, 200, {

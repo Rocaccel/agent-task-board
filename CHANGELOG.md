@@ -5,17 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.47.7] - 2026-12-21
+
+### Fixed
+
+- `POST /api/config` сохранял присланный порт, даже когда порт заблокирован флагом `--port` или переменной `PORT`: значение уходило в `config.json`, но не применялось. Теперь при блокировке порт из тела запроса игнорируется (`server.js`).
+- `POST /api/config` принимал порт строкой или булевым значением: `Number("3016")` и `Number(true)` проходили валидацию, и в `config.json` записывались 3016 и 1. Теперь порт принимается только числом 1–65535 (`server.js`).
+- `python test/api.py` падал на Linux: создание и удаление junction вызывали `cmd`, которого нет вне Windows. Теперь эти шаги выполняются только на Windows (`test/api.py`).
+
+## [0.47.6] - 2026-12-20
+
+### Fixed
+
+- Кнопка "Save" в окне настроек не закрывала окно и не сохраняла настройки: `POST /api/config` падал с `ReferenceError: port is not defined`, так как порт из тела запроса не извлекался. Теперь порт читается из `body.port`, валидируется (1–65535), записывается в `config.json`, а при успехе клиент закрывает модалку (`server.js`). (`test/unit.js`). Запись добавлена 2026-12-21: релиз вышел без неё.
+
 ## [0.47.5] - 2026-12-20
 
 ### Fixed
 
 - Смена пина не применялась без рестарта: `currentPin` пересчитывался только при старте сервера, после `POST /api/config` старый пин оставался в памяти. Теперь `currentPin` обновляется сразу после успешной записи в `config.json`, пин применяется сразу (`server.js`).
-
-## [Unreleased]
-
-### Fixed
-
-- Кнопка "Save" в окне настроек не закрывала окно и не сохраняла настройки: `POST /api/config` падал с `ReferenceError: port is not defined`, так как порт из тела запроса не извлекался. Теперь порт читается из `body.port`, валидируется (1–65535), записывается в `config.json`, а при успехе клиент закрывает модалку (`server.js`). (`test/unit.js`).
 
 ## [0.47.3] - 2026-12-20
 
@@ -484,9 +494,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.47.3...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.47.7...HEAD
+[0.47.7]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.7
+[0.47.6]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.6
+[0.47.5]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.5
+[0.47.4]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.4
 [0.47.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.3
 [0.47.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.2
+[0.47.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.1
 [0.47.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.0
 [0.46.7]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.7
 [0.46.6]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.46.6

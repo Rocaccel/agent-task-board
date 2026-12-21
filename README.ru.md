@@ -10,7 +10,7 @@
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#установка)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
 
-**v0.46.1**
+**v0.47.7**
 
 [Возможности](#возможности) • [Как работает](#как-работает) • [Установка](#установка) • [Настройка](#настройка) • [Использование](#использование) • [Интеграция с агентом](#интеграция-с-агентом) • [API](#api) • [Тесты](#тесты)
 
@@ -338,12 +338,12 @@ python board.py undone "задача" --project my-proj
 
 ```bash
 powershell -File scripts/test.ps1   # все наборы подряд, падает на первом сбое
-node test/unit.js          # 67 проверок доменной логики и структуры сервера
+node test/unit.js          # 72 проверок доменной логики и структуры сервера
 node test/speed.js          # замер времени ответов API на доске из 200 задач, лог и сравнение с прошлым прогоном
-python test/api.py         # 103 проверки HTTP-контракта, порт 3012
+python test/api.py         # 94 проверки HTTP-контракта, порт 3012
 python test/lan.py         # 18 проверок доступа из локальной сети: режимы, Host/Origin, порт 3013
 python test/port.py        # 22 проверки смены порта и перехода сервера, порты 3014–3016
-python test/e2e.py         # 186 проверок интерфейса, порт 3011
+python test/e2e.py         # 187 проверок интерфейса, порт 3011
 python test/skill.py       # проверки board.py и сверка установленной копии
 node test/sse.js my-proj   # начальное состояние и пуш после правки файла
 python test/reconnect.py   # переподключение после рестарта сервера, порт 3010

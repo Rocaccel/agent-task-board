@@ -552,10 +552,14 @@ check('a locked port is reported and never written back', () => {
 check('config POST reads port from body and saves it', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   eq(src.includes('let port = PORT;'), true, 'port must default to current port');
-  eq(src.includes('port = parsePort(body.port);'), true, 'port must come from body.port');
+  eq(src.includes('if (body.port !== undefined && !PORT_LOCKED) {'), true,
+    'locked port must be ignored');
+  eq(src.includes("port = typeof body.port === 'number' ? parsePort(body.port) : 0;"), true,
+    'port must come from body.port as a number');
   eq(src.includes("if (port === 0) throw new HttpError(400, 'port must be an integer from 1 to 65535');"),
     true, 'invalid port must be rejected');
-  eq(src.includes('if (body.port !== undefined) configuredPort = port;'), true, 'configuredPort must track saved port');
+  eq(src.includes('if (body.port !== undefined && !PORT_LOCKED) configuredPort = port;'), true,
+    'configuredPort must track saved port');
   eq(src.includes('patch.port = port;'), true, 'saved port must go into config');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
   eq(app.includes('if (portInput && !portInput.disabled)') && app.includes('payload.port = port;'),

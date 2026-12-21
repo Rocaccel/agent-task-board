@@ -10,7 +10,7 @@
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#installation)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
 
-**v0.46.1**
+**v0.47.7**
 
 [Features](#features) • [How it works](#how-it-works) • [Installation](#installation) • [Configuration](#configuration) • [Usage](#usage) • [Agent integration](#agent-integration) • [API](#api) • [Tests](#tests)
 
@@ -387,12 +387,12 @@ Local machine only.
 
 ```bash
 powershell -File scripts/test.ps1   # all suites in order, fails on the first error
-node test/unit.js          # 67 checks of domain logic and server structure
+node test/unit.js          # 72 checks of domain logic and server structure
 node test/speed.js          # API response timing on a 200-task board, log and comparison with the previous run
-python test/api.py         # 103 HTTP contract checks, port 3012
+python test/api.py         # 94 HTTP contract checks, port 3012
 python test/lan.py         # 18 local network access checks: modes, Host/Origin, port 3013
 python test/port.py         # 22 port change and server switchover checks, ports 3014–3016
-python test/e2e.py         # 186 UI checks, port 3011
+python test/e2e.py         # 187 UI checks, port 3011
 python test/skill.py       # board.py checks and comparison of the installed copy
 node test/sse.js my-proj   # initial state and a push after a file edit
 python test/reconnect.py   # reconnect after a server restart, port 3010
