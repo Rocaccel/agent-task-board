@@ -3,12 +3,12 @@ Set-Location (Join-Path $PSScriptRoot '..')
 
 $suites = @(
     @('unit', 'node', 'test/unit.js'),
-    @('api', 'python', 'test/api.py'),
-    @('lan', 'python', 'test/lan.py'),
-    @('port', 'python', 'test/port.py'),
-    @('reconnect', 'python', 'test/reconnect.py'),
+    @('api', 'node', 'test/api.js'),
+    @('lan', 'node', 'test/lan.js'),
+    @('port', 'node', 'test/port.js'),
+    @('reconnect', 'node', 'test/reconnect.js'),
     @('skill', 'python', 'test/skill.py'),
-    @('e2e', 'python', 'test/e2e.py')
+    @('e2e', 'node', 'test/e2e.js')
 )
 
 $failed = @()

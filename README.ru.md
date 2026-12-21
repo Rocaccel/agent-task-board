@@ -340,16 +340,16 @@ python board.py undone "задача" --project my-proj
 powershell -File scripts/test.ps1   # все наборы подряд, падает на первом сбое
 node test/unit.js          # 72 проверок доменной логики и структуры сервера
 node test/speed.js          # замер времени ответов API на доске из 200 задач, лог и сравнение с прошлым прогоном
-python test/api.py         # 94 проверки HTTP-контракта, порт 3012
-python test/lan.py         # 18 проверок доступа из локальной сети: режимы, Host/Origin, порт 3013
-python test/port.py        # 22 проверки смены порта и перехода сервера, порты 3014–3016
-python test/e2e.py         # 187 проверок интерфейса, порт 3011
+node test/api.js           # 94 проверки HTTP-контракта, порт 3012
+node test/lan.js           # 18 проверок доступа из локальной сети: режимы, Host/Origin, порт 3013
+node test/port.js          # 22 проверки смены порта и перехода сервера, порты 3014–3016
+node test/e2e.js           # 187 проверок интерфейса, порт 3011
 python test/skill.py       # проверки board.py и сверка установленной копии
 node test/sse.js my-proj   # начальное состояние и пуш после правки файла
-python test/reconnect.py   # переподключение после рестарта сервера, порт 3010
+node test/reconnect.js     # переподключение после рестарта сервера, порт 3010
 ```
 
-Для `e2e.py` и `reconnect.py` нужны Playwright и браузер Edge или Chromium.
+Браузерные проверки в `port.js`, `reconnect.js` и `e2e.js` берут playwright-core из devDependencies и открывают системный Edge.
 `skill.py` сверяет установленную копию с репозиторием.
 Путь к установке задаётся переменной `SKILL_INSTALL_DIR`.
 

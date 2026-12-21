@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-21
+
+### Changed
+
+- Наборы тестов `api`, `lan`, `port`, `reconnect` и `e2e` перенесены с Python на Node, чтобы весь стек проекта был один. Браузерные проверки берут `playwright-core` из devDependencies и открывают системный Edge: без него `port.js` и `reconnect.js` печатают `SKIP`, а `e2e.js` падает. Для запуска тестов теперь нужен `npm install`. `test/skill.py` остался на Python — он проверяет Python-скрипт `board.py`.
+
 ## [0.47.7] - 2026-12-21
 
 ### Fixed
@@ -494,7 +500,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.47.7...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.48.0...HEAD
+[0.48.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.48.0
 [0.47.7]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.7
 [0.47.6]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.6
 [0.47.5]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.5

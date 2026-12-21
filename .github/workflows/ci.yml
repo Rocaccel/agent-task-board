@@ -13,16 +13,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
       - name: Install dependencies
         run: npm ci
       - name: Unit tests
         run: node test/unit.js
       - name: API tests
-        run: python test/api.py
+        run: node test/api.js
       - name: LAN tests
-        run: python test/lan.py
+        run: node test/lan.js
       - name: Port tests
-        run: python test/port.py
+        run: node test/port.js

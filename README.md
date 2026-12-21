@@ -87,15 +87,15 @@ git config --global credential.helper store
 ### Requirements
 - Node.js 18 or newer
 - Git
-- (Tests only) Python 3, Playwright and Edge/Chromium
+- (Tests only) Python 3, Edge and npm install for playwright-core
 
 ### Requirements
 
 - Node.js 22 or newer.
 - Git.
-- Python 3, Playwright and Edge or Chromium — for tests only.
+- Python 3 and Edge — for tests only; browser checks use playwright-core from devDependencies.
 
-There are no npm dependencies. `npm install` is not needed.
+The server runs without npm dependencies. Run `npm install` once to prepare the tests.
 
 ### Running
 
@@ -389,16 +389,16 @@ Local machine only.
 powershell -File scripts/test.ps1   # all suites in order, fails on the first error
 node test/unit.js          # 72 checks of domain logic and server structure
 node test/speed.js          # API response timing on a 200-task board, log and comparison with the previous run
-python test/api.py         # 94 HTTP contract checks, port 3012
-python test/lan.py         # 18 local network access checks: modes, Host/Origin, port 3013
-python test/port.py         # 22 port change and server switchover checks, ports 3014–3016
-python test/e2e.py         # 187 UI checks, port 3011
+node test/api.js           # 94 HTTP contract checks, port 3012
+node test/lan.js           # 18 local network access checks: modes, Host/Origin, port 3013
+node test/port.js          # 22 port change and server switchover checks, ports 3014–3016
+node test/e2e.js           # 187 UI checks, port 3011
 python test/skill.py       # board.py checks and comparison of the installed copy
 node test/sse.js my-proj   # initial state and a push after a file edit
-python test/reconnect.py   # reconnect after a server restart, port 3010
+node test/reconnect.js     # reconnect after a server restart, port 3010
 ```
 
-`e2e.py` and `reconnect.py` need Playwright and an Edge or Chromium browser.
+The browser checks in `port.js`, `reconnect.js` and `e2e.js` use playwright-core from devDependencies and open the system Edge.
 `skill.py` compares the installed copy with the repository.
 The install path is set with the `SKILL_INSTALL_DIR` variable.
 
