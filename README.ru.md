@@ -328,7 +328,7 @@ python board.py undone "задача" --project my-proj
 Несовпавший `rev` даёт `409` и актуальную доску.
 Другие коды: `400`, `401`, `403`, `405`, `413`, `415`, `429`, `503`.
 
-Все ответы несут заголовки `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` и `Content-Security-Policy`.
+Все ответы несут заголовки `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` и `Content-Security-Policy`. У страницы PIN своя политика с `sha256`-хешем её скрипта.
 Статика отдаётся с `ETag` (sha256) и `Cache-Control: private, must-revalidate`; запрос с совпадающим `If-None-Match` получает `304`.
 
 `POST /api/desktop-shortcut` создаёт ярлык на рабочем столе с текущим адресом доски и возвращает `{"ok": true, "path": "..."}`.

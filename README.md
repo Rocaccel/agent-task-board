@@ -377,7 +377,7 @@ A successful response contains the board.
 A mismatched `rev` gives `409` and the current board.
 Other codes: `400`, `401`, `403`, `405`, `413`, `415`, `429`, `503`.
 
-Every response carries the headers `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Content-Security-Policy`.
+Every response carries the headers `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Content-Security-Policy`. The PIN page gets its own policy with the `sha256` hash of its script.
 Static files are served with `ETag` (sha256) and `Cache-Control: private, must-revalidate`; a request with a matching `If-None-Match` gets `304`.
 
 `POST /api/desktop-shortcut` creates a desktop shortcut with the current board URL and returns `{"ok": true, "path": "..."}`.

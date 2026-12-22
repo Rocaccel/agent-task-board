@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.1] - 2026-12-22
+
+### Fixed
+
+- Страница ввода PIN с другого устройства не принимала ни один код: общий CSP со строгим `script-src 'self'` блокировал её inline-скрипт, поэтому кнопка «Open board» лишь перезагружала страницу, а ошибка о неверном PIN не появлялась. Странице выдан собственный CSP с `sha256`-хешем её скрипта; остальные ответы несут исходный CSP.
+
 ## [0.49.0] - 2026-12-22
 
 ### Changed
@@ -512,7 +518,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.49.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.49.1...HEAD
+[0.49.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.1
 [0.49.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.0
 [0.48.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.48.1
 [0.48.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.48.0

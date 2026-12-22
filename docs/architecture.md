@@ -30,7 +30,7 @@
 
 - Запросы из чужого Origin отклоняются (`assertOrigin`, `assertMutationRequest`).
 - PIN с локальной сети: cookie на 30 дней, на `localhost` не спрашивается.
-- Ответы несут security-заголовки, статика — `ETag` с `sha256`.
+- Ответы несут security-заголовки, у страницы PIN свой CSP с `sha256`-хешем её скрипта, статика — `ETag` с `sha256`.
 - Мутации принимаются только с `Content-Type: application/json`.
 
 ## Клиент

@@ -10,6 +10,7 @@ const os = require('os');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const crypto = require('crypto');
 
 const PROJECT = path.join(__dirname, '..');
 const PORT = 3013;
@@ -48,7 +49,7 @@ function lanIp() {
 }
 
 function request(p, opts) {
-  const { method = 'GET', payload, origin, timeout = 5000 } = opts || {};
+  const { method = 'GET', payload, origin, timeout = 5000, host = '127.0.0.1' } = opts || {};
   return new Promise((resolve) => {
     const headers = {};
     let data = null;
@@ -59,11 +60,13 @@ function request(p, opts) {
     }
     if (origin) headers.Origin = origin;
     const req = http.request({
-      host: '127.0.0.1', port: PORT, path: p, method, headers,
+      host, port: PORT, path: p, method, headers,
     }, (res) => {
       let body = '';
       res.on('data', (c) => { body += c; });
-      res.on('end', () => resolve({ status: res.statusCode, body }));
+      res.on('end', () => resolve({
+        status: res.statusCode, body, headers: res.headers,
+      }));
     });
     req.setTimeout(timeout, () => req.destroy());
     req.on('error', () => resolve({ status: 0, body: '' }));
@@ -102,9 +105,9 @@ async function waitReady(timeout = 10000) {
   return false;
 }
 
-function writeConfig(file, baseDir, lanAccess) {
+function writeConfig(file, baseDir, lanAccess, pin = '1234') {
   fs.writeFileSync(file, JSON.stringify(
-    { baseDir, lanAccess }, null, 2), 'utf8');
+    { baseDir, lanAccess, pin }, null, 2), 'utf8');
 }
 
 function startServer(home, base) {
@@ -143,7 +146,7 @@ async function main() {
   const ip = lanIp();
   const hostname = os.hostname();
 
-  writeConfig(cfgFile, base, false);
+  writeConfig(cfgFile, base, false, '1234');
   let srv = startServer(home, base);
   try {
     if (!await waitReady()) {
@@ -242,6 +245,47 @@ async function main() {
     });
     check('foreign Origin still refused with LAN access on', r.status === 403,
       r.status + ' ' + r.body);
+
+    // 5. PIN gate: the entry page must load for a LAN client, and its CSP must
+    // allow the one inline script the page runs.
+    if (ip) {
+      r = await request('/', { host: ip });
+      const csp = r.headers['content-security-policy'] || '';
+      const script = (r.body.match(/<script>([\s\S]*?)<\/script>/) || [])[1] || '';
+      const hash = crypto.createHash('sha256').update(script).digest('base64');
+      check('PIN page served to a LAN client',
+        r.status === 200 && r.body.includes('Enter the 4-digit PIN'),
+        r.status + ' ' + r.body.slice(0, 80));
+      check('PIN page CSP allows its own inline script',
+        script !== '' && csp.includes("script-src 'self' 'sha256-" + hash + "'"),
+        csp);
+
+      const plain = await request('/favicon.svg', { host: ip });
+      check('other responses keep the base CSP',
+        !(plain.headers['content-security-policy'] || '').includes('sha256-'),
+        plain.headers['content-security-policy'] || '');
+
+      r = await request('/api/pin', {
+        method: 'POST', host: ip, origin: 'http://' + ip + ':' + PORT,
+        payload: { pin: '1234' },
+      });
+      check('right PIN accepted from a LAN client',
+        r.status === 200 && Boolean(r.headers['set-cookie']),
+        r.status + ' ' + r.body);
+
+      r = await request('/api/pin', {
+        method: 'POST', host: ip, origin: 'http://' + ip + ':' + PORT,
+        payload: { pin: '9999' },
+      });
+      check('wrong PIN refused with 401', r.status === 401,
+        r.status + ' ' + r.body);
+    } else {
+      skip('PIN page served to a LAN client', 'no LAN IPv4');
+      skip('PIN page CSP allows its own inline script', 'no LAN IPv4');
+      skip('other responses keep the base CSP', 'no LAN IPv4');
+      skip('right PIN accepted from a LAN client', 'no LAN IPv4');
+      skip('wrong PIN refused with 401', 'no LAN IPv4');
+    }
   } finally {
     await stopServer(srv);
     fs.rmSync(home, { recursive: true, force: true });

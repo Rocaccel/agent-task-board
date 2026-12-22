@@ -17,7 +17,7 @@ const filelog = require('./log');
 const shortcut = require('./shortcut');
 const update = require('./update');
 
-const VERSION = '0.49.0';
+const VERSION = '0.49.1';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -366,7 +366,13 @@ const PIN_PAGE = `<!DOCTYPE html>
 </body>
 </html>`;
 
+const PIN_SCRIPT = PIN_PAGE.match(/<script>([\s\S]*?)<\/script>/)[1];
+const PIN_CSP = CSP.replace("script-src 'self'",
+  "script-src 'self' 'sha256-" +
+  crypto.createHash('sha256').update(PIN_SCRIPT).digest('base64') + "'");
+
 function sendPinPage(res) {
+  res.setHeader('Content-Security-Policy', PIN_CSP);
   res.writeHead(200, {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',
