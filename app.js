@@ -101,9 +101,9 @@
   // Shared fetch: parse the JSON body and, when the response is not ok,
   // throw an Error carrying the server message plus status/body so callers
   // can special-case (post handles 409 this way).
-  function api(url, opts, failMsg) {
+  function api(url, opts, failMsg, timeoutMs) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs || 15000);
     return fetch(url, { ...(opts || {}), signal: controller.signal })
       .then((r) => r.json().then((body) => {
         if (!r.ok) {
@@ -1510,14 +1510,26 @@
         updateBtn.textContent = 'Checking...';
         statusEl.textContent = '';
         try {
-          const result = await api('/api/update', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: '{}',
-          }, 'cannot check for updates');
-          if (result.status === 'updated') {
-            statusEl.textContent = result.message;
-            notice(result.message, false, true);
+          let result = null;
+          try {
+            result = await api('/api/update', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: '{}',
+            }, 'cannot check for updates', 150000);
+          } catch (err) {
+            if (!(err instanceof TypeError)) throw err;
+          }
+          if (!result || result.status === 'updated') {
+            if (result) {
+              statusEl.textContent = result.message;
+              notice(result.message, false, true);
+            }
+            if (await waitForRestart(settingsBootId, currentPort())) {
+              location.reload();
+            } else {
+              notice('Server did not come back after restart', true, true);
+            }
           } else if (result.status === 'up-to-date') {
             statusEl.textContent = result.message;
             notice(result.message, false, true);

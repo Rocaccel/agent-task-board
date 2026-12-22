@@ -1,10 +1,59 @@
 'use strict';
 
+const { execSync } = require('child_process');
+const fs = require('fs');
+
 const APP_NAME = 'agent-task-board';
+const PKG_NAME = '@rocaccel/agent-task-board';
 const GITHUB_OWNER = 'Rocaccel';
 const GITHUB_REPO = 'agent-task-board';
 
 let kit = null;
+
+function npmGlobalPrefix() {
+  try {
+    const out = execSync('npm prefix -g', {
+      shell: true,
+      windowsHide: true,
+      encoding: 'utf8',
+      timeout: 10000,
+    });
+    return fs.realpathSync(String(out).trim()).replaceAll('\\', '/');
+  } catch {
+    return '';
+  }
+}
+
+function detectNpmInstall(execPath, prefix = npmGlobalPrefix()) {
+  if (!prefix) return null;
+  const p = String(execPath).replaceAll('\\', '/');
+  if (!p.startsWith(prefix + '/')) return null;
+  if (!p.includes(`node_modules/${PKG_NAME}/`)) return null;
+  return {
+    channel: 'npm-global',
+    confidence: 'high',
+    evidence: [{ source: 'path_pattern', detail: 'app runs from the npm global prefix' }],
+  };
+}
+
+function resolvePlan({ channel, toVersion, defaultPlan }) {
+  if (channel === 'npm-global') {
+    return {
+      type: 'delegate-command',
+      channel: 'npm-global',
+      command: ['npm', 'install', '-g', `github:${GITHUB_OWNER}/${GITHUB_REPO}#v${toVersion}`],
+      mode: 'execute',
+    };
+  }
+  if (defaultPlan.type === 'native-in-place') {
+    return {
+      type: 'manual-install',
+      reason: 'release archive is not a runnable binary',
+      instructions: 'Please reinstall using your preferred installation method.',
+    };
+  }
+  return null;
+}
 
 function getKit() {
   if (kit) return kit;
@@ -13,9 +62,13 @@ function getKit() {
     kit = new UpdateKit({
       appName: APP_NAME,
       currentVersion: require('./package.json').version,
+      executablePath: __filename,
+      delegateMode: 'execute',
       sources: [
         { type: 'github', owner: GITHUB_OWNER, repo: GITHUB_REPO },
       ],
+      customDetectors: [{ detect: detectNpmInstall }],
+      customPlanResolver: resolvePlan,
     });
     return kit;
   } catch (err) {
@@ -77,7 +130,7 @@ async function checkAndApplyUpdate() {
           message: `Updated to version ${result.toVersion}`,
         };
       case 'needs-restart':
-        return { status: 'updated', message: result.message };
+        return { status: 'error', message: result.message };
       case 'up-to-date':
         return { status: 'up-to-date', message: 'Already up to date' };
       case 'failed':
@@ -96,4 +149,4 @@ async function checkAndApplyUpdate() {
   }
 }
 
-module.exports = { checkForUpdate, checkAndApplyUpdate, getKit };
+module.exports = { checkForUpdate, checkAndApplyUpdate, getKit, detectNpmInstall, resolvePlan };

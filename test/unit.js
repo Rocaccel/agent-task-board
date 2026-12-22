@@ -865,7 +865,7 @@ check('update endpoint maps update-kit results by kind', async () => {
 
     next = { kind: 'needs-restart', message: 'Restart the server to finish' };
     r = await upd.checkAndApplyUpdate();
-    eq(r.status, 'updated', 'needs-restart mapping');
+    eq(r.status, 'error', 'needs-restart mapping');
     eq(r.message, 'Restart the server to finish', 'needs-restart message');
 
     next = new Error('net down');
@@ -878,6 +878,49 @@ check('update endpoint maps update-kit results by kind', async () => {
     if (origUpdate) require.cache[updatePath] = origUpdate;
     else delete require.cache[updatePath];
   }
+});
+
+check('update detects npm install and builds the github delegate plan', () => {
+  const upd = require('../update.js');
+  const globalPath = 'C:/npm/bin/node_modules/@rocaccel/agent-task-board/server.js';
+  const npm = upd.detectNpmInstall(globalPath, 'C:/npm/bin');
+  eq(npm && npm.channel, 'npm-global', 'global path must detect npm-global');
+  eq(npm && npm.confidence, 'high', 'npm path must be high confidence');
+  eq(upd.detectNpmInstall(globalPath, ''), null, 'missing npm prefix must not detect');
+  eq(upd.detectNpmInstall('C:/proj/node_modules/@rocaccel/agent-task-board/server.js', 'C:/npm/bin'),
+    null, 'local install must not detect');
+  eq(upd.detectNpmInstall('C:/work/agent-task-board/server.js', 'C:/work'), null, 'repo path must not detect');
+
+  const plan = upd.resolvePlan({
+    channel: 'npm-global',
+    toVersion: '9.9.9',
+    defaultPlan: { type: 'manual-install' },
+  });
+  eq(plan.type, 'delegate-command', 'npm channel must delegate');
+  eq(plan.command.join(' '), 'npm install -g github:Rocaccel/agent-task-board#v9.9.9', 'github tag command');
+  eq(plan.mode, 'execute', 'delegate must execute');
+
+  const blocked = upd.resolvePlan({
+    channel: 'unmanaged',
+    toVersion: '9.9.9',
+    defaultPlan: { type: 'native-in-place' },
+  });
+  eq(blocked.type, 'manual-install', 'native-in-place must be blocked');
+
+  eq(upd.resolvePlan({
+    channel: 'unmanaged',
+    toVersion: '9.9.9',
+    defaultPlan: { type: 'manual-install' },
+  }), null, 'other plans must keep the default');
+});
+
+check('update success restarts the server and the page waits for it', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8').replaceAll('\r\n', '\n');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const branch = "if (result.status === 'updated') {\n        const child = await spawnRestart();";
+  eq(server.includes(branch), true, 'update must spawn a restart on success');
+  eq(app.includes('waitForRestart(settingsBootId, currentPort())'), true,
+    'update button must wait for the restart');
 });
 
 Promise.all(pending).then(() => {

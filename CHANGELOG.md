@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.2] - 2026-12-22
+
+### Fixed
+
+- Кнопка «Update» не обновляла приложение и показывала «Please reinstall using your preferred installation method»: update-kit на Windows не распознавал npm-установку (его вызов `npm` не работает с `npm.cmd`), а команда по умолчанию уходила в npm-реестр, где пакета нет — он ставится с GitHub. Теперь установка определяется по пути пакета в `node_modules`, обновление ставится с GitHub-тега, после успеха сервер сам перезагружается, а страница дожидается перезагрузки и перезагружается сама (`update.js`, `server.js`, `app.js`).
+
 ## [0.49.1] - 2026-12-22
 
 ### Fixed
@@ -518,7 +524,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.49.1...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.49.2...HEAD
+[0.49.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.2
 [0.49.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.1
 [0.49.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.0
 [0.48.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.48.1

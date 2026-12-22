@@ -17,7 +17,7 @@ const filelog = require('./log');
 const shortcut = require('./shortcut');
 const update = require('./update');
 
-const VERSION = '0.49.1';
+const VERSION = '0.49.2';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -1050,6 +1050,14 @@ const server = http.createServer(async (req, res) => {
       }
       await readJsonBody(req);
       const result = await update.checkAndApplyUpdate();
+      if (result.status === 'updated') {
+        const child = await spawnRestart();
+        res.on('finish', () => setTimeout(() => process.exit(0), 50));
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ...result, restarting: true, pid: child.pid }));
+        setTimeout(() => process.exit(0), 1000).unref();
+        return;
+      }
       return sendJson(res, 200, result);
     }
 
