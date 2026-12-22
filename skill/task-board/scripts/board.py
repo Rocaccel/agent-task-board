@@ -3,10 +3,10 @@
 
 Commands:
     stats            show task stats for a project (Stash excluded)
-    add <text>       add a new task to a section (default: Backlog)
+    add <text>       add a new task to a section (default: Todo)
     start <text>     move the matching task to In Progress (before working on it)
     done <text>      move the matching task into the Done section
-    undone <text>    move the matching task back from Done to Backlog
+    undone <text>    move the matching task back from Done to Todo
 
 Task lines are plain "- text" (no [ ] / [x] checkboxes): the section a task
 sits in is its state. Legacy checkbox lines still parse and are rewritten as
@@ -31,7 +31,7 @@ import time
 
 STASH = "Stash"  # section name (case-insensitive) the agent must never touch
 DONE = "Done"
-BACKLOG = "Backlog"
+TODO_SECTION = "Todo"
 IN_PROGRESS = "In Progress"
 # Plain "- text"; legacy "- [ ] text" / "- [x] text" still parses (groups:
 # indent+dash, optional checkbox, text).
@@ -218,16 +218,16 @@ def cmd_stats(args):
     done = sum(1 for t in active if t["done"])
     in_progress = [t for t in active
                    if not t["done"] and t["section"].lower() == "in progress"]
-    backlog = [t for t in active
-               if not t["done"] and t["section"].lower() == "backlog"]
+    todo = [t for t in active
+            if not t["done"] and t["section"].lower() == "todo"]
     other = [t for t in active if not t["done"] and t not in in_progress
-             and t not in backlog]
+             and t not in todo]
 
     print("Project: %s\n" % name)
     print("Tasks: %d total" % len(active))
     print("  \u2705 Done: %d" % done)
     print("  🟡 In Progress: %d" % len(in_progress))
-    print("  \u26aa Backlog: %d" % len(backlog))
+    print("  \u26aa Todo: %d" % len(todo))
     seen = []
     for t in other:
         if t["section"] not in seen:
@@ -270,9 +270,9 @@ def plan_done(lines, text, done):
         insert_task(lines, task_line, DONE, (STASH.lower(),))
         out = "moved to Done: %s" % best["text"]
     else:
-        insert_task(lines, task_line, BACKLOG,
+        insert_task(lines, task_line, TODO_SECTION,
                     (IN_PROGRESS.lower(), DONE.lower(), STASH.lower()))
-        out = "moved back to Backlog: %s" % best["text"]
+        out = "moved back to Todo: %s" % best["text"]
     return 0, lines, out
 
 
@@ -403,7 +403,7 @@ def main(argv=None):
 
     p = sub.add_parser("add", help="add a new task to a section")
     p.add_argument("text")
-    p.add_argument("--section", default="Backlog")
+    p.add_argument("--section", default="Todo")
     p.add_argument("--project", default="global")
 
     p = sub.add_parser("start", help="move a task to In Progress")
@@ -414,7 +414,7 @@ def main(argv=None):
     p.add_argument("text")
     p.add_argument("--project", default="global")
 
-    p = sub.add_parser("undone", help="move a task back from Done to Backlog")
+    p = sub.add_parser("undone", help="move a task back from Done to Todo")
     p.add_argument("text")
     p.add_argument("--project", default="global")
 

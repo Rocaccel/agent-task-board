@@ -2,9 +2,9 @@
   "cases": [
     {
       "name": "canonical-sections",
-      "md": "# Tasks\n\n## Backlog\n- setup lint @medium\n- write README\n\n## In Progress\n- build kanban server\n\n## Done\n- init repo\n\n## Stash\n- waiting for API keys @high\n\n## Review\n- check screenshots\n",
+      "md": "# Tasks\n\n## Todo\n- setup lint @medium\n- write README\n\n## In Progress\n- build kanban server\n\n## Done\n- init repo\n\n## Stash\n- waiting for API keys @high\n\n## Review\n- check screenshots\n",
       "sections": [
-        {"name": "Backlog", "tasks": [
+        {"name": "Todo", "tasks": [
           {"text": "setup lint @medium", "done": false, "tags": ["@medium"]},
           {"text": "write README", "done": false, "tags": []}
         ]},
@@ -24,9 +24,9 @@
     },
     {
       "name": "legacy-checkboxes",
-      "md": "# Tasks\n\n## Backlog\n- [ ] old style task\n- plain task\n\n## Done\n- [x] old done task\n",
+      "md": "# Tasks\n\n## Todo\n- [ ] old style task\n- plain task\n\n## Done\n- [x] old done task\n",
       "sections": [
-        {"name": "Backlog", "tasks": [
+        {"name": "Todo", "tasks": [
           {"text": "old style task", "done": false, "tags": []},
           {"text": "plain task", "done": false, "tags": []}
         ]},
@@ -37,9 +37,9 @@
     },
     {
       "name": "duplicate-headings",
-      "md": "# Tasks\n\n## Backlog\n- first batch\n\n## done\n- finished earlier\n\n## Backlog\n- second batch @high\n",
+      "md": "# Tasks\n\n## Todo\n- first batch\n\n## done\n- finished earlier\n\n## Todo\n- second batch @high\n",
       "sections": [
-        {"name": "Backlog", "tasks": [
+        {"name": "Todo", "tasks": [
           {"text": "first batch", "done": false, "tags": []},
           {"text": "second batch @high", "done": false, "tags": ["@high"]}
         ]},
@@ -50,9 +50,9 @@
     },
     {
       "name": "lowercase-done",
-      "md": "# Tasks\n\n## Backlog\n- open task\n\n## done\n- closed task @low\n",
+      "md": "# Tasks\n\n## Todo\n- open task\n\n## done\n- closed task @low\n",
       "sections": [
-        {"name": "Backlog", "tasks": [
+        {"name": "Todo", "tasks": [
           {"text": "open task", "done": false, "tags": []}
         ]},
         {"name": "done", "tasks": [
@@ -62,9 +62,9 @@
     },
     {
       "name": "crlf-endings",
-      "md": "# Tasks\r\n\r\n## Backlog\r\n- crlf task @mid\r\n\r\n## Done\r\n- shipped\r\n",
+      "md": "# Tasks\r\n\r\n## Todo\r\n- crlf task @mid\r\n\r\n## Done\r\n- shipped\r\n",
       "sections": [
-        {"name": "Backlog", "tasks": [
+        {"name": "Todo", "tasks": [
           {"text": "crlf task @mid", "done": false, "tags": ["@mid"]}
         ]},
         {"name": "Done", "tasks": [
@@ -74,9 +74,9 @@
     },
     {
       "name": "notes-indent-tags",
-      "md": "# Project notes\n\nPreamble prose, not a task.\n\n## Backlog\n- ship release @high @agent:designer\n  - indented task\n\n## Review\na plain note line\n- task after a note\n",
+      "md": "# Project notes\n\nPreamble prose, not a task.\n\n## Todo\n- ship release @high @agent:designer\n  - indented task\n\n## Review\na plain note line\n- task after a note\n",
       "sections": [
-        {"name": "Backlog", "tasks": [
+        {"name": "Todo", "tasks": [
           {"text": "ship release @high @agent:designer", "done": false, "tags": ["@high", "@agent:designer"]},
           {"text": "indented task", "done": false, "tags": []}
         ]},
@@ -87,18 +87,18 @@
     },
     {
       "name": "preamble-task",
-      "md": "# Tasks\n\n- orphan task before any section\n\n## Backlog\n- real task\n",
+      "md": "# Tasks\n\n- orphan task before any section\n\n## Todo\n- real task\n",
       "sections": [
-        {"name": "Backlog", "tasks": [
+        {"name": "Todo", "tasks": [
           {"text": "real task", "done": false, "tags": []}
         ]}
       ]
     },
     {
       "name": "bare-heading",
-      "md": "# Tasks\n\n## Backlog\n- keep me\n\n## \n- orphan one\n\n##  \n- orphan two\n\n## Done\n- finished\n",
+      "md": "# Tasks\n\n## Todo\n- keep me\n\n## \n- orphan one\n\n##  \n- orphan two\n\n## Done\n- finished\n",
       "sections": [
-        {"name": "Backlog", "tasks": [
+        {"name": "Todo", "tasks": [
           {"text": "keep me", "done": false, "tags": []},
           {"text": "orphan one", "done": false, "tags": []},
           {"text": "orphan two", "done": false, "tags": []}

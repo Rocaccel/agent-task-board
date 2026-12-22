@@ -9,12 +9,12 @@
   - `add "<text>" [--section NAME] [--project NAME]` — add a new task.
   - `start "<text>" [--project NAME]` — move task to In Progress.
   - `done "<text>" [--project NAME]` — move task to Done.
-  - `undone "<text>" [--project NAME]` — move task back to Backlog.
+  - `undone "<text>" [--project NAME]` — move task back to Todo.
 - **User commands** (in the assistant):
   - `"/start <text>"` — start working on a task (sets state to In Progress).
   - `"/done <text>"` — mark task as done.
   - `"/undone <text>"` — reopen task.
-  - `"/add <text>"` — create a new task in Backlog (or given section).
+  - `"/add <text>"` — create a new task in Todo (or given section).
   - `"/board"` or `"запусти доску"` — start the server and open the board.
 - **MCP tools** (agent-task-board-mcp):
   - `board_stats`, `board_list`, `board_add`, `board_edit`, `board_delete`, `board_start`, `board_done`, `board_undone`.

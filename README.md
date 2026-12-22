@@ -31,7 +31,7 @@ The board, the editor and the agent all work with the same file.
 - **One file per project.** A task's state is its section in `TODO.md`.
 - **Multiple projects.** Tabs survive a page reload.
 - **Live updates.** File edits reach every open tab.
-- **Four columns.** Backlog, In Progress, Done, Stash.
+- **Four columns.** Todo, In Progress, Done, Stash.
 - **Custom sections.** Any `##` heading becomes its own column.
 - **Priorities.** Clicking a card cycles: none → low → mid → high.
 - **Search.** The field in the header highlights matches and shows a count.
@@ -267,7 +267,7 @@ The board shows the current state of the file.
 ```markdown
 # Tasks
 
-## Backlog
+## Todo
 - Доработать кнопку @high
 - Разобраться с пикером
 
@@ -342,7 +342,7 @@ In local network mode this computer's addresses and its name are also allowed.
 Body of `POST /api/board`:
 
 ```json
-{"project": "my-proj", "rev": "…", "action": "add", "section": "Backlog", "text": "Новая задача"}
+{"project": "my-proj", "rev": "…", "action": "add", "section": "Todo", "text": "Новая задача"}
 ```
 
 Actions:

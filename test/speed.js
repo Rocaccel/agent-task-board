@@ -83,7 +83,7 @@ async function waitReady() {
 }
 
 function boardContent() {
-  const lines = ['# Tasks', '', '## Backlog'];
+  const lines = ['# Tasks', '', '## Todo'];
   for (let i = 1; i <= TASK_COUNT; i++) {
     lines.push('- Task ' + i + (i % 3 === 0 ? ' @high' : ''));
   }
@@ -143,29 +143,29 @@ async function main() {
     '/api/board?project=' + encodeURIComponent(project)));
   results.push(await measure('add task on a ' + TASK_COUNT + ' task board', 'POST',
     '/api/board',
-    { project: project, action: 'add', section: 'Backlog', text: 'Speed probe' },
+    { project: project, action: 'add', section: 'Todo', text: 'Speed probe' },
     true));
   results.push(await measure('edit task on a ' + TASK_COUNT + ' task board', 'POST',
     '/api/board',
-    { project: project, action: 'edit', section: 'Backlog', index: 0, text: 'Speed probe edited' },
+    { project: project, action: 'edit', section: 'Todo', index: 0, text: 'Speed probe edited' },
     true));
   results.push(await measure('delete task on a ' + TASK_COUNT + ' task board', 'POST',
     '/api/board',
-    { project: project, action: 'delete', section: 'Backlog', index: TASK_COUNT - 1 },
+    { project: project, action: 'delete', section: 'Todo', index: TASK_COUNT - 1 },
     true));
   results.push(await measure('move task on a ' + TASK_COUNT + ' task board', 'POST',
     '/api/board',
     { project: project, action: 'move',
-      from: { section: 'Backlog', index: 0 },
+      from: { section: 'Todo', index: 0 },
       to: { section: 'In Progress', index: 0 } },
     true));
   results.push(await measure('priority cycle on a ' + TASK_COUNT + ' task board', 'POST',
     '/api/board',
-    { project: project, action: 'priority', section: 'Backlog', index: 0 },
+    { project: project, action: 'priority', section: 'Todo', index: 0 },
     true));
   results.push(await measure('sort board with ' + TASK_COUNT + ' tasks', 'POST',
     '/api/board',
-    { project: project, action: 'sort', section: 'Backlog' },
+    { project: project, action: 'sort', section: 'Todo' },
     true));
 
   const prev = readLastRun();

@@ -55,7 +55,7 @@ function throwsHttp(fn, status, msgPart) {
   }
 }
 
-const CANON = '# Tasks\n\n## Backlog\n- Alpha @high\n- Beta\n\n## done\n- Gamma @low\n';
+const CANON = '# Tasks\n\n## Todo\n- Alpha @high\n- Beta\n\n## done\n- Gamma @low\n';
 
 // ---------- parsing ----------
 
@@ -63,18 +63,18 @@ check('parseTodo splits preamble and sections', () => {
   const doc = lib.parseTodo(CANON);
   eq(doc.eol, '\n');
   eq(doc.preamble, ['# Tasks', '']);
-  eq(doc.sections.map((s) => s.name), ['Backlog', 'done']);
+  eq(doc.sections.map((s) => s.name), ['Todo', 'done']);
   eq(doc.sections[0].lines, ['- Alpha @high', '- Beta', '']);
 });
 
 check('parseTodo folds a repeated heading into the first section', () => {
-  const doc = lib.parseTodo('# T\n\n## Backlog\n- a\n\n## backlog\n- b\n');
+  const doc = lib.parseTodo('# T\n\n## Todo\n- a\n\n## todo\n- b\n');
   eq(doc.sections.length, 1);
   eq(doc.sections[0].lines.filter((l) => l.startsWith('- ')), ['- a', '- b']);
 });
 
 check('parseTodo keeps CRLF as the document eol', () => {
-  const doc = lib.parseTodo('# T\r\n\r\n## Backlog\r\n- a\r\n');
+  const doc = lib.parseTodo('# T\r\n\r\n## Todo\r\n- a\r\n');
   eq(doc.eol, '\r\n');
   eq(doc.sections[0].lines, ['- a', '']);
 });
@@ -83,7 +83,7 @@ check('findSection matches names case-insensitively', () => {
   const doc = lib.parseTodo(CANON);
   eq(lib.findSection(doc, 'done').name, 'done');
   eq(lib.findSection(doc, 'DONE').name, 'done');
-  eq(lib.findSection(doc, '  backlog  ').name, 'Backlog');
+  eq(lib.findSection(doc, '  todo  ').name, 'Todo');
   eq(lib.findSection(doc, 'missing'), null);
   eq(lib.findSection(doc, null), null);
   eq(lib.findSection(doc, '   '), null);
@@ -159,19 +159,19 @@ check('addSection appends with a blank line after the previous section', () => {
 
 check('addSection puts a canonical section before the next canonical one', () => {
   const doc = lib.parseTodo(
-    '# T\n\n## Backlog\n- a\n\n## Stash\n- b\n');
+    '# T\n\n## Todo\n- a\n\n## Stash\n- b\n');
   lib.addSection(doc, 'Done');
   const names = doc.sections.map((s) => s.name);
-  eq(names, ['Backlog', 'Done', 'Stash']);
+  eq(names, ['Todo', 'Done', 'Stash']);
   const out = lib.serialize(doc);
   eq(out.indexOf('## Done') < out.indexOf('## Stash'), true);
 });
 
 check('addSection appends a custom section after Stash', () => {
   const doc = lib.parseTodo(
-    '# T\n\n## Backlog\n- a\n\n## Stash\n- b\n');
+    '# T\n\n## Todo\n- a\n\n## Stash\n- b\n');
   lib.addSection(doc, 'Review');
-  eq(doc.sections.map((s) => s.name), ['Backlog', 'Stash', 'Review']);
+  eq(doc.sections.map((s) => s.name), ['Todo', 'Stash', 'Review']);
 });
 
 check('insertLineFor places tasks by ordinal, then after the last task', () => {
@@ -208,7 +208,7 @@ check('revOf hashes content, null as empty string', () => {
 check('buildBoard exposes tasks with done state from the section', () => {
   const b = lib.buildBoard('C:/p', CANON);
   eq(b.exists, true);
-  eq(b.sections.map((s) => s.name), ['Backlog', 'done']);
+  eq(b.sections.map((s) => s.name), ['Todo', 'done']);
   eq(b.sections[0].tasks, [
     { index: 0, text: 'Alpha @high', done: false, tags: ['@high'] },
     { index: 1, text: 'Beta', done: false, tags: [] },
@@ -228,7 +228,7 @@ check('buildBoard for a missing file has no sections', () => {
 
 check('add appends to the named section, creating it when missing', () => {
   const doc = lib.parseTodo(CANON);
-  lib.applyAction(doc, { action: 'add', section: 'Backlog', text: 'New one' });
+  lib.applyAction(doc, { action: 'add', section: 'Todo', text: 'New one' });
   eq(doc.sections[0].lines[0], '- New one');
   eq(doc.sections[0].lines.slice(1), ['- Alpha @high', '- Beta', '']);
   lib.applyAction(doc, { action: 'add', section: 'Fresh', text: 'Brand new' });
@@ -247,7 +247,7 @@ check('add refuses a newline or an empty section name', () => {
   throwsHttp(() => lib.applyAction(
     doc, { action: 'add', section: '', text: 't' }), 400, 'required');
   throwsHttp(() => lib.applyAction(
-    doc, { action: 'add', section: 'Backlog', text: '  ' }), 400, 'text required');
+    doc, { action: 'add', section: 'Todo', text: '  ' }), 400, 'text required');
 });
 
 check('edit rewrites the task line and drops a legacy checkbox', () => {
@@ -279,18 +279,18 @@ check('task text rejects a carriage return', () => {
 
 check('delete removes exactly the indexed task', () => {
   const doc = lib.parseTodo(CANON);
-  lib.applyAction(doc, { action: 'delete', section: 'Backlog', index: 1 });
+  lib.applyAction(doc, { action: 'delete', section: 'Todo', index: 1 });
   eq(doc.sections[0].lines, ['- Alpha @high', '']);
   throwsHttp(() => lib.applyAction(
-    doc, { action: 'delete', section: 'Backlog', index: 5 }), 400, 'task not found');
+    doc, { action: 'delete', section: 'Todo', index: 5 }), 400, 'task not found');
   throwsHttp(() => lib.applyAction(
     doc, { action: 'delete', section: 'Nope', index: 0 }), 400, 'section not found');
 });
 
 check('move creates a missing target section', () => {
-  const doc = lib.parseTodo('# Tasks\n\n## Backlog\n- One\n- Two\n');
+  const doc = lib.parseTodo('# Tasks\n\n## Todo\n- One\n- Two\n');
   lib.applyAction(doc, { action: 'move',
-    from: { section: 'Backlog', index: 1 },
+    from: { section: 'Todo', index: 1 },
     to: { section: 'Review', index: 0 } });
   const review = lib.findSection(doc, 'Review');
   eq(review !== null, true, 'Review section created');
@@ -316,9 +316,9 @@ check('move transfers a task across sections and plainifies it', () => {
 
 check('priority cycles the clicked task in place', () => {
   const doc = lib.parseTodo(CANON);
-  lib.applyAction(doc, { action: 'priority', section: 'Backlog', index: 1 });
+  lib.applyAction(doc, { action: 'priority', section: 'Todo', index: 1 });
   eq(doc.sections[0].lines[1], '- Beta @low');
-  lib.applyAction(doc, { action: 'priority', section: 'Backlog', index: 0 });
+  lib.applyAction(doc, { action: 'priority', section: 'Todo', index: 0 });
   eq(doc.sections[0].lines[0], '- Alpha');
 });
 
@@ -378,7 +378,7 @@ check('mutate applies the action, writes the file and returns the board', () => 
   const dir = tmpDir();
   fs.writeFileSync(path.join(dir, 'TODO.md'), CANON, 'utf8');
   const { text, board } = lib.mutate(
-    dir, { action: 'add', section: 'Backlog', text: 'New one' });
+    dir, { action: 'add', section: 'Todo', text: 'New one' });
   eq(fs.readFileSync(path.join(dir, 'TODO.md'), 'utf8'), text);
   eq(board.exists, true);
   eq(board.sections[0].tasks.some((t) => t.text.startsWith('New one')), true);
@@ -388,10 +388,10 @@ check('mutate applies the action, writes the file and returns the board', () => 
 check('mutate creates the canonical board when the file is missing', () => {
   const dir = tmpDir();
   const { board } = lib.mutate(
-    dir, { action: 'add', section: 'Backlog', text: 'First' });
+    dir, { action: 'add', section: 'Todo', text: 'First' });
   eq(board.exists, true);
   eq(board.sections.map((s) => s.name),
-    ['Backlog', 'In Progress', 'Done', 'Stash']);
+    ['Todo', 'In Progress', 'Done', 'Stash']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -400,7 +400,7 @@ check('mutate refuses a stale rev with 409 and leaves the file alone', () => {
   const file = path.join(dir, 'TODO.md');
   fs.writeFileSync(file, CANON, 'utf8');
   throwsHttp(() => lib.mutate(
-    dir, { rev: 'stale-rev', action: 'add', section: 'Backlog', text: 'x' }),
+    dir, { rev: 'stale-rev', action: 'add', section: 'Todo', text: 'x' }),
     409, 'stale board');
   eq(fs.readFileSync(file, 'utf8'), CANON);
   fs.rmSync(dir, { recursive: true, force: true });
@@ -421,7 +421,7 @@ check('mutate re-reads before writing: a change in the window aborts', () => {
   };
   try {
     throwsHttp(() => lib.mutate(
-      dir, { action: 'add', section: 'Backlog', text: 'Mine' }),
+      dir, { action: 'add', section: 'Todo', text: 'Mine' }),
       409, 'stale board');
   } finally {
     fs.readFileSync = realRead;

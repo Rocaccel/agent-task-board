@@ -20,7 +20,7 @@ const BASE_URL = 'http://localhost:' + PORT + '/';
 const BOARD_PY = process.env.SKILL_BOARD_PY || path.join(
   __dirname, '..', 'skill', 'task-board', 'scripts', 'board.py');
 
-const CANON = '# Tasks\n\n## Backlog\n- Alpha @high\n- Beta @low\n\n'
+const CANON = '# Tasks\n\n## Todo\n- Alpha @high\n- Beta @low\n\n'
   + '## In Progress\n- Gamma @medium\n\n## Done\n- Delta\n\n'
   + '## Stash\n- Epsilon @agent:designer\n';
 
@@ -374,9 +374,9 @@ async function main() {
 
   const project1Dir = createTestProject(baseDir, project1Name);
   const project2Dir = createTestProject(baseDir, project2Name,
-    '# Tasks\n\n## Backlog\n- Sub task @medium\n\n'
+    '# Tasks\n\n## Todo\n- Sub task @medium\n\n'
     + '## done\n- Finished earlier @low\n\n'
-    + '## Backlog\n- Also in backlog @high\n');
+    + '## Todo\n- Also in todo @high\n');
 
   // clean leftovers of previous runs
   for (const leftover of ['created-in-test', 'watchtarget', 'brokentarget']) {
@@ -427,33 +427,33 @@ async function main() {
     //    250 ms after a mutation (double-click protection)
     await page.locator('.task', { hasText: 'Alpha' }).first().click();
     check('click cycles @high -> none',
-      await waitLine(project1Dir, 'Backlog', 'Alpha', '- Alpha'),
-      sectionLine(project1Dir, 'Backlog', 'Alpha'));
+      await waitLine(project1Dir, 'Todo', 'Alpha', '- Alpha'),
+      sectionLine(project1Dir, 'Todo', 'Alpha'));
     await sleep(300);
     await page.locator('.task', { hasText: 'Alpha' }).first().click();
     check('click cycles none -> @low',
-      await waitLine(project1Dir, 'Backlog', 'Alpha', '- Alpha @low'),
-      sectionLine(project1Dir, 'Backlog', 'Alpha'));
+      await waitLine(project1Dir, 'Todo', 'Alpha', '- Alpha @low'),
+      sectionLine(project1Dir, 'Todo', 'Alpha'));
     await sleep(300);
     await page.locator('.task', { hasText: 'Alpha' }).first().click();
     check('click cycles @low -> @mid',
-      await waitLine(project1Dir, 'Backlog', 'Alpha', '- Alpha @mid'),
-      sectionLine(project1Dir, 'Backlog', 'Alpha'));
+      await waitLine(project1Dir, 'Todo', 'Alpha', '- Alpha @mid'),
+      sectionLine(project1Dir, 'Todo', 'Alpha'));
     await sleep(300);
     await page.locator('.task', { hasText: 'Alpha' }).first().click();
     check('click cycles @mid -> @high',
-      await waitLine(project1Dir, 'Backlog', 'Alpha', '- Alpha @high'),
-      sectionLine(project1Dir, 'Backlog', 'Alpha'));
+      await waitLine(project1Dir, 'Todo', 'Alpha', '- Alpha @high'),
+      sectionLine(project1Dir, 'Todo', 'Alpha'));
     await sleep(300);
     await page.locator('.task', { hasText: 'Alpha' }).first().click();
-    const cycledBack = await waitLine(project1Dir, 'Backlog', 'Alpha', '- Alpha');
+    const cycledBack = await waitLine(project1Dir, 'Todo', 'Alpha', '- Alpha');
     const txt = readTodo(project1Dir);
-    const bl = sectionText(project1Dir, 'Backlog');
-    const alphaLine = bl.split('\n').find((l) => l.includes('Alpha')) || '';
+    const todoCol = sectionText(project1Dir, 'Todo');
+    const alphaLine = todoCol.split('\n').find((l) => l.includes('Alpha')) || '';
     check('full cycle returns to none, no checkbox anywhere',
       cycledBack && !txt.includes('[x]') && !txt.includes('[ ]'), alphaLine);
     check('no auto-sort: column order stays as-is',
-      bl.indexOf('Alpha') < bl.indexOf('Beta'), bl);
+      todoCol.indexOf('Alpha') < todoCol.indexOf('Beta'), todoCol);
 
     // 1b. dragging a card over a column marks the insertion slot with
     //     a line, and the mark goes away when the drag ends
@@ -472,19 +472,19 @@ async function main() {
     //    the counter sits next to the section name now
     const head = await page.evaluate(
       () => [...document.querySelectorAll(
-        '.col[data-section="Backlog"] .h2-right > *')]
+        '.col[data-section="Todo"] .h2-right > *')]
         .map((e) => e.className));
     check('sort button sits right of +',
       JSON.stringify(head) === JSON.stringify(['add-btn', 'sort-btn']),
       JSON.stringify(head));
     check('counter sits next to the section name',
-      await page.locator('.col[data-section="Backlog"] .h2-left .count')
+      await page.locator('.col[data-section="Todo"] .h2-left .count')
         .count() === 1);
-    await page.locator('.sort-btn[data-section="Backlog"]').click();
+    await page.locator('.sort-btn[data-section="Todo"]').click();
     await sleep(600);
-    const blSorted = sectionText(project1Dir, 'Backlog');
+    const todoSorted = sectionText(project1Dir, 'Todo');
     check('sort button re-orders the column by priority',
-      blSorted.indexOf('Beta') < blSorted.indexOf('Alpha'), blSorted);
+      todoSorted.indexOf('Beta') < todoSorted.indexOf('Alpha'), todoSorted);
 
     // 3. dropping a card back on its own spot is a no-op: without a
     //     re-render the card must not stay dimmed as if still dragged
@@ -503,8 +503,8 @@ async function main() {
       await page.locator('.col[data-section="Done"] .h2-left .count')
         .count() === 1);
     check('clear button only on Done',
-      await page.locator('.col[data-section="Backlog"] .clear-btn').count() === 0);
-    check('+ button only on Backlog',
+      await page.locator('.col[data-section="Todo"] .clear-btn').count() === 0);
+    check('+ button only on Todo',
       await page.locator('.col[data-section="In Progress"] .add-btn').count() === 0
       && await page.locator('.col[data-section="Done"] .add-btn').count() === 0);
 
@@ -533,7 +533,7 @@ async function main() {
     check('Done column empty on the board',
       await page.locator('.list[data-section="Done"] .task').count() === 0);
 
-    // 6. drag Backlog/Alpha to the top of In Progress
+    // 6. drag Todo/Alpha to the top of In Progress
     let res = await page.evaluate(DRAG_JS, ['Alpha', 'In Progress', 0.0]);
     check('drag across columns',
       res === 'ok' && await waitSection(project1Dir, 'In Progress', '- Alpha'),
@@ -557,11 +557,11 @@ async function main() {
       && !readTodo(project1Dir).includes('[x]'), res);
     await sleep(300);
 
-    // 9. drag out of Stash into Backlog, then into Stash
-    res = await page.evaluate(DRAG_JS, ['Epsilon', 'Backlog', 0.0]);
+    // 9. drag out of Stash into Todo, then into Stash
+    res = await page.evaluate(DRAG_JS, ['Epsilon', 'Todo', 0.0]);
     await sleep(400);
     check('drag out of Stash',
-      res === 'ok' && sectionText(project1Dir, 'Backlog').includes('Epsilon'),
+      res === 'ok' && sectionText(project1Dir, 'Todo').includes('Epsilon'),
       res);
     res = await page.evaluate(DRAG_JS, ['Beta', 'Stash', 0.0]);
     await sleep(400);
@@ -569,7 +569,7 @@ async function main() {
       res === 'ok' && sectionText(project1Dir, 'Stash').includes('Beta'), res);
 
     // 10. add task: the modal is hidden, "+" next to the counter opens it
-    const addBtn = page.locator('.add-btn[data-section="Backlog"]');
+    const addBtn = page.locator('.add-btn[data-section="Todo"]');
     const form = page.locator('#task-text');
     check('add-task modal hidden until + is clicked',
       await page.locator('#task-modal').isHidden());
@@ -722,11 +722,11 @@ async function main() {
     await victim.hover();
     const vbox = await victim.locator('.del').boundingBox();
     const cntBefore = await page
-      .locator('.list[data-section="Backlog"] .task').count();
+      .locator('.list[data-section="Todo"] .task').count();
     await page.mouse.dblclick(vbox.x + vbox.width / 2, vbox.y + vbox.height / 2);
     await sleep(1000);
     const cntAfter = await page
-      .locator('.list[data-section="Backlog"] .task').count();
+      .locator('.list[data-section="Todo"] .task').count();
     const txtDbl = readTodo(project1Dir);
     check('double-click deletes exactly one task',
       cntAfter === cntBefore - 1
@@ -745,7 +745,7 @@ async function main() {
     await addBtn.click();
     await form.fill('Typed before the external change');
     writeTodo(project1Dir, readTodo(project1Dir).replace(
-      '## Backlog\n', '## Backlog\n- External before 409\n'));
+      '## Todo\n', '## Todo\n- External before 409\n'));
     await sleep(1000); // the SSE update arrives and is queued
     await form.press('Enter');
     await sleep(1000); // auto-retry happens here
@@ -815,7 +815,7 @@ async function main() {
 
     // 19. SSE: file change made externally appears without reload
     writeTodo(project1Dir, readTodo(project1Dir).replace(
-      '## Backlog\n', '## Backlog\n- External push @high\n'));
+      '## Todo\n', '## Todo\n- External push @high\n'));
     try {
       await page.locator('.task', { hasText: 'External push' })
         .waitFor({ timeout: 4000 });
@@ -831,11 +831,11 @@ async function main() {
     let lockPy = null;
     const lockFile = path.join(project1Dir, 'TODO.md');
     const whole = fs.readFileSync(lockFile);
-    const needle = Buffer.from('## Backlog\n');
+    const needle = Buffer.from('## Todo\n');
     const insertAt = whole.indexOf(needle);
     const changed = insertAt === -1 ? whole : Buffer.concat([
       whole.slice(0, insertAt),
-      Buffer.from('## Backlog\n- Changed under lock @low\n'),
+      Buffer.from('## Todo\n- Changed under lock @low\n'),
       whole.slice(insertAt + needle.length),
     ]);
     if (process.platform === 'win32') {
@@ -864,7 +864,7 @@ async function main() {
     }
     // recovery: once the lock is gone the next external change lands
     writeTodo(project1Dir, readTodo(project1Dir).replace(
-      '## Backlog\n', '## Backlog\n- Lock recovered @low\n'));
+      '## Todo\n', '## Todo\n- Lock recovered @low\n'));
     try {
       await page.locator('.task', { hasText: 'Lock recovered' })
         .waitFor({ timeout: 4000 });
@@ -882,7 +882,7 @@ async function main() {
     await ta.waitFor({ timeout: 3000 });
     await ta.fill('набранный текст не должен исчезнуть');
     writeTodo(project1Dir, readTodo(project1Dir).replace(
-      '## Backlog\n', '## Backlog\n- during edit @low\n'));
+      '## Todo\n', '## Todo\n- during edit @low\n'));
     await sleep(1000);
     const stillThere = await page.locator('#task-modal').isVisible()
       && await page.locator('#task-text').inputValue()
@@ -1001,7 +1001,7 @@ async function main() {
       check('project2 found in list', false, 'project2 not in modal list');
     }
 
-    // 26. this project has only Backlog + lowercase "done": the board
+    // 26. this project has only Todo + lowercase "done": the board
     //      draws those two and no phantom canonical columns; the
     //      column count and the clear button treat "done" as Done
     const colCount = await page.locator('#board .col').count();
@@ -1023,21 +1023,21 @@ async function main() {
       && subTxt.split('## done')[1].includes('Lands in lowercase section'),
       subTxt);
 
-    // 27. the file repeats "## Backlog": its second batch of tasks
-    //      must show up in the one Backlog column, and the next
+    // 27. the file repeats "## Todo": its second batch of tasks
+    //      must show up in the one Todo column, and the next
     //      rewrite must leave a single heading behind
     check('tasks from a duplicate section stay on the board',
-      await page.locator('.list[data-section="Backlog"] .task').count() === 2
-      && await page.locator('.task', { hasText: 'Also in backlog' }).count() === 1,
-      await page.locator('.list[data-section="Backlog"] .task').count());
+      await page.locator('.list[data-section="Todo"] .task').count() === 2
+      && await page.locator('.task', { hasText: 'Also in todo' }).count() === 1,
+      await page.locator('.list[data-section="Todo"] .task').count());
     status = await postRaw(JSON.stringify({
       project: project2Name, action: 'add',
-      section: 'Backlog', text: 'After the merge',
+      section: 'Todo', text: 'After the merge',
     }));
     subTxt = readTodo(project2Dir);
     check('rewrite collapses the duplicate heading',
-      status === 200 && subTxt.split('## Backlog').length - 1 === 1
-      && subTxt.includes('Also in backlog') && subTxt.includes('After the merge'),
+      status === 200 && subTxt.split('## Todo').length - 1 === 1
+      && subTxt.includes('Also in todo') && subTxt.includes('After the merge'),
       subTxt);
 
     // 28. tabs and active tab survive reload
@@ -1285,7 +1285,7 @@ async function main() {
     const watched = path.join(baseDir, 'watchtarget');
     fs.mkdirSync(watched, { recursive: true });
     fs.writeFileSync(path.join(watched, 'TODO.md'),
-      '# Tasks\n\n## Backlog\n- Watched task\n', 'utf8');
+      '# Tasks\n\n## Todo\n- Watched task\n', 'utf8');
     await new Promise((resolve, reject) => {
       const data = JSON.stringify({ name: 'watchtarget' });
       const req = http.request({
@@ -1458,7 +1458,7 @@ async function main() {
     // back and the board loads without a page reload
     fs.mkdirSync(project1Dir, { recursive: true });
     fs.writeFileSync(path.join(project1Dir, 'TODO.md'),
-      '# Tasks\n\n## Backlog\n- Back after retry\n', 'utf8');
+      '# Tasks\n\n## Todo\n- Back after retry\n', 'utf8');
     let clicked = true;
     try {
       await page.click('#retry-load', { timeout: 2000 });

@@ -1,5 +1,5 @@
 (() => {
-  const CANONICAL = ['Backlog', 'In Progress', 'Done', 'Stash'];
+  const CANONICAL = ['Todo', 'In Progress', 'Done', 'Stash'];
   // Same rule as the server: a project name is a folder name, not a path.
   // Legacy builds saved full paths as tabs; only the folder name is usable.
   const PROJECT_NAME_RE = /^[\p{L}\p{N}_-]+$/u;
@@ -265,7 +265,7 @@
         if (crossMove && crossMove.sourceProject !== projectName) {
           const move = crossMove;
           crossMove = null;
-          const targetSection = (j.sections && j.sections[0] && j.sections[0].name) || 'Backlog';
+          const targetSection = (j.sections && j.sections[0] && j.sections[0].name) || 'Todo';
           post({ action: 'add', section: targetSection, text: move.text }).catch(() => {});
           api('/api/board?project=' + encodeURIComponent(move.sourceProject), undefined, 'request failed')
             .then((b) => api('/api/board', {

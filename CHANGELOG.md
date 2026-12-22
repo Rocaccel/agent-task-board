@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-22
+
+### Changed
+
+- **Breaking:** секция канбана `Backlog` переименована в `Todo`: канонический порядок секций, шаблон нового TODO.md, значение `section` в API, команда `add --section`, строка статистики `board.py` и вся документация. Файлы TODO.md со старым заголовком `## Backlog` этот заголовок больше не считают канонической секцией — такие задачи уходят в отдельную колонку, пока заголовок не переименуют вручную.
+
 ## [0.48.1] - 2026-12-21
 
 ### Changed
@@ -506,7 +512,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.48.1...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.49.0...HEAD
+[0.49.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.0
 [0.48.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.48.1
 [0.48.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.48.0
 [0.47.7]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.47.7

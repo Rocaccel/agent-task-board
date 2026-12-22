@@ -99,14 +99,14 @@ def main():
               "Tasks: 5 total" in out, out)  # 6 tasks - 1 stash
         check("stats done count", "Done: 1" in out, out)
         check("stats in-progress count", "In Progress: 1" in out, out)
-        check("stats backlog count", "Backlog: 2" in out, out)
+        check("stats todo count", "Todo: 2" in out, out)
         check("stats extra section listed", "Review: 1" in out, out)
         check("stats stash shown separately and skipped",
               "Stash: 1" in out and "not processed" in out, out)
 
         # ---- add: create a new task in a section ----
-        code, out = run("add", "новая задача", "--section", "Backlog", project=get_project("add"))
-        check("add appends to section", code == 0 and "added to Backlog" in out, out)
+        code, out = run("add", "новая задача", "--section", "Todo", project=get_project("add"))
+        check("add appends to section", code == 0 and "added to Todo" in out, out)
         project_dir = base_dir / project_names["add"]
         text = (project_dir / "TODO.md").read_text(encoding="utf-8")
         check("add writes task line to file",
@@ -134,16 +134,16 @@ def main():
         code, out = run("done", "setup lint", project=get_project("done"))
         check("done on already-done is a no-op", code == 0 and "already" in out, out)
 
-        # ---- undone: move back from Done to Backlog ----
+        # ---- undone: move back from Done to Todo ----
         code, out = run("undone", "write README", project=get_project("undone"))
-        # README sits in Backlog, not Done -> already not done
+        # README sits in Todo, not Done -> already not done
         check("undone no-op outside Done", code == 0 and "already" in out, out)
         run("done", "write README", project=get_project("undone"))
         code, out = run("undone", "write README", project=get_project("undone"))
         project_dir = base_dir / project_names["undone"]
         text = (project_dir / "TODO.md").read_text(encoding="utf-8")
-        back = text.split("## Backlog")[1].split("##")[0]
-        check("undone moves task back to Backlog",
+        back = text.split("## Todo")[1].split("##")[0]
+        check("undone moves task back to Todo",
               code == 0 and "- write README" in back, out)
 
         # ---- no match -> exit 2, file untouched ----
@@ -166,7 +166,7 @@ def main():
         code, out = run("start", "write README", project=get_project("start"))
         project_dir = base_dir / project_names["start"]
         text = (project_dir / "TODO.md").read_text(encoding="utf-8")
-        check("start moves task out of Backlog", code == 0
+        check("start moves task out of Todo", code == 0
               and "- write README" not in text.split("## In Progress")[0], out)
         check("start appends to In Progress",
               "- build kanban server\n- write README" in text.replace("\r\n", "\n"),
@@ -192,7 +192,7 @@ def main():
         ip_dir = base_dir / ip_name
         ip_todo = ip_dir / "TODO.md"
         ip_todo.write_text(
-            "# Tasks\n\n## Backlog\n- first task\n\n## Done\n- old task\n",
+            "# Tasks\n\n## Todo\n- first task\n\n## Done\n- old task\n",
             encoding="utf-8", newline="\n")
         code, out = run("start", "first task", project=ip_name)
         text = ip_todo.read_text(encoding="utf-8")
@@ -217,7 +217,7 @@ def main():
         crlf_name = get_project("crlf")
         crlf_dir = base_dir / crlf_name
         crlf_todo = crlf_dir / "TODO.md"
-        crlf_todo.write_bytes(b"# Tasks\r\n\r\n## Backlog\r\n- crlf task\r\n")
+        crlf_todo.write_bytes(b"# Tasks\r\n\r\n## Todo\r\n- crlf task\r\n")
         code, out = run("done", "crlf task", project=crlf_name)
         raw = crlf_todo.read_bytes()
         check("CRLF preserved after edit", code == 0 and b"\r\n" in raw, out)
@@ -232,7 +232,7 @@ def main():
         ru_dir = base_dir / ru_name
         ru_todo = ru_dir / "TODO.md"
         ru_todo.write_text(
-            "# Задачи\n\n## Backlog\n- переименовать файл проекта\n"
+            "# Задачи\n\n## Todo\n- переименовать файл проекта\n"
             "- добавить кнопку удаления\n\n## Stash\n- ждать ответа API\n",
             encoding="utf-8", newline="\n")
         code, out = run("done", "переименовать файл", project=ru_name)
@@ -252,12 +252,12 @@ def main():
         leg_dir = base_dir / leg_name
         leg_todo = leg_dir / "TODO.md"
         leg_todo.write_text(
-            "# Tasks\n\n## Backlog\n- [ ] old style task\n\n"
+            "# Tasks\n\n## Todo\n- [ ] old style task\n\n"
             "## Done\n- [x] old done task\n",
             encoding="utf-8", newline="\n")
         code, out = run("stats", project=leg_name)
         check("legacy checkboxes counted by section",
-              code == 0 and "Done: 1" in out and "Backlog: 1" in out, out)
+              code == 0 and "Done: 1" in out and "Todo: 1" in out, out)
         code, out = run("done", "old style task", project=leg_name)
         text = leg_todo.read_text(encoding="utf-8")
         check("legacy line rewritten plain when moved",
@@ -273,7 +273,7 @@ def main():
         spy_name = get_project("atomic")
         spy_dir = base_dir / spy_name
         spy_todo = spy_dir / "TODO.md"
-        spy_todo.write_text("# Tasks\n\n## Backlog\n- atomic task\n",
+        spy_todo.write_text("# Tasks\n\n## Todo\n- atomic task\n",
                             encoding="utf-8", newline="\n")
         swapped = []
         real_replace = os.replace
@@ -285,7 +285,7 @@ def main():
         os.replace = spy_replace
         try:
             bm.write_lines(str(spy_todo),
-                           ["# Tasks", "", "## Backlog", "- swapped"], "\n")
+                           ["# Tasks", "", "## Todo", "- swapped"], "\n")
         finally:
             os.replace = real_replace
         check("write swaps in a temp file via os.replace",
@@ -296,14 +296,14 @@ def main():
         check("atomic write leaves no temp file and full content",
               not leftovers
               and spy_todo.read_text(encoding="utf-8")
-              == "# Tasks\n\n## Backlog\n- swapped",
+              == "# Tasks\n\n## Todo\n- swapped",
               leftovers)
 
         # a save landing between our read and our write must not be lost
         race_name = get_project("race")
         race_dir = base_dir / race_name
         race_todo = race_dir / "TODO.md"
-        race_todo.write_text("# Tasks\n\n## Backlog\n- my task\n",
+        race_todo.write_text("# Tasks\n\n## Todo\n- my task\n",
                              encoding="utf-8", newline="\n")
         appended = []
 
@@ -364,12 +364,12 @@ def main():
             want = ["Tasks: %d total" % total,
                     "Done: %d" % count("done"),
                     "In Progress: %d" % count("in progress"),
-                    "Backlog: %d" % count("backlog")]
+                    "Todo: %d" % count("todo")]
             if count("stash"):
                 want.append("Stash: %d" % count("stash"))
             for s in secs:
                 n = s["name"].lower()
-                if n not in ("done", "in progress", "backlog", "stash"):
+                if n not in ("done", "in progress", "todo", "stash"):
                     want.append("%s: %d" % (s["name"], len(s["tasks"])))
             check("grammar stats: " + case["name"],
                   code == 0 and all(w in out for w in want),

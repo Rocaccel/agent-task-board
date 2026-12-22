@@ -10,7 +10,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const FILE_NAMES = ['TODO.md']; // the only board file name
-const CANONICAL_SECTIONS = ['Backlog', 'In Progress', 'Done', 'Stash'];
+const CANONICAL_SECTIONS = ['Todo', 'In Progress', 'Done', 'Stash'];
 // Task line: "- text". Legacy checkbox ("- [ ] text" / "- [x] text") still
 // parses, but state comes from the section alone and any rewrite drops it.
 const TASK_RE = /^(\s*-\s+)(?:\[([ xX])\]\s+)?(.*)$/;

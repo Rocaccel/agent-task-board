@@ -11,7 +11,7 @@ const { spawn } = require('child_process');
 
 const PROJECT = path.join(__dirname, '..');
 const PORT = 3010;
-const FIXTURE = '# Tasks\n\n## Backlog\n- Reconnect probe @low\n';
+const FIXTURE = '# Tasks\n\n## Todo\n- Reconnect probe @low\n';
 
 let passed = 0;
 let failed = 0;

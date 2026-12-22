@@ -226,7 +226,7 @@ async function main() {
         origin: 'http://' + ip + ':' + PORT,
         payload: {
           project: 'lan-test', action: 'add',
-          section: 'Backlog', text: 'from LAN',
+          section: 'Todo', text: 'from LAN',
         },
       });
       check('same-origin LAN page may change the board', r.status === 200,
@@ -237,7 +237,7 @@ async function main() {
       origin: 'https://evil.example',
       payload: {
         project: 'lan-test', action: 'add',
-        section: 'Backlog', text: 'from web',
+        section: 'Todo', text: 'from web',
       },
     });
     check('foreign Origin still refused with LAN access on', r.status === 403,

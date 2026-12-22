@@ -26,7 +26,7 @@ A browser kanban board on top of a plain `TODO.md`. Zero runtime dependencies.
 {
   "project": "my-project",
   "action": "board_list",
-  "section": "Backlog",
+  "section": "Todo",
   "include_stash": true,
   "limit": 5
 }
@@ -36,7 +36,7 @@ A browser kanban board on top of a plain `TODO.md`. Zero runtime dependencies.
   "project": "my-project",
   "action": "board_add",
   "text": "New task text",
-  "section": "Backlog"
+  "section": "Todo"
 }
 ```
 ```json

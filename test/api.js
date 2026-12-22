@@ -500,13 +500,13 @@ async function main() {
     check('first read of a new project answers canonical board',
       r.status === 200 && first.exists === true
       && (first.sections || []).length === 4
-      && first.sections.every((s) => ['Backlog', 'In Progress', 'Done', 'Stash']
+      && first.sections.every((s) => ['Todo', 'In Progress', 'Done', 'Stash']
         .includes(s.name))
       && first.sections.every((s) => s.tasks.length === 0),
       r.status + ' ' + r.body);
     r = await postRaw(JSON.stringify({
       project: projectName, action: 'add',
-      section: 'Backlog', text: 'First task',
+      section: 'Todo', text: 'First task',
     }));
     const todoPath = created.path ? path.join(created.path, 'TODO.md') : null;
     check('first mutation adds task to TODO.md',
@@ -530,7 +530,7 @@ async function main() {
     //    current board back and never touches the file
     r = await postRaw(JSON.stringify({
       project: projectName, rev: 'stale-rev', action: 'add',
-      section: 'Backlog', text: 'Must not appear',
+      section: 'Todo', text: 'Must not appear',
     }));
     const staleBoard = r.status === 409 ? JSON.parse(r.body) : {};
     check('stale rev gets the current board back',
@@ -568,7 +568,7 @@ async function main() {
     }
     r = await postRaw(JSON.stringify({
       project: projectName, action: 'add',
-      section: 'Backlog', text: 'After SSE drop',
+      section: 'Todo', text: 'After SSE drop',
     }));
     check('server alive after dropped SSE client', r.status === 200,
       r.status + ' ' + r.body);
@@ -642,7 +642,7 @@ async function main() {
       check('hostile project name refused on board read: ' + hostile,
         cg.status === 400, cg.status + ' ' + cg.body);
       const cp = await postRaw(JSON.stringify({
-        project: hostile, action: 'add', section: 'Backlog', text: 'x',
+        project: hostile, action: 'add', section: 'Todo', text: 'x',
       }));
       check('hostile project name refused on board write: ' + hostile,
         cp.status === 400, cp.status + ' ' + cp.body);
@@ -663,7 +663,7 @@ async function main() {
       && fileAfter === fileBefore, fileAfter);
     r = await postRaw(JSON.stringify({
       project: projectName, action: 'move',
-      from: { section: 'Backlog', index: 0 },
+      from: { section: 'Todo', index: 0 },
       to: { section: 'Y\n## Smuggled', index: 0 },
     }));
     check('move into newline section name refused with 400',
@@ -797,7 +797,7 @@ async function main() {
     const cfgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tb-cfg-'));
     try {
       fs.writeFileSync(path.join(cfgDir, 'TODO.md'),
-        '# Tasks\n\n## Backlog\n\n## In Progress\n\n## Done\n\n## Stash\n', 'utf8');
+        '# Tasks\n\n## Todo\n\n## In Progress\n\n## Done\n\n## Stash\n', 'utf8');
       r = await getRaw('/api/config');
       const cfgBody = r.status === 200 ? JSON.parse(r.body) : {};
       check('GET /api/config returns 200 with baseDir',

@@ -19,7 +19,7 @@ there and copy the folder over the installed copy to keep them in sync.
 > Dream Cycle suggestions. Moving a task out of Stash is the user's call only.
 
 > **Rule (2026-11-10): before starting a task, move it to In Progress.**
-> Run `start "<text>"` as the first step of working on any Backlog task. The
+> Run `start "<text>"` as the first step of working on any Todo task. The
 > script moves the line into `## In Progress` (creating the section if the
 > file has none). It refuses Stash tasks with exit 2.
 
@@ -47,10 +47,10 @@ there and copy the folder over the installed copy to keep them in sync.
 > If `TODO.md` changed, do not commit it on its own — fold it into the same
 > commit as the other changes of that task.
 
-> **Rule (2026-11-11): pick Backlog tasks by priority, highest first.**
+> **Rule (2026-11-11): pick Todo tasks by priority, highest first.**
 > When choosing the next task to work on, take `@high` cards first, then
 > `@mid`, then `@low`, then untagged cards — ties keep file order. If no
-> Backlog task carries a priority tag at all, simply work in file order.
+> Todo task carries a priority tag at all, simply work in file order.
 
 > **Rule (2026-11-29): task texts come from `board_list`, not from `stats`.**
 > `stats` returns counts. `board_list` returns the task texts grouped by
@@ -69,7 +69,7 @@ python scripts/board.py undone "<text>" [--project NAME]
 ```
 
 - `add "<text>"` → add a new task to a section. `--section` defaults to
-  `Backlog`. Creates the section when missing. Use it to put a new card on the
+  `Todo`. Creates the section when missing. Use it to put a new card on the
   board; use `start`/`done`/`undone` only for moving an existing task.
 - Новая карточка добавляется в начало выбранной секции.
 - Exit codes: `0` — ok, `1` — error (file missing / no active tasks),
@@ -103,9 +103,9 @@ automatically.
   non-Stash tasks and moves the line into `## Done`. On exit `2`, review the printed
   candidates: if one is clearly the task the user meant, re-run with its exact
   text; otherwise show the candidates and ask which one.
-- `"/undone <text>"` → run `undone`, moves the task back from Done to Backlog
+- `"/undone <text>"` → run `undone`, moves the task back from Done to Todo
   (same matching rules).
-- `"/add <text>"` → run `add`, adds a new task to a section (default Backlog;
+- `"/add <text>"` → run `add`, adds a new task to a section (default Todo;
   creates the section when missing). This is the entry point for a new card.
 - `"/start <text>"` → run `start`, moves the task to In Progress (same
   matching rules; no-op if it is already there).
@@ -116,7 +116,7 @@ automatically.
 ## Level 3: Dream Cycle (occasional sync)
 
 Once per session, after notable progress, compare what was actually done
-against pending tasks (Backlog / In Progress / other non-Done, non-Stash
+against pending tasks (Todo / In Progress / other non-Done, non-Stash
 sections). Suggest completion **only when confidence exceeds 80%** — the
 activity must clearly correspond to the task text (near-exact description
 match, all deliverables of the task exist and work, tests for it pass):
