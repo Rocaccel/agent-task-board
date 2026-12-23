@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.3] - 2026-12-22
+
+### Fixed
+
+- Скилл `task-board` ввёл в заблуждение: команды давались без пути (из корня репо `scripts/board.py` не найти), запуск сервера сводился к порту 3000 и к CLI, который открывает `localhost:3000` без `?project=`, а коды выхода описывались неточно. Путь до `TODO.md`, приоритет корня задач и порядок запуска теперь описаны верно (`skill/task-board/SKILL.md`).
+
+### Changed
+
+- Скилл больше не говорит про коммиты: правило дублировало глобальные инструкции агента и ссылалось на скилл, которого нет в установке (`skill/task-board/SKILL.md`).
+- Установленная копия скилла ищется в `~/.agents/skills/task-board`, откуда её читает агент. `test/skill.py` снова ловит дрейф копии (`test/skill.py`).
+
 ## [0.49.2] - 2026-12-22
 
 ### Fixed
@@ -524,7 +535,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.49.2...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.49.3...HEAD
+[0.49.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.3
 [0.49.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.2
 [0.49.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.1
 [0.49.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.0

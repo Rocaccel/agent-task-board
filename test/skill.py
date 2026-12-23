@@ -379,7 +379,7 @@ def main():
         # The agent runs the installed copy, so a stale one silently breaks the
         # board commands. SKILL_INSTALL_DIR overrides the default location.
         install = pathlib.Path(os.environ.get("SKILL_INSTALL_DIR") or
-                               pathlib.Path.home() / ".config" / "opencode" /
+                               pathlib.Path.home() / ".agents" /
                                "skills" / "task-board")
         if install.is_dir():
             inst = tree_hashes(install)

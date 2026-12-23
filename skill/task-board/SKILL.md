@@ -1,6 +1,6 @@
 ---
 name: task-board
-description: OpenCode integration with the agent-task-board kanban over TODO.md — startup stats on project entry, /done, /undone, /start commands, "запусти доску" (start the server and open the board in the browser), and Dream Cycle "seems done?" suggestions. Use when starting work in a project folder that contains TODO.md, when the user asks for task/progress stats, says "/done", "/undone" or "/start" with a task description, says "запусти доску", or after notable session progress (new files, passing tests, commits) that may match pending tasks. Russian phrases "статистика по задачам", "что по задачам", "сделай задачу" also trigger it.
+description: OpenCode integration with the agent-task-board kanban over TODO.md — startup stats on project entry, /done, /undone, /start commands, "запусти доску" (start the server and open the board in the browser), and Dream Cycle "seems done?" suggestions. Use when the user asks for task/progress stats, says "/done", "/undone" or "/start" with a task description, says "запусти доску", starts work on a project that has a board (a folder with TODO.md under %USERPROFILE%\agent-task-board), or after notable session progress (new files, passing tests, commits) that may match pending tasks. Russian phrases "статистика по задачам", "что по задачам", "сделай задачу" also trigger it.
 license: 0BSD
 compatibility: Requires Python 3 for scripts/board.py; the "start the board" rule additionally needs Node.js 22+ running the board server and a browser. Works in OpenCode and other agentskills.io-compatible harnesses.
 ---
@@ -12,7 +12,9 @@ server (`node server.js` in agent-task-board) watches the file, so every edit
 below reaches the open browser over SSE automatically — no server calls needed.
 
 Canonical source: `skill/task-board/` in the agent-task-board repo — edit
-there and copy the folder over the installed copy to keep them in sync.
+there and copy the folder over the installed copy at
+`~/.agents/skills/task-board` to keep them in sync. When that copy exists,
+`python test/skill.py` fails on drift; `SKILL_INSTALL_DIR` overrides the path.
 
 > **Rule (2026-11-09): the `## Stash` section is NOT processed by the agent.**
 > Stash tasks are excluded from stats totals, from `/done` matching, and from
@@ -21,7 +23,8 @@ there and copy the folder over the installed copy to keep them in sync.
 > **Rule (2026-11-10): before starting a task, move it to In Progress.**
 > Run `start "<text>"` as the first step of working on any Todo task. The
 > script moves the line into `## In Progress` (creating the section if the
-> file has none). It refuses Stash tasks with exit 2.
+> file has none). A query that matches only Stash tasks is refused with
+> exit 2 and a note about the Stash rule.
 
 > **Rule (2026-11-10): re-read TODO.md after every completed task.**
 > The file is edited concurrently (user, browser, SSE). Never assume its
@@ -29,19 +32,16 @@ there and copy the folder over the installed copy to keep them in sync.
 > before picking the next task.
 
 > **Rule (2026-11-10): "запусти доску" → start the server and open the board.**
-> On this command the agent: (1) checks whether `node server.js` already
-> listens on port 3000 (skip step 2 if yes), (2) starts it in the background
-> from the agent-task-board folder, (3) opens the board for the **current
-> project** in the default browser:
-> `http://localhost:3000/?project=<percent-encoded project name>` (on Windows
+> On this command the agent: (1) reads the port — `PORT` or `--port` when the
+> server runs with them, else `port` in `%USERPROFILE%\.task-board\config.json`
+> (default 3000; the settings folder itself moves with `TASK_BOARD_CONFIG_DIR`),
+> (2) starts the server in the background unless `GET /api/config` on that port
+> already answers: run `node server.js` from the agent-task-board repo, or the
+> installed `agent-task-board` CLI with `--no-browser` — without that flag the
+> CLI opens `localhost:3000` itself, ignoring the config port and `?project=`,
+> (3) opens the board for the **current project** in the default browser:
+> `http://localhost:<port>/?project=<percent-encoded project name>` (on Windows
 > `Start-Process <url>`). Report the URL to the user.
-
-> **Rule (2026-11-10): commit after every completed card; push only on explicit request.**
-> After each `done` (task marked and moved to `## Done`), commit the changes
-> that task produced, via the `git-pushing` skill script with a message that
-> describes the change itself (no skill/tool names in the message). Never push:
-> run `push` only when the user explicitly asks for it — a failed push with no
-> `origin` remote is expected and must not be "fixed" on its own.
 
 > **Rule (2026-11-14): no separate commit for `TODO.md`.**
 > If `TODO.md` changed, do not commit it on its own — fold it into the same
@@ -55,10 +55,28 @@ there and copy the folder over the installed copy to keep them in sync.
 > **Rule (2026-11-29): task texts come from `board_list`, not from `stats`.**
 > `stats` returns counts. `board_list` returns the task texts grouped by
 > section, with optional `section` filter, `include_stash` and `limit`.
+> Without the MCP server, read `TODO.md` for the texts.
+
+## Where TODO.md lives
+
+The board file is `~/agent-task-board/<project>/TODO.md`, not a `TODO.md`
+inside the repo you work in. The project name mirrors the repo folder name
+(`agent-task-board`, `memmd-mcp`); `global` is the default. The server reads
+the same root, and that root moves: `--dir` beats `TODO_BASE_DIR`, which
+beats `baseDir` in `%USERPROFILE%\.task-board\config.json`, which beats
+`~/agent-task-board`. `board.py` always writes to `~/agent-task-board`, so
+with a different server root the script edits a file nobody looks at. Read
+the root first — `GET /api/config` returns `baseDir`, the UI shows it as
+`⚙ → Board settings → Projects directory` — and tell the user when the two
+disagree instead of guessing.
 
 ## Script
 
-All commands go through the script — do not hand-edit `TODO.md` for these flows:
+Board edits go through the script or the MCP tools — do not hand-edit
+`TODO.md` for these flows. Run the script from the skill folder, the
+directory holding this `SKILL.md` (`~/.agents/skills/task-board`, or
+`skill/task-board/` in the repo): the repo's own `scripts/` folder holds
+no `board.py`.
 
 ```bash
 python scripts/board.py stats  [--project NAME]      # default: global
@@ -72,8 +90,9 @@ python scripts/board.py undone "<text>" [--project NAME]
   `Todo`. Creates the section when missing. Use it to put a new card on the
   board; use `start`/`done`/`undone` only for moving an existing task.
 - Новая карточка добавляется в начало выбранной секции.
-- Exit codes: `0` — ok, `1` — error (file missing / no active tasks),
-  `2` — ambiguous match (candidates with scores printed).
+- Exit codes: `0` — ok, including no-ops and `stats` on a missing file;
+  `1` — error (missing file for a move, no active tasks, bad input);
+  `2` — no unique match: ambiguous or nothing close, candidates printed.
 
 ## MCP tools
 
@@ -88,12 +107,13 @@ same board flows as tools. When the server is connected, prefer the tools:
 
 The script stays the fallback for shells where the MCP server is not running.
 
-## Level 1: Startup Stats (project entry)
+## Startup Stats (project entry)
 
-On entering a project that has `TODO.md`, run `stats` and show its output to
-the user verbatim. Then list the task texts with `board_list` (grouped by
-section, Stash unless asked). If the session produced notable activity (files
-created, tests run, commits), append a one-line "Recent activity:" note under it,
+On entering a project that has a board (`~/agent-task-board/<project>/TODO.md`),
+run `stats` and show its output to the user verbatim. Then list the task texts
+with `board_list` (grouped by section; Stash is skipped unless the user asks).
+If the session produced notable activity — files created, tests run, commits —
+append a one-line "Recent activity:" note under it,
 e.g. `— created server.js → matches "build kanban server"`. Nothing else fires
 automatically.
 
@@ -113,7 +133,7 @@ automatically.
   board in the browser (rule above).
 - No other automation without explicit user confirmation.
 
-## Level 3: Dream Cycle (occasional sync)
+## Dream Cycle (occasional sync)
 
 Once per session, after notable progress, compare what was actually done
 against pending tasks (Todo / In Progress / other non-Done, non-Stash
@@ -140,4 +160,5 @@ match, all deliverables of the task exist and work, tests for it pass):
 
 `python test/skill.py` in the agent-task-board repo exercises the script:
 stats with Stash exclusion, done/undone matching, ambiguity and refusal
-exit codes, CRLF preservation, missing file.
+exit codes, CRLF preservation, missing file. It also compares the installed
+copy with the repo and fails on drift.
