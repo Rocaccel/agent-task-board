@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-27
+
+### Changed
+
+- Пользователь из локальной сети (remote) получил полный доступ к настройкам сервера и не отличается от локального: сняты проверки loopback на `POST /api/config`, `POST /api/restart`, `POST /api/update`, `POST /api/desktop-shortcut` и `POST /api/logs/clear`, флаг `remote` удалён из ответа `GET /api/config` и из вкладок настроек (`server.js`, `app.js`, `test/unit.js`). PIN-авторизация для гостей LAN не изменилась.
+
 ## [0.49.3] - 2026-12-22
 
 ### Fixed
@@ -535,7 +541,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.49.3...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.50.0...HEAD
+[0.50.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.50.0
 [0.49.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.3
 [0.49.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.2
 [0.49.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.1

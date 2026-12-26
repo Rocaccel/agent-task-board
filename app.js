@@ -1119,7 +1119,6 @@
         savedPort: res.savedPort || res.port,
         portFromEnv: res.portFromEnv === true,
         portLocked: res.portLocked === true,
-        remote: res.remote === true,
         version: res.version || '',
       };
       renderSettingsTabs();
@@ -1295,7 +1294,7 @@
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     if (tab === 'general') {
-      if (settingsView) renderSettings(settingsView.baseDir, settingsView.lanAccess, settingsView.lanUrls, settingsView.pin, settingsView.remote);
+      if (settingsView) renderSettings(settingsView.baseDir, settingsView.lanAccess, settingsView.lanUrls, settingsView.pin);
     } else if (tab === 'theme') {
       renderSettingsTheme();
     } else if (tab === 'lan') {
@@ -1401,7 +1400,6 @@
   });
 
   function renderSettingsSystem(port, savedPort, portFromEnv, portLocked) {
-    const remote = settingsView && settingsView.remote === true;
     const body = $('#settings-body');
     const pending = Number(savedPort) !== Number(port);
     let portHint = 'The restart button saves this port and restarts the server.';
@@ -1419,9 +1417,8 @@
         <div class="setting-inline">
           <span class="chip done">running</span>
         </div>
-        ${remote ? '' : '<p class="hint">Use the button below to restart the server.</p>'}
+        <p class="hint">Use the button below to restart the server.</p>
       </div>
-      ${remote ? '' : `
       <div class="setting-row">
         <label for="server-port">Server port</label>
         <div class="path-input-row">
@@ -1441,7 +1438,6 @@
         <p class="hint">Deletes saved log files. The current log file stays open and keeps recording.</p>
       </div>
       <div id="settings-error" role="alert" aria-live="assertive" hidden></div>
-      `}
     `;
     const portInput = $('#server-port');
     const portHintEl = $('#port-hint');
@@ -1574,14 +1570,8 @@
     }
   }
 
-  function renderSettings(baseDir, lanAccess, lanUrls, pin, remote) {
+  function renderSettings(baseDir, lanAccess, lanUrls, pin) {
     const body = $('#settings-body');
-    if (remote) {
-      body.innerHTML = `
-        <p class="hint">Server settings are available only on the local machine.</p>
-      `;
-      return;
-    }
     body.innerHTML = `
       <h3>General</h3>
       <div class="setting-row">
@@ -1616,13 +1606,6 @@
 
   function renderSettingsLan(lanAccess, lanUrls, pin) {
     const body = $('#settings-body');
-    const remote = settingsView && settingsView.remote === true;
-    if (remote) {
-      body.innerHTML = `
-        <p class="hint">Server settings are available only on the local machine.</p>
-      `;
-      return;
-    }
     const urls = lanUrls.length
       ? lanUrls.map((u) => `<code>${esc(u)}</code>`).join(' ')
       : '<span class="muted">no network address found</span>';
@@ -1675,11 +1658,10 @@
   // #settings-body so they stay visible when the user switches tabs.
   function renderSettingsFooter() {
     const footer = $('#settings-footer');
-    const remote = settingsView && settingsView.remote === true;
     footer.innerHTML = `
       <div class="settings-footer-version">Task Board v${settingsView ? settingsView.version : ''}</div>
       <div class="settings-footer-actions">
-        ${!remote ? '<button id="settings-save" type="button">Save</button>' : ''}
+        <button id="settings-save" type="button">Save</button>
         <button id="settings-cancel" type="button" class="ghost">Cancel</button>
       </div>
     `;

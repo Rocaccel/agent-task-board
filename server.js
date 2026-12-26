@@ -17,7 +17,7 @@ const filelog = require('./log');
 const shortcut = require('./shortcut');
 const update = require('./update');
 
-const VERSION = '0.49.3';
+const VERSION = '0.50.0';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -960,14 +960,10 @@ const server = http.createServer(async (req, res) => {
           
           lanUrls: lanAddresses().map((ip) => `http://${ip}:${PORT}/`),
           bootId: BOOT_ID,
-          remote: !isLoopbackRequest(req),
         });
       }
       if (req.method === 'POST') {
         assertMutationRequest(req);
-        if (!isLoopbackRequest(req)) {
-          throw new HttpError(403, 'server settings cannot be changed from a remote device');
-        }
         const body = await readJsonBody(req);
         const dir = typeof body.baseDir === 'string' ? body.baseDir.trim() : '';
         if (!dir) throw new HttpError(400, 'baseDir required');
@@ -1021,9 +1017,6 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/restart') {
       if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
       assertMutationRequest(req);
-      if (!isLoopbackRequest(req)) {
-        throw new HttpError(403, 'server cannot be restarted from a remote device');
-      }
       await readJsonBody(req);
       const child = await spawnRestart();
       res.on('finish', () => setTimeout(() => process.exit(0), 50));
@@ -1045,9 +1038,6 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/update') {
       if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
       assertMutationRequest(req);
-      if (!isLoopbackRequest(req)) {
-        throw new HttpError(403, 'update is available only on the local machine');
-      }
       await readJsonBody(req);
       const result = await update.checkAndApplyUpdate();
       if (result.status === 'updated') {
@@ -1063,9 +1053,6 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/desktop-shortcut') {
       if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
-      if (!isLoopbackRequest(req)) {
-        throw new HttpError(403, 'desktop shortcut is available only on the local machine');
-      }
       assertMutationRequest(req);
       await readJsonBody(req);
       const boardUrl = 'http://' + req.headers.host + '/';
@@ -1081,9 +1068,6 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/logs/clear') {
       if (req.method !== 'POST') throw new HttpError(405, 'method not allowed');
       assertMutationRequest(req);
-      if (!isLoopbackRequest(req)) {
-        throw new HttpError(403, 'logs can be cleared only on the local machine');
-      }
       await readJsonBody(req);
       const cleared = filelog.clear();
       if (cleared.error) throw new HttpError(500, cleared.error.message);

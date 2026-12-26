@@ -506,24 +506,6 @@ check('server opens the LAN only when the setting is on', () => {
   eq(src.includes('function allowedHostNames'), true, 'host allow-list missing');
 });
 
-// Remote devices open the board in read/manage-tasks mode but must not see
-// or use server-admin controls (base dir, PIN, LAN toggle, restart).
-check('remote devices cannot access server-admin settings', () => {
-  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-  eq(server.includes('remote: !isLoopbackRequest(req)'), true, 'config must report remote flag');
-  eq(server.includes('server settings cannot be changed from a remote device'), true, 'config POST must reject remote');
-  eq(server.includes('server cannot be restarted from a remote device'), true, 'restart must reject remote');
-  eq(app.includes('Server settings are available only on the local machine.'), true, 'remote settings notice missing');
-  // The four admin controls must be absent from the remote branch.
-  const remoteBranch = app.split('Server settings are available only on the local machine.')[1] || '';
-  const beforeReturn = remoteBranch.split('return;')[0];
-  eq(beforeReturn.includes('base-dir'), false, 'remote branch must not render base dir');
-  eq(beforeReturn.includes('pin-code'), false, 'remote branch must not render PIN field');
-  eq(beforeReturn.includes('lan-access'), false, 'remote branch must not render LAN toggle');
-  eq(beforeReturn.includes('settings-restart'), false, 'remote branch must not render restart button');
-});
-
 check('server exposes CLI flags and a version constant', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   eq(/const VERSION = '\d+\.\d+\.\d+'/.test(src), true, 'VERSION constant missing');
@@ -587,7 +569,6 @@ check('log file support is wired end to end', () => {
   eq(server.includes('filelog.write(kind'), true, 'errors must reach the log');
   eq(server.includes('filelog.write(`Task Board:'), true, 'addresses must reach the log');
   eq(server.includes("url.pathname === '/api/logs/clear'"), true, 'clear route missing');
-  eq(server.includes('logs can be cleared only on the local machine'), true, 'clear must be local only');
   eq(server.includes('{ ok: true, deleted: cleared.deleted }'), true, 'clear must report a count');
   eq(app.includes('settings-clear-logs'), true, 'settings button missing');
   eq(app.includes("api('/api/logs/clear'"), true, 'button must call the endpoint');
@@ -628,7 +609,7 @@ check('PWA assets are registered as static routes', () => {
     'icon generator missing');
 });
 
-check('desktop shortcut is wired with local-only guards', () => {
+check('desktop shortcut is wired', () => {
   const shortcut = fs.readFileSync(path.join(__dirname, '..', 'shortcut.js'), 'utf8');
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
@@ -638,8 +619,6 @@ check('desktop shortcut is wired with local-only guards', () => {
   eq(shortcut.includes('UserChoice'), true, 'default browser lookup missing');
   eq(server.includes('/api/pick-folder'), false, 'pick route must be gone');
   eq(server.includes("url.pathname === '/api/desktop-shortcut'"), true, 'shortcut route missing');
-  eq(server.includes('desktop shortcut is available only on the local machine'), true,
-    'shortcut must be local only');
   eq(app.includes('id="base-dir"'), false, 'projects directory must be read-only');
   eq(app.includes('<code>${esc(baseDir)}</code>'), true, 'current directory must be rendered');
   eq(app.includes('settings-desktop-shortcut'), true, 'shortcut button missing');
