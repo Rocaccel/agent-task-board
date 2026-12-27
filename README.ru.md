@@ -5,12 +5,10 @@
 # Agent Task Board
 
 *Канбан-доска в браузере поверх обычного `TODO.md`. Задачи живут в файлах, а обновления приходят в браузер без перезагрузки.*
-
+[![Release](https://img.shields.io/github/v/release/Rocaccel/agent-task-board?style=flat-square)](https://github.com/Rocaccel/agent-task-board/releases/latest)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#установка)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
-
-**v0.47.7**
 
 [Возможности](#возможности) • [Как работает](#как-работает) • [Установка](#установка) • [Настройка](#настройка) • [Использование](#использование) • [Интеграция с агентом](#интеграция-с-агентом) • [API](#api) • [Тесты](#тесты)
 

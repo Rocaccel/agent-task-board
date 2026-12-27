@@ -6,11 +6,10 @@
 
 *A browser kanban board on top of a plain `TODO.md`. Tasks live in files, and updates reach the browser without a reload.*
 
+[![Release](https://img.shields.io/github/v/release/Rocaccel/agent-task-board?style=flat-square)](https://github.com/Rocaccel/agent-task-board/releases/latest)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Zero dependencies](https://img.shields.io/badge/zero%20dependencies-—-2ea44f)](#installation)
 [![License](https://img.shields.io/badge/license-0BSD-blue?style=flat-square)](LICENSE)
-
-**v0.47.7**
 
 [Features](#features) • [How it works](#how-it-works) • [Installation](#installation) • [Configuration](#configuration) • [Usage](#usage) • [Agent integration](#agent-integration) • [API](#api) • [Tests](#tests)
 
