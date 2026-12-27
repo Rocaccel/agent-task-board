@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.3] - 2026-12-27
+
+### Changed
+
+- Диалог Add task и Edit task теперь центрируется по странице точно: панель тегов выведена из потока и позиционируется абсолютно слева от диалога с зазором 15 px, центрируясь по его вертикали. Раньше по центру оказывалась вся пара «панель + диалог», и диалог был смещён вправо. На экранах уже 760 px панель возвращается в поток над диалогом.
+
 ## [0.51.2] - 2026-12-27
 
 ### Changed
@@ -564,7 +570,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.51.2...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.51.3...HEAD
+[0.51.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.51.3
 [0.51.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.51.2
 [0.51.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.51.1
 [0.51.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.51.0

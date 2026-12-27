@@ -784,15 +784,16 @@ button:hover { filter: brightness(1.1); }
 #create-error { color: var(--high); font-size: 12px; }
 
 #task-modal .task-layout {
-  display: flex;
-  gap: 15px;
-  align-items: center;
+  position: relative;
   width: max-content;
   max-width: 100%;
 }
 
 .tag-panel {
-  flex: none;
+  position: absolute;
+  right: calc(100% + 15px);
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   flex-direction: column;
   width: 216px;
@@ -844,9 +845,15 @@ button:hover { filter: brightness(1.1); }
 #task-modal .actions button { padding: 5px 14px; line-height: 1.4; }
 
 @media (max-width: 760px) {
-  #task-modal .task-layout { flex-direction: column; align-items: stretch; width: 100%; }
+  #task-modal .task-layout { width: 100%; }
   #task-modal .dialog { width: 100%; }
-  .tag-panel { width: 100%; height: auto; }
+  .tag-panel {
+    position: static;
+    transform: none;
+    width: 100%;
+    height: auto;
+    margin-bottom: 15px;
+  }
 }
 
 .actions { display: flex; gap: 8px; justify-content: flex-end; }
