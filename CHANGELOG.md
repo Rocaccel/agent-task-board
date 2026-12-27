@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.1] - 2026-12-27
+
+### Fixed
+
+- Чипы в панели тегов выровнены по левому краю под заголовками Prio / Need / Type: кнопки больше не центрируются внутри колонки и не уезжают от подписей.
+- Теги из колонок Need и Type при выборе подсвечиваются цветом `--accent`, как `@loop`: раньше правило подсветки существовало только для приоритетов и `@loop`, и выбранный `@bug` или `@desired` оставался серым.
+
 ## [0.51.0] - 2026-12-27
 
 ### Added
@@ -551,7 +558,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.51.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.51.1...HEAD
+[0.51.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.51.1
 [0.51.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.51.0
 [0.50.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.50.0
 [0.49.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.3
