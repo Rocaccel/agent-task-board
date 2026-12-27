@@ -63,25 +63,46 @@
   </div>
 </div>
 
-<div id="task-modal" hidden>
-  <div class="dialog" role="dialog" aria-modal="true" aria-label="Add task">
-    <h3 id="task-modal-title">Add task</h3>
-    <form id="task-form">
-      <textarea id="task-text" placeholder="Task text" rows="3"
-                spellcheck="false" autocomplete="off"></textarea>
-      <div id="task-chips" class="tag-chips" role="group" aria-label="Task tags">
+<div id="task-modal" hidden role="dialog" aria-modal="true"
+     aria-labelledby="task-modal-title">
+ <div class="task-layout">
+  <div class="tag-panel">
+    <h3>Tags</h3>
+    <div id="task-chips" class="tag-cols" role="group" aria-label="Task tags">
+      <div class="tag-col" role="group" aria-label="Prio">
+        <span class="tag-col-name" aria-hidden="true">Prio</span>
         <button type="button" class="chip" data-prio="high" aria-pressed="false">@high</button>
         <button type="button" class="chip" data-prio="mid" aria-pressed="false">@mid</button>
         <button type="button" class="chip" data-prio="low" aria-pressed="false">@low</button>
+      </div>
+      <div class="tag-col" role="group" aria-label="Need">
+        <span class="tag-col-name" aria-hidden="true">Need</span>
+        <button type="button" class="chip" data-tag="@required" aria-pressed="false">@required</button>
+        <button type="button" class="chip" data-tag="@desired" aria-pressed="false">@desired</button>
+        <button type="button" class="chip" data-tag="@idea" aria-pressed="false">@idea</button>
+      </div>
+      <div class="tag-col" role="group" aria-label="Type">
+        <span class="tag-col-name" aria-hidden="true">Type</span>
+        <button type="button" class="chip" data-tag="@bug" aria-pressed="false">@bug</button>
+        <button type="button" class="chip" data-tag="@feature" aria-pressed="false">@feature</button>
+        <button type="button" class="chip" data-tag="@refactor" aria-pressed="false">@refactor</button>
+        <button type="button" class="chip" data-tag="@research" aria-pressed="false">@research</button>
         <button type="button" class="chip" data-loop aria-pressed="false">@loop</button>
       </div>
-      <p class="tag-hint">Priority ranks the card in its column. @loop keeps it for reuse.</p>
+    </div>
+  </div>
+  <div class="dialog">
+    <h3 id="task-modal-title">Add task</h3>
+    <form id="task-form">
+      <textarea id="task-text" placeholder="Task text" rows="3" aria-label="Task text"
+                spellcheck="false" autocomplete="off"></textarea>
       <div class="actions">
         <button id="task-add" type="submit">Add</button>
         <button id="task-cancel" type="button" class="ghost">Cancel</button>
       </div>
     </form>
   </div>
+ </div>
 </div>
 
 <div id="confirm-modal" hidden>

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-27
+
+### Added
+
+- В окне задачи появились теги `@required`, `@desired`, `@idea`, `@bug`, `@feature`, `@refactor` и `@research`: клик по чипу добавляет тег в текст карточки или убирает его, как это уже работало для приоритетов и `@loop`.
+
+### Changed
+
+- Окна Add task и Edit task приведены к макету: панель тегов вынесена отдельным блоком слева от диалога с зазором 15 px, чипы разложены по колонкам Prio / Need / Type, `@loop` прижат к низу своей колонки, подсказка про приоритет убрана. Внутри диалога зазоры выровнены до 17 px, поле ввода стартует с 131 px, кнопки получили отступы по макету, а рамка поля при фокусе остаётся серой — синяя подсветка осталась только для перехода с клавиатуры.
+
 ## [0.50.0] - 2026-12-27
 
 ### Changed
@@ -541,7 +551,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.50.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.51.0...HEAD
+[0.51.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.51.0
 [0.50.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.50.0
 [0.49.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.3
 [0.49.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.49.2

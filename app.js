@@ -38,7 +38,6 @@
   const taskChips = $('#task-chips');
   const taskAddBtn = $('#task-add');
   const taskModalTitle = $('#task-modal-title');
-  const taskDialog = taskModal.querySelector('.dialog');
 
   let tabs = [];
   let projectName = '';  // active tab's project name
@@ -669,7 +668,6 @@
     addSection = section;
     taskModalTitle.textContent = 'Add task';
     taskAddBtn.textContent = 'Add';
-    taskDialog.setAttribute('aria-label', 'Add task');
     taskText.value = '';
     syncTaskChips();
     openModal(taskModal, taskText);
@@ -686,7 +684,6 @@
     };
     taskModalTitle.textContent = 'Edit task';
     taskAddBtn.textContent = 'Save';
-    taskDialog.setAttribute('aria-label', 'Edit task');
     taskText.value = stripSysTags(task.dataset.raw);
     syncTaskChips();
     openModal(taskModal, taskText);
@@ -762,6 +759,9 @@
   // chip removes the tag; a priority chip replaces the previous one.
   const prioRe = /(^|[ \t])@(high|mid|medium|low)(?=[ \t]|$)/i;
   const loopRe = /(^|[ \t])@loop(?![\w-])/i;
+  const tagReCache = {};
+  const tagRe = (tag) => tagReCache[tag]
+    || (tagReCache[tag] = new RegExp('(^|[ \\t])' + tag + '(?![\\w-])', 'i'));
 
   function currentPrio(text) {
     const m = text.match(prioRe);
@@ -795,6 +795,9 @@
     taskChips.querySelectorAll('.chip[data-prio]').forEach((chip) => {
       chip.setAttribute('aria-pressed', String(chip.dataset.prio === prio));
     });
+    taskChips.querySelectorAll('.chip[data-tag]').forEach((chip) => {
+      chip.setAttribute('aria-pressed', String(tagRe(chip.dataset.tag).test(text)));
+    });
     taskChips.querySelector('.chip[data-loop]')
       .setAttribute('aria-pressed', String(loopRe.test(text)));
   }
@@ -812,6 +815,11 @@
       const active = loopRe.test(text);
       text = dropTag(text, loopRe);
       if (!active) text = withTag(text, '@loop');
+    } else if (chip.dataset.tag) {
+      const re = tagRe(chip.dataset.tag);
+      const active = re.test(text);
+      text = dropTag(text, re);
+      if (!active) text = withTag(text, chip.dataset.tag);
     } else {
       return;
     }

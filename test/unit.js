@@ -782,7 +782,7 @@ check('task modal replaces the inline add and edit forms', () => {
   eq(app.includes("form class=\"add\""), false, 'add form markup must be gone');
   eq(css.includes('#task-form'), true, 'form styles missing');
   eq(css.includes('#task-text'), true, 'field styles missing');
-  eq(css.includes('.tag-chips'), true, 'chip styles missing');
+  eq(css.includes('.tag-panel'), true, 'tag panel styles missing');
   eq(css.includes('textarea.edit'), false, 'inline editor styles must be gone');
 });
 

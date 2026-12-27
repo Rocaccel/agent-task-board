@@ -781,9 +781,51 @@ button:hover { filter: brightness(1.1); }
 #create-name:focus { outline: none; border-color: var(--accent); }
 #create-error { color: var(--high); font-size: 12px; }
 
-#task-modal .dialog { width: min(420px, 100%); }
-#task-form { display: flex; flex-direction: column; gap: 10px; }
+#task-modal .task-layout {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  width: max-content;
+  max-width: 100%;
+}
+
+.tag-panel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 216px;
+  height: 248px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.tag-panel h3 {
+  margin: 0 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .65px;
+  color: var(--muted);
+}
+.tag-cols {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  column-gap: 8px;
+}
+.tag-col { display: flex; flex-direction: column; gap: 8px; }
+.tag-col:last-child { height: 100%; }
+.tag-col-name { font-size: 12px; color: var(--muted); }
+.tag-panel .chip { padding: 2px 0; line-height: 12px; white-space: nowrap; }
+.tag-panel .chip[data-loop] { margin-top: auto; }
+
+#task-modal .dialog { width: 420px; min-width: 0; gap: 17px; }
+#task-modal .dialog h3 { margin: 0; }
+#task-form { display: flex; flex-direction: column; gap: 17px; }
 #task-text {
+  min-height: 131px;
   padding: 10px 12px;
   font: inherit;
   line-height: 1.4;
@@ -795,10 +837,15 @@ button:hover { filter: brightness(1.1); }
   overflow-y: hidden;
 }
 #task-text::placeholder { color: var(--muted); }
-#task-text:focus { outline: none; border-color: var(--accent); }
+#task-text:focus { outline: none; }
 
-.tag-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.tag-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+#task-modal .actions button { padding: 5px 14px; line-height: 1.4; }
+
+@media (max-width: 760px) {
+  #task-modal .task-layout { flex-direction: column; align-items: stretch; width: 100%; }
+  #task-modal .dialog { width: 100%; }
+  .tag-panel { width: 100%; height: auto; }
+}
 
 .actions { display: flex; gap: 8px; justify-content: flex-end; }
 #projects-create { margin-right: auto; }

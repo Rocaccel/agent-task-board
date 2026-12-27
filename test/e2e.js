@@ -632,16 +632,14 @@ async function main() {
     // text stays the source of truth, so typed tags light their chip
     await addBtn.click();
     check('add-task modal shows tag chips',
-      await page.locator('#task-chips .chip').count() === 4
+      await page.locator('#task-chips .chip').count() === 11
       && await page.locator('#task-chips').isVisible());
     const chipTexts = await page.locator('#task-chips .chip').allInnerTexts();
     check('chips carry tag labels',
       JSON.stringify(chipTexts)
-      === JSON.stringify(['@high', '@mid', '@low', '@loop']),
+      === JSON.stringify(['@high', '@mid', '@low', '@required', '@desired',
+        '@idea', '@bug', '@feature', '@refactor', '@research', '@loop']),
       JSON.stringify(chipTexts));
-    check('chip hint explains the tags',
-      await page.locator('#task-modal .tag-hint').innerText()
-      === 'Priority ranks the card in its column. @loop keeps it for reuse.');
     const chipBorder = await page.locator('.chip[data-prio="high"]')
       .evaluate((el) => getComputedStyle(el).borderTopWidth);
     check('chips have no border', chipBorder === '0px', chipBorder);
