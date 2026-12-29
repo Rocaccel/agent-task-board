@@ -55,7 +55,7 @@ function throwsHttp(fn, status, msgPart) {
   }
 }
 
-const CANON = '# Tasks\n\n## Todo\n- Alpha @high\n- Beta\n\n## done\n- Gamma @low\n';
+const CANON = '# Tasks\n\n## Todo\n- Alpha #high\n- Beta\n\n## done\n- Gamma #low\n';
 
 // ---------- parsing ----------
 
@@ -64,7 +64,7 @@ check('parseTodo splits preamble and sections', () => {
   eq(doc.eol, '\n');
   eq(doc.preamble, ['# Tasks', '']);
   eq(doc.sections.map((s) => s.name), ['Todo', 'done']);
-  eq(doc.sections[0].lines, ['- Alpha @high', '- Beta', '']);
+  eq(doc.sections[0].lines, ['- Alpha #high', '- Beta', '']);
 });
 
 check('parseTodo folds a repeated heading into the first section', () => {
@@ -104,46 +104,43 @@ check('plainTask drops a legacy checkbox and trailing spaces', () => {
 });
 
 check('extractTags finds tags or returns an empty list', () => {
-  eq(lib.extractTags('do it @a @b:1'), ['@a', '@b:1']);
+  eq(lib.extractTags('do it #a #b:1'), ['#a', '#b:1']);
   eq(lib.extractTags('no tags here'), []);
 });
 
 // ---------- priorities ----------
 
 check('prioRank ranks tags and ignores lookalikes', () => {
-  eq(lib.prioRank('x @high'), 0);
-  eq(lib.prioRank('x @MID'), 1);
-  eq(lib.prioRank('x @medium'), 1);
-  eq(lib.prioRank('x @low'), 2);
+  eq(lib.prioRank('x #high'), 0);
+  eq(lib.prioRank('x #MID'), 1);
+  eq(lib.prioRank('x #medium'), 3);
+  eq(lib.prioRank('x #low'), 2);
   eq(lib.prioRank('no tag'), 3);
-  eq(lib.prioRank('x @higher'), 3);
-  eq(lib.prioRank('x @mid.'), 3);
+  eq(lib.prioRank('x #higher'), 3);
+  eq(lib.prioRank('x #mid.'), 3);
+  eq(lib.prioRank('x @high'), 3, 'old @ marker is plain text now');
 });
 
 check('cyclePrio walks none -> low -> mid -> high -> none', () => {
-  eq(lib.cyclePrio('Alpha'), 'Alpha @low');
-  eq(lib.cyclePrio('Alpha @low'), 'Alpha @mid');
-  eq(lib.cyclePrio('Alpha @mid'), 'Alpha @high');
-  eq(lib.cyclePrio('Alpha @high'), 'Alpha');
-  eq(lib.cyclePrio('@high'), '');
-});
-
-check('cyclePrio treats legacy @medium as @mid', () => {
-  eq(lib.cyclePrio('Alpha @medium'), 'Alpha @high');
+  eq(lib.cyclePrio('Alpha'), 'Alpha #low');
+  eq(lib.cyclePrio('Alpha #low'), 'Alpha #mid');
+  eq(lib.cyclePrio('Alpha #mid'), 'Alpha #high');
+  eq(lib.cyclePrio('Alpha #high'), 'Alpha');
+  eq(lib.cyclePrio('#high'), '');
 });
 
 check('cyclePrio normalizes only the cut, not the whole text', () => {
-  eq(lib.cyclePrio('a  b'), 'a  b @low');
-  eq(lib.cyclePrio('a  @low  b'), 'a b @mid');
+  eq(lib.cyclePrio('a  b'), 'a  b #low');
+  eq(lib.cyclePrio('a  #low  b'), 'a b #mid');
 });
 
 check('sortSectionByPriority orders tasks high to none, stable within a rank', () => {
   const sec = {
-    lines: ['- none1', '- l1 @low', '- h1 @high', '- m1 @mid', '- l2 @low', 'note'],
+    lines: ['- none1', '- l1 #low', '- h1 #high', '- m1 #mid', '- l2 #low', 'note'],
   };
   lib.sortSectionByPriority(sec);
   eq(sec.lines, [
-    '- h1 @high', '- m1 @mid', '- l1 @low', '- l2 @low', '- none1', 'note',
+    '- h1 #high', '- m1 #mid', '- l1 #low', '- l2 #low', '- none1', 'note',
   ]);
 });
 
@@ -210,11 +207,11 @@ check('buildBoard exposes tasks with done state from the section', () => {
   eq(b.exists, true);
   eq(b.sections.map((s) => s.name), ['Todo', 'done']);
   eq(b.sections[0].tasks, [
-    { index: 0, text: 'Alpha @high', done: false, tags: ['@high'] },
+    { index: 0, text: 'Alpha #high', done: false, tags: ['#high'] },
     { index: 1, text: 'Beta', done: false, tags: [] },
   ]);
   eq(b.sections[1].tasks, [
-    { index: 0, text: 'Gamma @low', done: true, tags: ['@low'] },
+    { index: 0, text: 'Gamma #low', done: true, tags: ['#low'] },
   ]);
 });
 
@@ -230,14 +227,14 @@ check('add appends to the named section, creating it when missing', () => {
   const doc = lib.parseTodo(CANON);
   lib.applyAction(doc, { action: 'add', section: 'Todo', text: 'New one' });
   eq(doc.sections[0].lines[0], '- New one');
-  eq(doc.sections[0].lines.slice(1), ['- Alpha @high', '- Beta', '']);
+  eq(doc.sections[0].lines.slice(1), ['- Alpha #high', '- Beta', '']);
   lib.applyAction(doc, { action: 'add', section: 'Fresh', text: 'Brand new' });
   eq(doc.sections[2].name, 'Fresh');
   eq(doc.sections[2].lines[0], '- Brand new');
   eq(doc.sections[2].lines.slice(1), ['']);
   lib.applyAction(doc, { action: 'add', section: 'DONE', text: 'To done' });
   eq(doc.sections[1].lines[0], '- To done');
-  eq(doc.sections[1].lines.slice(1), ['- Gamma @low', '']);
+  eq(doc.sections[1].lines.slice(1), ['- Gamma #low', '']);
 });
 
 check('add refuses a newline or an empty section name', () => {
@@ -262,13 +259,6 @@ check('edit rewrites the task line and drops a legacy checkbox', () => {
     doc, { action: 'edit', section: 'S', index: 9, text: 'x' }), 400, 'task not found');
 });
 
-check('edit strips legacy @created and @edited tags', () => {
-  const doc = lib.parseTodo(
-    '# T\n\n## S\n- task @created:2020-01-01T00:00:00.000Z @edited:2020-02-02T00:00:00.000Z\n');
-  lib.applyAction(doc, { action: 'edit', section: 'S', index: 0, text: 'task' });
-  eq(doc.sections[0].lines[0], '- task');
-});
-
 check('task text rejects a carriage return', () => {
   const doc = lib.parseTodo('# T\n\n## S\n- x\n');
   throwsHttp(() => lib.applyAction(
@@ -280,7 +270,7 @@ check('task text rejects a carriage return', () => {
 check('delete removes exactly the indexed task', () => {
   const doc = lib.parseTodo(CANON);
   lib.applyAction(doc, { action: 'delete', section: 'Todo', index: 1 });
-  eq(doc.sections[0].lines, ['- Alpha @high', '']);
+  eq(doc.sections[0].lines, ['- Alpha #high', '']);
   throwsHttp(() => lib.applyAction(
     doc, { action: 'delete', section: 'Todo', index: 5 }), 400, 'task not found');
   throwsHttp(() => lib.applyAction(
@@ -317,15 +307,15 @@ check('move transfers a task across sections and plainifies it', () => {
 check('priority cycles the clicked task in place', () => {
   const doc = lib.parseTodo(CANON);
   lib.applyAction(doc, { action: 'priority', section: 'Todo', index: 1 });
-  eq(doc.sections[0].lines[1], '- Beta @low');
+  eq(doc.sections[0].lines[1], '- Beta #low');
   lib.applyAction(doc, { action: 'priority', section: 'Todo', index: 0 });
   eq(doc.sections[0].lines[0], '- Alpha');
 });
 
 check('sort orders the section by priority rank', () => {
-  const doc = lib.parseTodo('# T\n\n## S\n- plain\n- x @high\n');
+  const doc = lib.parseTodo('# T\n\n## S\n- plain\n- x #high\n');
   lib.applyAction(doc, { action: 'sort', section: 'S' });
-  eq(doc.sections[0].lines, ['- x @high', '- plain', '']);
+  eq(doc.sections[0].lines, ['- x #high', '- plain', '']);
 });
 
 check('clear drops task lines but keeps notes and the section', () => {
@@ -337,12 +327,12 @@ check('clear drops task lines but keeps notes and the section', () => {
   eq(empty.sections[0].lines, ['']);
 });
 
-check('clear keeps cards tagged @loop', () => {
+check('clear keeps cards tagged #loop', () => {
   const doc = lib.parseTodo(
-    '# T\n\n## Done\n- one\n- daily report @loop\n- two @LOOP\n- three @looped\n');
+    '# T\n\n## Done\n- one\n- daily report #loop\n- two #LOOP\n- three #looped\n');
   lib.applyAction(doc, { action: 'clear', section: 'Done' });
   eq(doc.sections[0].lines,
-    ['- daily report @loop', '- two @LOOP', '']);
+    ['- daily report #loop', '- two #LOOP', '']);
 });
 
 check('unknown action is rejected', () => {
@@ -415,7 +405,7 @@ check('mutate re-reads before writing: a change in the window aborts', () => {
   fs.readFileSync = function (p, ...rest) {
     if (path.resolve(String(p)) === path.resolve(file)) {
       reads++;
-      if (reads === 2) return CANON + '- external save @low\n';
+      if (reads === 2) return CANON + '- external save #low\n';
     }
     return realRead.call(fs, p, ...rest);
   };

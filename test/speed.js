@@ -85,9 +85,9 @@ async function waitReady() {
 function boardContent() {
   const lines = ['# Tasks', '', '## Todo'];
   for (let i = 1; i <= TASK_COUNT; i++) {
-    lines.push('- Task ' + i + (i % 3 === 0 ? ' @high' : ''));
+    lines.push('- Task ' + i + (i % 3 === 0 ? ' #high' : ''));
   }
-  lines.push('', '## In Progress', '- Running @mid', '', '## Done', '- Finished', '');
+  lines.push('', '## In Progress', '- Running #mid', '', '## Done', '- Finished', '');
   return lines.join('\n') + '\n';
 }
 

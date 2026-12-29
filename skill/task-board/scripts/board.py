@@ -157,7 +157,7 @@ def plain(line):
 
 
 def normalize(text):
-    text = re.sub(r"[\w:-]*@\S+", "", text)  # drop @tags
+    text = re.sub(r"[\w:-]*#\S+", "", text)  # drop #tags
     text = re.sub(r"\W+", " ", text.lower())  # keep unicode letters/digits
     return " ".join(text.split())
 

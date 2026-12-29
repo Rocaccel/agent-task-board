@@ -2,10 +2,10 @@
   "cases": [
     {
       "name": "canonical-sections",
-      "md": "# Tasks\n\n## Todo\n- setup lint @medium\n- write README\n\n## In Progress\n- build kanban server\n\n## Done\n- init repo\n\n## Stash\n- waiting for API keys @high\n\n## Review\n- check screenshots\n",
+      "md": "# Tasks\n\n## Todo\n- setup lint #mid\n- write README\n\n## In Progress\n- build kanban server\n\n## Done\n- init repo\n\n## Stash\n- waiting for API keys #high\n\n## Review\n- check screenshots\n",
       "sections": [
         {"name": "Todo", "tasks": [
-          {"text": "setup lint @medium", "done": false, "tags": ["@medium"]},
+          {"text": "setup lint #mid", "done": false, "tags": ["#mid"]},
           {"text": "write README", "done": false, "tags": []}
         ]},
         {"name": "In Progress", "tasks": [
@@ -15,7 +15,7 @@
           {"text": "init repo", "done": true, "tags": []}
         ]},
         {"name": "Stash", "tasks": [
-          {"text": "waiting for API keys @high", "done": false, "tags": ["@high"]}
+          {"text": "waiting for API keys #high", "done": false, "tags": ["#high"]}
         ]},
         {"name": "Review", "tasks": [
           {"text": "check screenshots", "done": false, "tags": []}
@@ -37,11 +37,11 @@
     },
     {
       "name": "duplicate-headings",
-      "md": "# Tasks\n\n## Todo\n- first batch\n\n## done\n- finished earlier\n\n## Todo\n- second batch @high\n",
+      "md": "# Tasks\n\n## Todo\n- first batch\n\n## done\n- finished earlier\n\n## Todo\n- second batch #high\n",
       "sections": [
         {"name": "Todo", "tasks": [
           {"text": "first batch", "done": false, "tags": []},
-          {"text": "second batch @high", "done": false, "tags": ["@high"]}
+          {"text": "second batch #high", "done": false, "tags": ["#high"]}
         ]},
         {"name": "done", "tasks": [
           {"text": "finished earlier", "done": true, "tags": []}
@@ -50,22 +50,22 @@
     },
     {
       "name": "lowercase-done",
-      "md": "# Tasks\n\n## Todo\n- open task\n\n## done\n- closed task @low\n",
+      "md": "# Tasks\n\n## Todo\n- open task\n\n## done\n- closed task #low\n",
       "sections": [
         {"name": "Todo", "tasks": [
           {"text": "open task", "done": false, "tags": []}
         ]},
         {"name": "done", "tasks": [
-          {"text": "closed task @low", "done": true, "tags": ["@low"]}
+          {"text": "closed task #low", "done": true, "tags": ["#low"]}
         ]}
       ]
     },
     {
       "name": "crlf-endings",
-      "md": "# Tasks\r\n\r\n## Todo\r\n- crlf task @mid\r\n\r\n## Done\r\n- shipped\r\n",
+      "md": "# Tasks\r\n\r\n## Todo\r\n- crlf task #mid\r\n\r\n## Done\r\n- shipped\r\n",
       "sections": [
         {"name": "Todo", "tasks": [
-          {"text": "crlf task @mid", "done": false, "tags": ["@mid"]}
+          {"text": "crlf task #mid", "done": false, "tags": ["#mid"]}
         ]},
         {"name": "Done", "tasks": [
           {"text": "shipped", "done": true, "tags": []}
@@ -74,10 +74,10 @@
     },
     {
       "name": "notes-indent-tags",
-      "md": "# Project notes\n\nPreamble prose, not a task.\n\n## Todo\n- ship release @high @agent:designer\n  - indented task\n\n## Review\na plain note line\n- task after a note\n",
+      "md": "# Project notes\n\nPreamble prose, not a task.\n\n## Todo\n- ship release #high #agent:designer\n  - indented task\n\n## Review\na plain note line\n- task after a note\n",
       "sections": [
         {"name": "Todo", "tasks": [
-          {"text": "ship release @high @agent:designer", "done": false, "tags": ["@high", "@agent:designer"]},
+          {"text": "ship release #high #agent:designer", "done": false, "tags": ["#high", "#agent:designer"]},
           {"text": "indented task", "done": false, "tags": []}
         ]},
         {"name": "Review", "tasks": [

@@ -40,7 +40,7 @@ const req = http.get(
         setTimeout(() => {
           let writes = 0;
           burst = setInterval(() => {
-            fs.writeFileSync(file, original + '\n- Added externally @high\n');
+            fs.writeFileSync(file, original + '\n- Added externally #high\n');
             if (++writes >= 8) clearInterval(burst);
           }, 50);
         }, 200);

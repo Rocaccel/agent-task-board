@@ -121,15 +121,15 @@ def main():
         project_dir = base_dir / project_names["done"]
         text = (project_dir / "TODO.md").read_text(encoding="utf-8")
         check("done moves task into Done section",
-              "- setup lint @medium" in text.split("## Done")[1]
-              and "- setup lint @medium" not in text.split("## Done")[0],
+              "- setup lint #mid" in text.split("## Done")[1]
+              and "- setup lint #mid" not in text.split("## Done")[0],
               text)
         check("done writes a plain line, no checkbox",
               "[x]" not in text and "[ ]" not in text, text)
         check("done leaves other lines alone",
               "- write README" in text and "- init repo" in text)
         check("done leaves Stash untouched",
-              "- waiting for API keys @high" in text, text)
+              "- waiting for API keys #high" in text, text)
 
         code, out = run("done", "setup lint", project=get_project("done"))
         check("done on already-done is a no-op", code == 0 and "already" in out, out)
@@ -172,7 +172,7 @@ def main():
               "- build kanban server\n- write README" in text.replace("\r\n", "\n"),
               text)
         check("start keeps other sections intact",
-              "- waiting for API keys @high" in text and "- check screenshots" in text)
+              "- waiting for API keys #high" in text and "- check screenshots" in text)
         code, out = run("start", "write README", project=get_project("start"))
         check("start on already in-progress is a no-op",
               code == 0 and "already" in out, out)
@@ -311,7 +311,7 @@ def main():
             if not appended:  # the browser saves while we plan (once)
                 appended.append(True)
                 with open(race_todo, "a", encoding="utf-8", newline="") as f:
-                    f.write("- browser save @low\n")
+                    f.write("- browser save #low\n")
             return bm.plan_done(lines, "my task", True)
 
         buf = io.StringIO()
@@ -319,7 +319,7 @@ def main():
             rc = bm.edit_board(race_name, racing_plan)
         text = race_todo.read_text(encoding="utf-8")
         check("file saved while planning is re-read, not lost",
-              rc == 0 and "- browser save @low" in text
+              rc == 0 and "- browser save #low" in text
               and "- my task" in text.split("## Done")[1],
               (rc, text, buf.getvalue()))
 

@@ -11,7 +11,7 @@ const { spawn } = require('child_process');
 
 const PROJECT = path.join(__dirname, '..');
 const PORT = 3010;
-const FIXTURE = '# Tasks\n\n## Todo\n- Reconnect probe @low\n';
+const FIXTURE = '# Tasks\n\n## Todo\n- Reconnect probe #low\n';
 
 let passed = 0;
 let failed = 0;
@@ -119,7 +119,7 @@ async function main() {
     await sleep(1000);
     const after = await page.locator('.task').first().innerText();
     check('board still interactive after reconnect',
-      await page.locator('.task').count() === nBefore && after.includes('@mid'),
+      await page.locator('.task').count() === nBefore && after.includes('#mid'),
       after);
     await browser.close();
     browser = null;

@@ -20,9 +20,9 @@ const BASE_URL = 'http://localhost:' + PORT + '/';
 const BOARD_PY = process.env.SKILL_BOARD_PY || path.join(
   __dirname, '..', 'skill', 'task-board', 'scripts', 'board.py');
 
-const CANON = '# Tasks\n\n## Todo\n- Alpha @high\n- Beta @low\n\n'
-  + '## In Progress\n- Gamma @medium\n\n## Done\n- Delta\n\n'
-  + '## Stash\n- Epsilon @agent:designer\n';
+const CANON = '# Tasks\n\n## Todo\n- Alpha #high\n- Beta #low\n\n'
+  + '## In Progress\n- Gamma #mid\n\n## Done\n- Delta\n\n'
+  + '## Stash\n- Epsilon #agent:designer\n';
 
 const DRAG_JS = ([srcText, dstSection, frac]) => {
   const src = [...document.querySelectorAll('.task')]
@@ -234,7 +234,6 @@ function sectionLine(dir, section, needle) {
 }
 
 async function waitLine(dir, section, needle, expected, timeout = 4000) {
-  // Servers may append service metadata (e.g. @created) to the task line.
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     if (sectionLine(dir, section, needle).startsWith(expected)) return true;
@@ -374,9 +373,9 @@ async function main() {
 
   const project1Dir = createTestProject(baseDir, project1Name);
   const project2Dir = createTestProject(baseDir, project2Name,
-    '# Tasks\n\n## Todo\n- Sub task @medium\n\n'
-    + '## done\n- Finished earlier @low\n\n'
-    + '## Todo\n- Also in todo @high\n');
+    '# Tasks\n\n## Todo\n- Sub task #mid\n\n'
+    + '## done\n- Finished earlier #low\n\n'
+    + '## Todo\n- Also in todo #high\n');
 
   // clean leftovers of previous runs
   for (const leftover of ['created-in-test', 'watchtarget', 'brokentarget']) {
@@ -422,27 +421,27 @@ async function main() {
 
     // 1. click cycles the priority tag smallest -> largest and wraps;
     //    no auto-sort any more
-    //    (Alpha @high -> none -> @low -> @mid -> @high -> none)
+    //    (Alpha #high -> none -> #low -> #mid -> #high -> none)
     //    pause after each update: the board swallows card clicks for
     //    250 ms after a mutation (double-click protection)
     await page.locator('.task', { hasText: 'Alpha' }).first().click();
-    check('click cycles @high -> none',
+    check('click cycles #high -> none',
       await waitLine(project1Dir, 'Todo', 'Alpha', '- Alpha'),
       sectionLine(project1Dir, 'Todo', 'Alpha'));
     await sleep(300);
     await page.locator('.task', { hasText: 'Alpha' }).first().click();
-    check('click cycles none -> @low',
-      await waitLine(project1Dir, 'Todo', 'Alpha', '- Alpha @low'),
+    check('click cycles none -> #low',
+      await waitLine(project1Dir, 'Todo', 'Alpha', '- Alpha #low'),
       sectionLine(project1Dir, 'Todo', 'Alpha'));
     await sleep(300);
     await page.locator('.task', { hasText: 'Alpha' }).first().click();
-    check('click cycles @low -> @mid',
-      await waitLine(project1Dir, 'Todo', 'Alpha', '- Alpha @mid'),
+    check('click cycles #low -> #mid',
+      await waitLine(project1Dir, 'Todo', 'Alpha', '- Alpha #mid'),
       sectionLine(project1Dir, 'Todo', 'Alpha'));
     await sleep(300);
     await page.locator('.task', { hasText: 'Alpha' }).first().click();
-    check('click cycles @mid -> @high',
-      await waitLine(project1Dir, 'Todo', 'Alpha', '- Alpha @high'),
+    check('click cycles #mid -> #high',
+      await waitLine(project1Dir, 'Todo', 'Alpha', '- Alpha #high'),
       sectionLine(project1Dir, 'Todo', 'Alpha'));
     await sleep(300);
     await page.locator('.task', { hasText: 'Alpha' }).first().click();
@@ -628,7 +627,7 @@ async function main() {
     check('multiline add collapses the line break',
       await waitFile(project1Dir, '- First line Second line'));
 
-    // 10c. tag chips: one click writes a priority tag or @loop; the
+    // 10c. tag chips: one click writes a priority tag or #loop; the
     // text stays the source of truth, so typed tags light their chip
     await addBtn.click();
     check('add-task modal shows tag chips',
@@ -637,45 +636,45 @@ async function main() {
     const chipTexts = await page.locator('#task-chips .chip').allInnerTexts();
     check('chips carry tag labels',
       JSON.stringify(chipTexts)
-      === JSON.stringify(['@high', '@mid', '@low', '@required', '@desired',
-        '@idea', '@bug', '@feature', '@refactor', '@research', '@loop']),
+      === JSON.stringify(['#high', '#mid', '#low', '#required', '#desired',
+        '#idea', '#bug', '#feature', '#refactor', '#research', '#loop']),
       JSON.stringify(chipTexts));
     const chipBorder = await page.locator('.chip[data-prio="high"]')
       .evaluate((el) => getComputedStyle(el).borderTopWidth);
     check('chips have no border', chipBorder === '0px', chipBorder);
     await form.fill('Chip task');
     await page.locator('.chip[data-prio="high"]').click();
-    check('High chip appends @high',
-      await form.inputValue() === 'Chip task @high', await form.inputValue());
+    check('High chip appends #high',
+      await form.inputValue() === 'Chip task #high', await form.inputValue());
     check('active chip is pressed',
       await page.locator('.chip[data-prio="high"]').getAttribute('aria-pressed')
       === 'true');
     await page.locator('.chip[data-prio="mid"]').click();
     check('priority chips are exclusive',
-      await form.inputValue() === 'Chip task @mid', await form.inputValue());
+      await form.inputValue() === 'Chip task #mid', await form.inputValue());
     await page.locator('.chip[data-prio="mid"]').click();
     check('second click removes the priority tag',
       await form.inputValue() === 'Chip task', await form.inputValue());
     await page.locator('.chip[data-loop]').click();
-    check('Repeat chip appends @loop',
-      await form.inputValue() === 'Chip task @loop', await form.inputValue());
+    check('Repeat chip appends #loop',
+      await form.inputValue() === 'Chip task #loop', await form.inputValue());
     await page.locator('.chip[data-loop]').click();
-    check('second click removes @loop',
+    check('second click removes #loop',
       await form.inputValue() === 'Chip task', await form.inputValue());
-    await form.fill('Typed @low');
+    await form.fill('Typed #low');
     check('typed tag lights its chip',
       await page.locator('.chip[data-prio="low"]').getAttribute('aria-pressed')
       === 'true');
-    await form.fill('@high @low keep spacing');
+    await form.fill('#high #low keep spacing');
     await page.locator('.chip[data-prio="low"]').click();
     check('priority chip keeps one tag',
-      await form.inputValue() === 'keep spacing @low', await form.inputValue());
-    await form.fill('Typed @low');
+      await form.inputValue() === 'keep spacing #low', await form.inputValue());
+    await form.fill('Typed #low');
     await page.locator('.chip[data-prio="high"]').click();
     await page.locator('.chip[data-loop]').click();
     await page.click('#task-add');
     check('chips add their tags to the file',
-      await waitFile(project1Dir, '- Typed @high @loop'));
+      await waitFile(project1Dir, '- Typed #high #loop'));
     await addBtn.click();
     check('chips reset when the modal opens',
       await page.locator('#task-chips .chip[aria-pressed="true"]').count() === 0);
@@ -813,7 +812,7 @@ async function main() {
 
     // 19. SSE: file change made externally appears without reload
     writeTodo(project1Dir, readTodo(project1Dir).replace(
-      '## Todo\n', '## Todo\n- External push @high\n'));
+      '## Todo\n', '## Todo\n- External push #high\n'));
     try {
       await page.locator('.task', { hasText: 'External push' })
         .waitFor({ timeout: 4000 });
@@ -833,7 +832,7 @@ async function main() {
     const insertAt = whole.indexOf(needle);
     const changed = insertAt === -1 ? whole : Buffer.concat([
       whole.slice(0, insertAt),
-      Buffer.from('## Todo\n- Changed under lock @low\n'),
+      Buffer.from('## Todo\n- Changed under lock #low\n'),
       whole.slice(insertAt + needle.length),
     ]);
     if (process.platform === 'win32') {
@@ -862,7 +861,7 @@ async function main() {
     }
     // recovery: once the lock is gone the next external change lands
     writeTodo(project1Dir, readTodo(project1Dir).replace(
-      '## Todo\n', '## Todo\n- Lock recovered @low\n'));
+      '## Todo\n', '## Todo\n- Lock recovered #low\n'));
     try {
       await page.locator('.task', { hasText: 'Lock recovered' })
         .waitFor({ timeout: 4000 });
@@ -880,7 +879,7 @@ async function main() {
     await ta.waitFor({ timeout: 3000 });
     await ta.fill('набранный текст не должен исчезнуть');
     writeTodo(project1Dir, readTodo(project1Dir).replace(
-      '## Todo\n', '## Todo\n- during edit @low\n'));
+      '## Todo\n', '## Todo\n- during edit #low\n'));
     await sleep(1000);
     const stillThere = await page.locator('#task-modal').isVisible()
       && await page.locator('#task-text').inputValue()
@@ -1628,7 +1627,7 @@ async function main() {
       JSON.stringify([res, names]));
 
     res = await page.evaluate(CARD_TO_TAB_JS, ['Alpha', project2Name]);
-    const moved = await waitFile(project2Dir, '- Alpha @high');
+    const moved = await waitFile(project2Dir, '- Alpha #high');
     let gone = false;
     end = Date.now() + 4000;
     while (Date.now() < end) {

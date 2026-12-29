@@ -249,9 +249,9 @@ To close access again, untick the box and restart the server.
 - Clicking a card changes its priority.
 - **⇅** sorts the column by priority.
 - The pencil opens the same dialog in edit mode: **Save** saves, an empty field closes it without asking.
-- The chips under the field set `@high`, `@mid`, `@low` and `@loop`; a tag typed by hand lights up its chip.
+- The chips under the field set `#high`, `#mid`, `#low` and `#loop`; a tag typed by hand lights up its chip.
 - **✕** on Done clears the column with confirmation.
-- Cards tagged `@loop` survive the clear.
+- Cards tagged `#loop` survive the clear.
 
 ### Live updates
 
@@ -267,7 +267,7 @@ The board shows the current state of the file.
 # Tasks
 
 ## Todo
-- Доработать кнопку @high
+- Доработать кнопку #high
 - Разобраться с пикером
 
 ## In Progress
@@ -281,8 +281,7 @@ The board shows the current state of the file.
 ```
 
 - A section defines the task state.
-- The priority is a tag at the end of the line: `@high`, `@mid`, `@low`.
-- The tag `@medium` is read as `@mid`.
+- The priority is a tag at the end of the line: `#high`, `#mid`, `#low`.
 - Lines `- [ ]` and `- [x]` are read, but on edit they become `- text`.
 - A `- ` line before the first heading is not a task.
 - Repeating a heading merges its lines into one column.
@@ -352,7 +351,7 @@ Actions:
 - `move {from, to}` — move a task.
 - `priority {section, index}` — change the priority.
 - `sort {section}` — sort the column.
-- `clear {section}` — clear the column, keeping `@loop`.
+- `clear {section}` — clear the column, keeping `#loop`.
 
 Body of `POST /api/config`:
 

@@ -48,8 +48,8 @@ there and copy the folder over the installed copy at
 > commit as the other changes of that task.
 
 > **Rule (2026-11-11): pick Todo tasks by priority, highest first.**
-> When choosing the next task to work on, take `@high` cards first, then
-> `@mid`, then `@low`, then untagged cards — ties keep file order. If no
+> When choosing the next task to work on, take `#high` cards first, then
+> `#mid`, then `#low`, then untagged cards — ties keep file order. If no
 > Todo task carries a priority tag at all, simply work in file order.
 
 > **Rule (2026-11-29): task texts come from `board_list`, not from `stats`.**

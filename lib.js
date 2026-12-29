@@ -80,7 +80,7 @@ function plainTask(line) {
 }
 
 function extractTags(text) {
-  return text.match(/@[\w:-]+/g) || [];
+  return text.match(/#[\w:-]+/g) || [];
 }
 
 // Sections match by name case-insensitively: "Done" and "done" name the same
@@ -92,16 +92,8 @@ function findSection(doc, name) {
   return doc.sections.find((s) => s.name.trim().toLowerCase() === want) || null;
 }
 
-// Priority cycling on click: none -> @low -> @mid -> @high -> none.
-// @medium (legacy) counts as @mid.
-const PRIO_RE = /(^|\s)@(high|mid|medium|low)(?=\s|$)/i;
-// Устаревшие служебные теги времени: доски старых версий хранили их в
-// строке задачи. Новые метки не пишутся, старые вычищаются при перезаписи.
-const SYS_TAG_RE = /@(?:created|edited):\S*/gi;
-
-function stripSysTags(text) {
-  return text.replace(SYS_TAG_RE, '').replace(/\s+/g, ' ').trim();
-}
+// Priority cycling on click: none -> #low -> #mid -> #high -> none.
+const PRIO_RE = /(^|\s)#(high|mid|low)(?=\s|$)/i;
 
 function prioRank(text) {
   const m = PRIO_RE.exec(text);
@@ -109,15 +101,15 @@ function prioRank(text) {
   const t = m[2].toLowerCase();
   if (t === 'high') return 0;
   if (t === 'low') return 2;
-  return 1; // mid / medium
+  return 1; // mid
 }
 
 function cyclePrio(text) {
   const m = PRIO_RE.exec(text);
-  let next = 'low'; // smallest first: none -> @low -> @mid -> @high -> none
+  let next = 'low'; // smallest first: none -> #low -> #mid -> #high -> none
   if (m) {
     const cur = m[2].toLowerCase();
-    next = cur === 'low' ? 'mid' : (cur === 'mid' || cur === 'medium') ? 'high' : '';
+    next = cur === 'low' ? 'mid' : cur === 'mid' ? 'high' : '';
   }
   let base = text;
   if (m) {
@@ -129,7 +121,7 @@ function cyclePrio(text) {
     const after = text.slice(tagEnd).replace(/^\s+/, '');
     base = before && after ? before + ' ' + after : before + after;
   }
-  return next ? (base ? base + ' @' + next : '@' + next) : base;
+  return next ? (base ? base + ' #' + next : '#' + next) : base;
 }
 
 // Re-order the section's task lines by priority (stable within a rank).
@@ -321,7 +313,7 @@ function applyAction(doc, body) {
       if (/[\r\n]/.test(text)) throw new HttpError(400, 'text must be a single line');
       // the line came from tasksOf: TASK_RE always matches here
       const m = TASK_RE.exec(sec.lines[t.line]);
-      sec.lines[t.line] = m[1] + stripSysTags(text);
+      sec.lines[t.line] = m[1] + text.replace(/\s+/g, ' ').trim();
       break;
     }
     case 'move': {
@@ -356,11 +348,11 @@ function applyAction(doc, body) {
     }
     case 'clear': {
       // clear-all button: drop every task line, keep notes and the section
-      // and any card tagged @loop (the loop tag marks recurring tasks)
+      // and any card tagged #loop (the loop tag marks recurring tasks)
       const sec = requireSection(doc, body.section);
       const rest = [];
       for (const line of sec.lines) {
-        if (TASK_RE.test(line) && !/@loop(?![\w-])/i.test(taskText(line))) continue;
+        if (TASK_RE.test(line) && !/#loop(?![\w-])/i.test(taskText(line))) continue;
         if (line.trim() === '' && (!rest.length || rest[rest.length - 1].trim() === '')) continue;
         rest.push(line);
       }
@@ -378,7 +370,7 @@ function applyAction(doc, body) {
       sec.lines.splice(
         insertLineFor(sec, 0, tasks),
         0,
-        '- ' + stripSysTags(text)
+        '- ' + text.replace(/\s+/g, ' ').trim()
       );
       break;
     }

@@ -78,13 +78,10 @@
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const tagsOf = (text) => text.match(/@[\w:-]+/g) || [];
-  const PRIO_TAG = /^@(high|mid|medium|low)$/;
-  // Устаревшие служебные теги времени: доски старых версий хранили их в
-  // строке задачи. Новые метки не пишутся, старые не показываются.
-  const SYS_TAG_RE = /@(?:created|edited):\S*/g;
-  const stripTags = (text) => text.replace(SYS_TAG_RE, '').replace(/@[\w:-]+/g, '').replace(/\s+/g, ' ').trim();
-  const stripSysTags = (text) => text.replace(SYS_TAG_RE, '').replace(/\s+/g, ' ').trim();
+  const tagsOf = (text) => text.match(/#[\w:-]+/g) || [];
+  const PRIO_TAG = /^#(high|mid|low)$/;
+  const stripTags = (text) => text.replace(/#[\w:-]+/g, '').replace(/\s+/g, ' ').trim();
+  const normText = (text) => text.replace(/\s+/g, ' ').trim();
   const tabName = (f) => {
     const parts = f.split(/[\\/]+/).filter(Boolean);
     return parts[parts.length - 1] || f;
@@ -576,9 +573,8 @@
     const prio = tags.find((t) => PRIO_TAG.test(t));
     const cls = ['task'];
     if (prio) cls.push('prio-' + prio.slice(1));
-    const showTags = tags.filter((t) => !/^@(?:created|edited):/i.test(t));
-    const tagsHtml = showTags.length
-      ? '<span class="tags">' + showTags.map((t) =>
+    const tagsHtml = tags.length
+      ? '<span class="tags">' + tags.map((t) =>
           '<i class="tag ' + (PRIO_TAG.test(t) ? 'prio ' + t.slice(1) : 'agent') +
           '">' + esc(t) + '</i>').join('') + '</span>'
       : '';
@@ -684,7 +680,7 @@
     };
     taskModalTitle.textContent = 'Edit task';
     taskAddBtn.textContent = 'Save';
-    taskText.value = stripSysTags(task.dataset.raw);
+    taskText.value = normText(task.dataset.raw);
     syncTaskChips();
     openModal(taskModal, taskText);
     fitTaskText();
@@ -707,8 +703,8 @@
   function submitTask(e) {
     if (e) e.preventDefault();
     if (editTarget) {
-      const text = stripSysTags(taskText.value.trim().replace(/[\r\n]+/g, ' '));
-      if (!text || text === stripSysTags(editTarget.raw)) {
+      const text = normText(taskText.value.trim().replace(/[\r\n]+/g, ' '));
+      if (!text || text === normText(editTarget.raw)) {
         closeTaskModal();
         return;
       }
@@ -754,11 +750,11 @@
   window.addEventListener('resize', fitTaskText);
 
   // The chips under the field write the tags the server already parses: one
-  // priority tag and the repeat tag @loop. The text stays the only source of
+  // priority tag and the repeat tag #loop. The text stays the only source of
   // truth, so a tag typed by hand lights its chip too. Clicking an active
   // chip removes the tag; a priority chip replaces the previous one.
-  const prioRe = /(^|[ \t])@(high|mid|medium|low)(?=[ \t]|$)/i;
-  const loopRe = /(^|[ \t])@loop(?![\w-])/i;
+  const prioRe = /(^|[ \t])#(high|mid|low)(?=[ \t]|$)/i;
+  const loopRe = /(^|[ \t])#loop(?![\w-])/i;
   const tagReCache = {};
   const tagRe = (tag) => tagReCache[tag]
     || (tagReCache[tag] = new RegExp('(^|[ \\t])' + tag + '(?![\\w-])', 'i'));
@@ -766,8 +762,7 @@
   function currentPrio(text) {
     const m = text.match(prioRe);
     if (!m) return '';
-    const kind = m[2].toLowerCase();
-    return kind === 'medium' ? 'mid' : kind;
+    return m[2].toLowerCase();
   }
 
   // Remove every match plus one adjacent separator, so the words around a
@@ -810,11 +805,11 @@
       const kind = chip.dataset.prio;
       const active = currentPrio(text) === kind;
       text = dropTag(text, prioRe);
-      if (!active) text = withTag(text, '@' + kind);
+      if (!active) text = withTag(text, '#' + kind);
     } else if (chip.dataset.loop !== undefined) {
       const active = loopRe.test(text);
       text = dropTag(text, loopRe);
-      if (!active) text = withTag(text, '@loop');
+      if (!active) text = withTag(text, '#loop');
     } else if (chip.dataset.tag) {
       const re = tagRe(chip.dataset.tag);
       const active = re.test(text);
@@ -992,7 +987,7 @@
     const task = e.target.closest('.task');
     if (!task || cardMutationBlocked()) return;
     lastMutationClick = Date.now();
-    // click cycles the priority tag (none -> @low -> @mid -> @high -> none);
+    // click cycles the priority tag (none -> #low -> #mid -> #high -> none);
     // ordering of the column does not change on click
     post({ action: 'priority', section: task.dataset.section, index: Number(task.dataset.index) })
       .catch(() => {});
