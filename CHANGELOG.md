@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-30
+
+### Changed
+
+- Теги на карточке показываются в порядке разделов Prio, Need, Type независимо от их порядка в тексте задачи: неизвестные теги идут последними, порядок внутри группы сохраняется.
+
 ## [0.52.0] - 2026-12-29
 
 ### Changed
@@ -576,7 +582,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.52.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.53.0...HEAD
+[0.53.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.53.0
 [0.52.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.52.0
 [0.51.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.51.3
 [0.51.2]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.51.2

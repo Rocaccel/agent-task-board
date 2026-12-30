@@ -681,6 +681,25 @@ async function main() {
     await page.click('#task-cancel');
     await sleep(300);
 
+    // 10d. card shows tags grouped Prio, Need, Type regardless of the
+    //      order they have in the task text; unknown tags come last
+    //      and the order inside a group follows the text
+    await addBtn.click();
+    await form.fill('Order #unknown #refactor #desired #idea #HIGH');
+    await page.click('#task-add');
+    check('tag-order task added',
+      await waitFile(project1Dir, '- Order #unknown #refactor #desired #idea #HIGH'));
+    const orderCard = page
+      .locator('.task[data-raw="Order #unknown #refactor #desired #idea #HIGH"]');
+    await orderCard.waitFor({ timeout: 4000 });
+    const orderTags = await orderCard.locator('.tags i').allInnerTexts();
+    check('card groups tags Prio, Need, Type',
+      JSON.stringify(orderTags)
+      === JSON.stringify(['#HIGH', '#desired', '#idea', '#refactor', '#unknown']),
+      JSON.stringify(orderTags));
+    check('uppercase priority tag marks the card',
+      await orderCard.evaluate((el) => el.classList.contains('prio-high')));
+
     // 11. delete button removes the task from file and board
     await addBtn.click();
     await form.fill('Doomed to die');

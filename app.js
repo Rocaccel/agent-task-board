@@ -79,7 +79,16 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const tagsOf = (text) => text.match(/#[\w:-]+/g) || [];
-  const PRIO_TAG = /^#(high|mid|low)$/;
+  const PRIO_TAG = /^#(high|mid|low)$/i;
+  const TAG_GROUPS = [
+    PRIO_TAG,
+    /^#(required|desired|idea)$/i,
+    /^#(bug|feature|refactor|research|loop)$/i,
+  ];
+  const tagRank = (t) => {
+    const i = TAG_GROUPS.findIndex((re) => re.test(t));
+    return i < 0 ? TAG_GROUPS.length : i;
+  };
   const stripTags = (text) => text.replace(/#[\w:-]+/g, '').replace(/\s+/g, ' ').trim();
   const normText = (text) => text.replace(/\s+/g, ' ').trim();
   const tabName = (f) => {
@@ -569,13 +578,13 @@
   });
 
   function taskHtml(task, section) {
-    const tags = tagsOf(task.text);
+    const tags = tagsOf(task.text).sort((a, b) => tagRank(a) - tagRank(b));
     const prio = tags.find((t) => PRIO_TAG.test(t));
     const cls = ['task'];
-    if (prio) cls.push('prio-' + prio.slice(1));
+    if (prio) cls.push('prio-' + prio.slice(1).toLowerCase());
     const tagsHtml = tags.length
       ? '<span class="tags">' + tags.map((t) =>
-          '<i class="tag ' + (PRIO_TAG.test(t) ? 'prio ' + t.slice(1) : 'agent') +
+          '<i class="tag ' + (PRIO_TAG.test(t) ? 'prio ' + t.slice(1).toLowerCase() : 'agent') +
           '">' + esc(t) + '</i>').join('') + '</span>'
       : '';
     const metaHtml = tagsHtml ? '<div class="meta">' + tagsHtml + '</div>' : '';
