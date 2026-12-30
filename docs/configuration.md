@@ -42,6 +42,7 @@
 node server.js --version
 node server.js --port 3000
 node server.js --dir D:\tasks
+node server.js --pin 1234
 node server.js --lan
 node server.js --log
 ```
@@ -51,6 +52,7 @@ node server.js --log
 | `--version` | Печатает версию и выходит |
 | `--port N` | Порт, фиксирует настройку |
 | `--dir ПУТЬ` | Каталог проектов, фиксирует настройку |
+| `--pin NNNN` | PIN на этот запуск, в `config.json` не пишется |
 | `--lan` | Слушать все интерфейсы |
 | `--log` | Писать лог в файл |
 

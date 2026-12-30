@@ -6,6 +6,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { execFile } = require('child_process');
 const lib = require('../lib');
 
 let passed = 0;
@@ -500,7 +501,7 @@ check('server exposes CLI flags and a version constant', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   eq(/const VERSION = '\d+\.\d+\.\d+'/.test(src), true, 'VERSION constant missing');
   eq(src.includes('function parseCliFlags'), true, 'flag parser missing');
-  for (const flag of ['--port', '--dir', '--lan', '--log', '--version']) {
+  for (const flag of ['--port', '--dir', '--pin', '--lan', '--log', '--version']) {
     eq(src.includes(`'${flag}'`), true, `flag ${flag} missing`);
   }
   eq(src.includes('process.argv.slice(2)'), true, 'argv not read');
@@ -508,6 +509,27 @@ check('server exposes CLI flags and a version constant', () => {
   eq(src.includes('TASK_BOARD_CONFIG_DIR'), true, 'config dir override missing');
   eq(src.includes('const PORT_FROM_CLI'), true, 'CLI port source missing');
   eq(src.includes('const PORT_LOCKED'), true, 'port lock missing');
+});
+
+// The pin flag is parsed before the server starts: --version exits right after
+// the parser, so it exercises both syntaxes and the validation for free.
+check('--pin accepts both syntaxes and refuses a bad value', async () => {
+  const server = path.join(__dirname, '..', 'server.js');
+  const run = (args) => new Promise((resolve) => {
+    execFile(process.execPath, [server, ...args], { timeout: 15000 },
+      (err, stdout, stderr) => {
+        resolve({ code: err ? err.code : 0, out: stdout, err: stderr });
+      });
+  });
+  const spaced = await run(['--pin', '1234', '--version']);
+  eq(spaced.code, 0, 'space syntax must parse');
+  const inline = await run(['--pin=0000', '--version']);
+  eq(inline.code, 0, 'inline syntax must parse');
+  const bad = await run(['--pin', 'abc', '--version']);
+  eq(bad.code, 1, 'invalid pin must exit 1');
+  eq(bad.err.includes('--pin must be exactly 4 digits'), true, 'validation message missing');
+  const short = await run(['--pin', '12', '--version']);
+  eq(short.code, 1, 'short pin must exit 1');
 });
 
 check('a locked port is reported and never written back', () => {

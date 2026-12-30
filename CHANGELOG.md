@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.1] - 2026-12-30
+
+### Added
+
+- Флаг `--pin NNNN` задаёт PIN на этот запуск, не записывая его в `config.json`; `0000` выключает PIN. Невалидное значение — ошибка и выход с кодом 1. Поддерживаются оба синтаксиса: `--pin 1234` и `--pin=1234`.
+
 ## [0.53.0] - 2026-12-30
 
 ### Changed
@@ -582,7 +588,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Каноническая секция переименована в `## Stash`: сервер, парсер lib.js, рендеринг app.js и скилл board.py переведены на новое имя.
 - Новая задача добавляется в начало колонки, а не в конец (сервер lib.js, UI app.js, скилл board.py).
 
-[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.53.0...HEAD
+[Unreleased]: https://github.com/Rocaccel/agent-task-board/compare/v0.53.1...HEAD
+[0.53.1]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.53.1
 [0.53.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.53.0
 [0.52.0]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.52.0
 [0.51.3]: https://github.com/Rocaccel/agent-task-board/releases/tag/v0.51.3

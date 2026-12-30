@@ -167,11 +167,12 @@ The `global` project is created automatically and cannot be deleted.
 ### Command-line flags
 
 ```bat
-node server.js [--port N] [--dir PATH] [--lan] [--log] [--version]
+node server.js [--port N] [--dir PATH] [--pin NNNN] [--lan] [--log] [--version]
 ```
 
 - `--port N` — server port. The port field in settings is locked.
 - `--dir PATH` — projects directory.
+- `--pin NNNN` — PIN for this run only; never written to `config.json`. `0000` turns the PIN off. An invalid value is an error and exits.
 - `--lan` — allow local network access.
 - `--log` — write server addresses and errors to log files.
 - `--no-browser` — do not open the board in the default browser on start.

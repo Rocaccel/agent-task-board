@@ -17,7 +17,7 @@ const filelog = require('./log');
 const shortcut = require('./shortcut');
 const update = require('./update');
 
-const VERSION = '0.53.0';
+const VERSION = '0.53.1';
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* http://[::1]:*; frame-ancestors 'none'";
 
@@ -53,8 +53,8 @@ function parsePort(value) {
 }
 
 function parseCliFlags(argv) {
-  const flags = { port: 0, dir: '', lan: false, log: false, version: false };
-  const usage = 'usage: node server.js [--port N] [--dir PATH] [--lan] [--log] [--version]';
+  const flags = { port: 0, dir: '', pin: '', lan: false, log: false, version: false };
+  const usage = 'usage: node server.js [--port N] [--dir PATH] [--pin NNNN] [--lan] [--log] [--version]';
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const eq = arg.indexOf('=');
@@ -63,7 +63,7 @@ function parseCliFlags(argv) {
     if (name === '--version') { flags.version = true; continue; }
     if (name === '--lan') { flags.lan = true; continue; }
     if (name === '--log') { flags.log = true; continue; }
-    if (name === '--port' || name === '--dir') {
+    if (name === '--port' || name === '--dir' || name === '--pin') {
       const value = inline === null ? argv[++i] : inline;
       if (value === undefined || value === '') {
         console.error(`task-board: ${name} requires a value`);
@@ -78,6 +78,13 @@ function parseCliFlags(argv) {
           process.exit(1);
         }
         flags.port = port;
+      } else if (name === '--pin') {
+        if (!/^\d{4}$/.test(value)) {
+          console.error('task-board: --pin must be exactly 4 digits');
+          console.error(usage);
+          process.exit(1);
+        }
+        flags.pin = value;
       } else {
         flags.dir = value;
       }
@@ -142,10 +149,11 @@ const PIN_BLOCK_AFTER = 10;
 const PIN_BLOCK_MS = 5 * 60 * 1000;
 const pinAttempts = new Map(); // remote address -> { hits, failures, blockedUntil }
 
-// User-visible PIN: "0000" means protection is off.
-let currentPin = typeof USER_CONFIG.pin === 'string' && /^\d{4}$/.test(USER_CONFIG.pin.trim())
+// User-visible PIN: "0000" means protection is off. The --pin flag wins for
+// this run only and never touches config.json.
+let currentPin = CLI.pin || (typeof USER_CONFIG.pin === 'string' && /^\d{4}$/.test(USER_CONFIG.pin.trim())
   ? USER_CONFIG.pin.trim()
-  : '0000';
+  : '0000');
 // Session cookie is signed with this secret; it persists on the first save.
 let sessionSecret = typeof USER_CONFIG.sessionSecret === 'string' &&
   /^[0-9a-f]{64}$/i.test(USER_CONFIG.sessionSecret)
